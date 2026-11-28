@@ -419,6 +419,54 @@
         'Оптимизация под ERT (с σ_min)'
       ];
 
+      const coordPrepRows = [
+        {
+          name: 'Ценовой остаток (P₁ − β·P₂)',
+          cells: [
+            ok('Идеально: ставка переноса и дивиденды вычитаются напрямую в пунктах/рублях.'),
+            ok('Базовая связка: (S − μ) / σ переводит пункты в единую шкалу σ.'),
+            ok('Прямое применение: фильтр Калмана оценивает плавающий наклон β(t) в линейной модели.'),
+            ok('Классика для минимизации ERT с ограничением σ ≥ σ_min.')
+          ]
+        },
+        {
+          name: 'Лог-ценовой (ln P₁ − β·ln P₂)',
+          cells: [
+            mix('Нужна осторожность: вычитать carry нужно в процентах (доходностях), а не в пунктах.'),
+            ok('Отлично работает: Z-скор поверх лог-спреда устойчив к росту цен в разы.'),
+            ok('Корректно: Калман оценивает эластичность β(t) между логарифмами цен.'),
+            ok('Хорошо подходит для поиска быстрого возврата на длинных рядах.')
+          ]
+        },
+        {
+          name: 'Отношение цен (P₁ / P₂)',
+          cells: [
+            mix('Вычитать пункты нельзя — перенос учитывается мультипликативно (делением на дисконт-фактор).'),
+            mix('Формально считается, но распределение отношения несимметрично (лучше лог-спред).'),
+            no('В формуле P₁ / P₂ нет коэффициента β — фильтру Калмана нечего оценивать.'),
+            mix('Допустимо, но асимметрия отношения может искажать медиану возврата.')
+          ]
+        },
+        {
+          name: 'Нейтрализованный по доходности',
+          cells: [
+            ok('Коррекция переноса делается в доходностях каждой ноги до или после взвешивания.'),
+            ok('Отлично: веса выравнивают вклад ног, а Z-скор задаёт пороги входа.'),
+            no('Конфликт логик: веса уже заданы через волатильность/номинал, регрессионный β(t) сверху избыточен.'),
+            ok('Позволяет подбирать веса с минимальным временем возврата ERT.')
+          ]
+        },
+        {
+          name: 'Доходности / ранги ног',
+          cells: [
+            mix('Применяется к сырым доходностям (учёт дивидендов/ставки), но не к готовым рангам [0, 1].'),
+            no('Бессмысленно для рангов [0, 1] и избыточно для копул, уходящих от нормальности.'),
+            mix('Калман может очищать остатки доходностей, но не применяется к рангам.'),
+            no('ERT измеряет пересечения уровня спреда, а не двумерную ранговую зависимость.')
+          ]
+        }
+      ];
+
       el.innerHTML = `
         <style>
           .mx-tip{position:fixed;z-index:9999;max-width:280px;padding:8px 10px;border-radius:8px;background:var(--card,#1e1e1e);color:var(--text,#f0f0f0);border:1px solid var(--border,rgba(255,255,255,.15));font-size:12px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;display:none}
@@ -433,6 +481,7 @@
             <div class="btns" id="mx-tabs" style="margin:0">
               <button class="b on" data-tab="coords">1. Методы вычисления спреда (координаты)</button>
               <button class="b" data-tab="prep">2. Методы обработки спреда (препроцессинг)</button>
+              <button class="b" data-tab="cross">3. Совместимость: координаты × обработка</button>
             </div>
             <div style="font-size:12px;opacity:.8">
               <span class="mx-ok">✓</span> применимо &nbsp;·&nbsp;
@@ -450,6 +499,21 @@
       const tip = el.querySelector('#mx-tip');
 
       function renderTab(tab) {
+        if (tab === 'cross') {
+          const head = '<thead><tr><th style="min-width:260px">Метод вычисления (координаты)</th>' +
+            colsPrep.map((c) => '<th style="text-align:center">' + c + '</th>').join('') +
+            '</tr></thead>';
+          const body = coordPrepRows.map((r) => {
+            const cells = r.cells.map((cell) => {
+              const esc = cell.tip.replace(/"/g, '&quot;');
+              return `<td class="mx-cell mx-${cell.cls}" data-tip="${esc}" title="${esc}">${cell.s}</td>`;
+            }).join('');
+            return `<tr><td><b>${r.name}</b></td>${cells}</tr>`;
+          }).join('');
+          tbl.innerHTML = head + '<tbody>' + body + '</tbody>';
+          el.querySelectorAll('#mx-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+          return;
+        }
         const cols = tab === 'coords' ? colsCoords : colsPrep;
         const head = '<thead><tr><th style="min-width:260px">Стратегия и вариация</th>' +
           cols.map((c) => '<th style="text-align:center">' + c + '</th>').join('') +
