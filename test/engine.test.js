@@ -1053,4 +1053,114 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert(tx.splitContourNet < tx.singleContourNet);
 }
 
+// 52. Многогоризонтные изменения: сетка, каузальный масштаб, квантили и совместный скан.
+{
+  const sample = [100, 98, 99, 94, 96];
+  const fixedScale = new Array(sample.length).fill(2);
+  const obs = E.horizonObservations(sample, fixedScale, [1, 3], { fromT: 3, toT: 3 });
+  const h1 = obs.find((x) => x.h === 1), h3 = obs.find((x) => x.h === 3);
+  assert.strictEqual(h1.delta, -5); assert.strictEqual(h3.delta, -6);
+  close(h1.y, -2.5); close(h3.y, -3);
+  assert.strictEqual(E.empiricalQuantile([1, 2, 3, 4], 0.5), 2.5);
+  close(E.empiricalQuantile([1, 2, 3, 4], 0.1), 1.3);
+  close(E.empiricalRank([1, 2, 3], 1), 0.25);
+  close(E.empiricalRank([1, 2, 3], 3), 0.75);
+  close(E.empiricalRank([1, 1, 1], 1), 0.5);
+  close(E.calibrateScanThreshold([0.1, 0.2, 0.3, 0.4], 0.25), 0.175);
+  assert.strictEqual(E.calibrateScanThreshold([0.1], 0.10, 2), null);
+  assert.strictEqual(E.horizonEnvelope(obs, [1, 3], 0.1, 0.9)[0].count, 1);
+}
+
+// 53. Оценка масштаба и скан не используют будущие значения.
+{
+  const d = E.genHorizonScenario(7, 'shock', { n: 320, shockAt: 220 });
+  assert.deepStrictEqual(d.spread, E.genHorizonScenario(7, 'shock', { n: 320, shockAt: 220 }).spread);
+  assert.strictEqual(E.HORIZON_GRID.join(','), '1,2,4,8,16,32');
+  const roll = E.genHorizonScenario(7, 'roll', { n: 320, breakAt: 160 });
+  assert(Math.abs(roll.spread[160] - roll.spread[159]) > 5);
+  assert.strictEqual(roll.rollAt, 160);
+  assert(Math.abs(roll.spread[161] - roll.spread[160]) < 5, 'series step is a splice artifact, not a persistent underlying move');
+  const rollScales = E.causalMoveScale(roll.spread, 20, 'mad', { blockedSteps: [roll.rollAt] });
+  for (let t = roll.rollAt; t < roll.rollAt + 20; t++) assert.strictEqual(rollScales[t], null);
+  assert(Number.isFinite(rollScales[roll.rollAt + 20]), 'scale becomes available after the roll step leaves its lookback');
+  const fixedRollScale = new Array(roll.spread.length).fill(1);
+  const cleanRollRows = E.horizonObservations(roll.spread, fixedRollScale, [1, 2], {
+    fromT: roll.rollAt, toT: roll.rollAt + 2, blockedSteps: [roll.rollAt]
+  });
+  assert(!cleanRollRows.some((x) => x.h === 1 && x.t === roll.rollAt), 'one-bar window crossing roll is rejected');
+  assert(!cleanRollRows.some((x) => x.h === 2 && x.t === roll.rollAt + 1), 'multi-bar window crossing roll is rejected');
+  assert(cleanRollRows.some((x) => x.h === 1 && x.t === roll.rollAt + 1), 'window beginning on the new series is not itself a crossing');
+  const rollRef = { byH: { 1: [-2, -1, 0, 1, 2], 2: [-2, -1, 0, 1, 2] } };
+  const blockedScan = E.horizonScanAt(roll.spread, fixedRollScale, [1, 2], roll.rollAt, rollRef, { blockedSteps: [roll.rollAt] });
+  assert.strictEqual(blockedScan.rows.length, 0, 'scan refuses the known splice bar');
+  const scales = E.causalMoveScale(d.spread, 20, 'mad');
+  assert(scales.slice(0, 8).every((x) => x === null));
+  assert(Number.isFinite(scales[20]) && scales[20] > 0);
+  const t0 = 180, changedFuture = d.spread.slice();
+  for (let i = t0 + 1; i < changedFuture.length; i++) changedFuture[i] += 25;
+  const scales2 = E.causalMoveScale(changedFuture, 20, 'mad');
+  for (let t = 0; t <= t0; t++) assert.strictEqual(scales[t], scales2[t]);
+  const train = E.horizonObservations(d.spread, scales, E.HORIZON_GRID, { toT: 130 });
+  const ref = E.fitHorizonReference(train, E.HORIZON_GRID);
+  const train2 = E.horizonObservations(changedFuture, scales2, E.HORIZON_GRID, { toT: 130 });
+  const ref2 = E.fitHorizonReference(train2, E.HORIZON_GRID);
+  assert.deepStrictEqual(ref2.byH, ref.byH, 'future after training cutoff must not change horizon references');
+  const scan = E.horizonScanAt(d.spread, scales, E.HORIZON_GRID, t0, ref);
+  const scan2 = E.horizonScanAt(changedFuture, scales2, E.HORIZON_GRID, t0, ref2);
+  close(scan.lowerScore, scan2.lowerScore); close(scan.upperScore, scan2.upperScore);
+  assert(scan.rows.length > 0 && scan.lowerScore > 0 && scan.lowerScore < 1);
+
+  const changedAfterCal = d.spread.slice();
+  for (let i = 241; i < changedAfterCal.length; i++) changedAfterCal[i] -= 40;
+  const scales3 = E.causalMoveScale(changedAfterCal, 20, 'mad');
+  const joint = (x) => x.rows.length ? Math.min(x.lowerScore, x.upperScore) : null;
+  const cal1 = [], cal2 = [];
+  for (let t = 183; t <= 240; t++) {
+    cal1.push(joint(E.horizonScanAt(d.spread, scales, E.HORIZON_GRID, t, ref)));
+    cal2.push(joint(E.horizonScanAt(changedAfterCal, scales3, E.HORIZON_GRID, t, ref2)));
+  }
+  const cut1 = E.calibrateScanThreshold(cal1, 0.10, 20), cut2 = E.calibrateScanThreshold(cal2, 0.10, 20);
+  assert(Number.isFinite(cut1)); close(cut1, cut2);
+}
+
+// 55. Недостаток истории и нулевой масштаб должны отказывать в оценке, а не выдавать крайний ранг.
+{
+  const flat = new Array(64).fill(7);
+  const flatScale = E.causalMoveScale(flat, 20, 'mad');
+  assert(flatScale.every((x) => x === null));
+  const noRows = E.horizonObservations(flat, flatScale, E.HORIZON_GRID);
+  assert.strictEqual(noRows.length, 0);
+  const noReference = E.fitHorizonReference(noRows, E.HORIZON_GRID);
+  const noScan = E.horizonScanAt(flat, flatScale, E.HORIZON_GRID, 40, noReference);
+  assert.strictEqual(noScan.rows.length, 0);
+  assert.strictEqual(noScan.lowerScore, null);
+  assert.strictEqual(E.calibrateScanThreshold([], 0.10, 20), null);
+  assert.strictEqual(E.empiricalRank([], 0), null);
+}
+
+// 54. Учебная симуляция исполняет не раньше следующего бара и учитывает издержки.
+{
+  const s = [0, -3, -2, 0, 1];
+  const signals = new Array(s.length).fill(null);
+  signals[1] = { direction: 1, h: 1, startValue: 0, scale: 1 };
+  const bt = E.backtestHorizonSignals(s, signals, { delay: 1, cost: 0.5, recovery: 0.5, stopScale: 2, stopFraction: 0.5, maxHold: 4 });
+  assert.strictEqual(bt.trades.length, 1);
+  assert.deepStrictEqual([bt.trades[0].signalIdx, bt.trades[0].entryIdx, bt.trades[0].exitIdx, bt.trades[0].reason], [1, 2, 3, 'target']);
+  close(bt.trades[0].net, 1.5);
+  const late = new Array(s.length).fill(null);
+  late[1] = { direction: 1, h: 1, startValue: 0, scale: 1 };
+  const noFill = E.backtestHorizonSignals([0, -3, 2, 3, 4], late, { delay: 1 });
+  assert.strictEqual(noFill.trades.length, 0);
+  assert.strictEqual(noFill.skipped, 1);
+
+  const drawdownSignals = new Array(5).fill(null);
+  drawdownSignals[0] = { direction: 1, h: 1, startValue: 0, scale: 1 };
+  const marked = E.backtestHorizonSignals([0, -2, -4, -1, 0], drawdownSignals, {
+    delay: 1, cost: 0.5, recovery: 0.5, stopScale: 100, stopFraction: 100, maxHold: 4
+  });
+  assert.strictEqual(marked.trades[0].exitIdx, 4);
+  close(marked.equity[2], -2.5);
+  close(marked.metrics.maxDD, 2.5); // учитывает просадку открытой позиции, а не только выходы
+}
+
 console.log('OK: все проверки пройдены');

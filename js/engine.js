@@ -5318,7 +5318,255 @@
     };
   }
 
-  const api = { generate, ols, roundK, hedgeStats, explainHedge, backtestHedge, HEDGE_SCENARIOS, genHedge, dfCrit, egCrit, dfTest, cointTest, rollingCoint, explainCoint, genPair, COINT_SCENARIOS, genCoint, COINT_POOL_SPECS, genCointPool, backtestCoint, carryFair, CAL_SERIES_NAMES, CAL_SCENARIOS, genCalendar, genCalScenario, backtestCalendar, explainCalendar, genTactics, TACTIC_SCENARIOS, genTacticScenario, volRegime, backtestTactics, explainTactics, fxParity, FX_SCENARIOS, genFxSpread, genFxScenario, backtestFx, explainFx, olsMulti, basketCrit, roundBasketLots, BASKET_SCENARIOS, genBasket, genBasketScenario, backtestBasket, explainBasket, calcVM, matchContractLots, decomposeCosts, calcRoM, replayL2OrderBook, calcCrossBrokerTax, MOEX_SCENARIOS, genMoex, genMoexScenario, backtestMoex, explainMoex, tls, theilSen, kalmanHedge, kpssTest, hurstExp, stationarityMatrix, halfLifeDist, cusumBreak, calcERT, DIAG_SCENARIOS, genDiag, genDiagScenario, backtestDiag, explainDiag, normCdf, ouFit, ouCycleMetrics, bertramBands, volAdaptiveBands, carryOverlayBands, BAND_SCENARIOS, genBand, genBandScenario, backtestBands, explainBands, normInv, t2Inv, t3Cdf, hmmEntropy, hmmStep, regimeGate, hmmFilter, copulaParamFromTau, copulaH, copulaTailDep, copulaSample2D, fastWindowTau, mispricingIndex, REGIME_SCENARIOS, genRegime, genRegimeScenario, prepareRegimeFeatures, backtestRegimeCopula, explainRegimeCopula, returnStats, riskAdjustedMetrics, SCREENER_POOL_SAMPLE, evalHardGates, calcCompositeScore, evalPreTradeChecklist, calcPSR, expectedMaxSR, calcDSR, quickSpreadRun, VALID_N_GRID, VALID_Z_GRID, paramSurface, CPCV_SPLITS_6_3, runCPCV, blockBootstrapCI, costStressTest, evalPromotionGate, VALID_SCENARIOS, genValidScenario, backtestValidApproaches, kellyCurve, capacityCurve, integerHedgeResiduals, sizePosition, BOOK_PAIR_SPECS, BOOK_SCENARIOS, genBookUniverse, pairCorrGraph, bookMetrics, greedySubmodularSelect, backtestBookApproaches, tripleBarrierLabel, kaplanMeierSurvival, fitMetaLabeler, predictMetaProb, conformalInterval, evalRlSafeguards, ML_SCENARIOS, genMlScenario, mlBarFeatures, backtestMlApproaches, rolling, ewma, robust, explainRobust, median, MAD_SCALE, explainEwma, alphaOf, halfLife, weightShare, explainBar, decide, backtest, sweep, tune, spiky, tailTwoSided, DEFAULTS, mulberry32, round2 };
+  /* ---------- Многогоризонтные изменения и квантильный скан ---------- */
+  const HORIZON_GRID = Object.freeze([1, 2, 4, 8, 16, 32]);
+  const HORIZON_SCENARIOS = Object.freeze([
+    { id: 'shock', name: 'Быстрый удар и возврат', note: 'Один резкий удар, после которого модельная пружина постепенно возвращает спред.', kind: 'shock' },
+    { id: 'walk', name: 'Случайный ход', note: 'Изменения не тянут спред к центру: редкий шаг не обещает отскок.', kind: 'walk' },
+    { id: 'vol', name: 'Смена масштаба', note: 'Поведение связи сохраняется, но обычные шаги становятся крупнее.', kind: 'vol' },
+    { id: 'break', name: 'Слом связи', note: 'После точки перелома спред начинает дрейфовать, а не возвращаться.', kind: 'break' },
+    { id: 'roll', name: 'Ложная ступенька ролла', note: 'Смена серии добавляет скачок в склеенный ряд; это не движение одной и той же торгуемой корзины.', kind: 'roll' }
+  ]);
+
+  function genHorizonScenario(seed, scenario, opts) {
+    const spec = typeof scenario === 'string'
+      ? (HORIZON_SCENARIOS.find((x) => x.id === scenario) || HORIZON_SCENARIOS[0])
+      : (scenario || HORIZON_SCENARIOS[0]);
+    const n = Math.max(80, Math.floor((opts && opts.n) || 480));
+    const breakAt = Math.max(20, Math.min(n - 20, Math.floor((opts && opts.breakAt) || n * 0.56)));
+    const rng = mulberry32(((seed >>> 0) ^ 0x6d2b79f5) >>> 0);
+    const gauss = makeGauss(rng);
+    const spread = [];
+    let x = 0;
+    const shockAt = Math.max(1, Math.min(n - 1, Math.floor((opts && opts.shockAt) || n * 0.48)));
+    for (let t = 0; t < n; t++) {
+      if (spec.kind === 'walk') {
+        x += 0.78 * gauss();
+      } else if (spec.kind === 'vol') {
+        const noise = t < breakAt ? 0.62 : 1.85;
+        x = 0.90 * x + noise * gauss();
+      } else if (spec.kind === 'break') {
+        if (t < breakAt) x = 0.88 * x + 0.72 * gauss();
+        else x += 0.38 + 0.80 * gauss();
+      } else if (spec.kind === 'roll') {
+        // Latent OU spread remains unchanged; only the observed stitched series jumps.
+        x = 0.90 * x + 0.78 * gauss();
+      } else {
+        x = 0.90 * x + 0.78 * gauss();
+        if (t === shockAt) x -= 8.5;
+      }
+      const observed = spec.kind === 'roll' && t >= breakAt ? x + 10 : x;
+      spread.push(round2(observed));
+    }
+    return { spread, scenario: spec, breakAt, shockAt, rollAt: spec.kind === 'roll' ? breakAt : null, seed, opts: { n } };
+  }
+
+  function normalizeBlockedSteps(opts) {
+    const source = opts && opts.blockedSteps;
+    if (source instanceof Set) return source;
+    return new Set(Array.isArray(source) ? source.filter((x) => Number.isInteger(x) && x > 0) : []);
+  }
+
+  function crossesBlockedStep(blockedSteps, start, end) {
+    if (!blockedSteps || !blockedSteps.size) return false;
+    for (let step = start + 1; step <= end; step++) if (blockedSteps.has(step)) return true;
+    return false;
+  }
+
+  /* Масштаб одного close-to-close шага в момент t.
+     Оценка использует только изменения, уже известные на закрытии t. */
+  function causalMoveScale(series, lookback, method, opts) {
+    const n = Math.max(2, Math.floor(lookback || 20));
+    const mode = method || 'meanAbs';
+    const blockedSteps = normalizeBlockedSteps(opts);
+    const out = new Array(series.length).fill(null);
+    const minObs = Math.min(8, n);
+    for (let t = 1; t < series.length; t++) {
+      const from = Math.max(1, t - n + 1);
+      if (crossesBlockedStep(blockedSteps, from - 1, t)) continue;
+      const changes = [];
+      for (let i = from; i <= t; i++) {
+        const d = series[i] - series[i - 1];
+        if (Number.isFinite(d)) changes.push(d);
+      }
+      if (changes.length < minObs) continue;
+      let scale = 0;
+      if (mode === 'mad') {
+        const center = median(changes);
+        scale = 1.4826 * median(changes.map((x) => Math.abs(x - center)));
+      } else if (mode === 'ewma') {
+        const alpha = 2 / (n + 1), decay = 1 - alpha;
+        let sw = 0, sx = 0, sx2 = 0;
+        for (let j = 0; j < changes.length; j++) {
+          const w = Math.pow(decay, changes.length - 1 - j);
+          sw += w; sx += w * changes[j]; sx2 += w * changes[j] * changes[j];
+        }
+        const mean = sw > 0 ? sx / sw : 0;
+        scale = Math.sqrt(Math.max(0, (sw > 0 ? sx2 / sw : 0) - mean * mean));
+      } else {
+        scale = changes.reduce((sum, x) => sum + Math.abs(x), 0) / changes.length;
+      }
+      out[t] = Number.isFinite(scale) && scale > 1e-9 ? scale : null;
+    }
+    return out;
+  }
+
+  function empiricalQuantile(values, probability) {
+    const sorted = (values || []).filter(Number.isFinite).slice().sort((a, b) => a - b);
+    if (!sorted.length) return null;
+    const p = Math.max(0, Math.min(1, Number(probability)));
+    const at = (sorted.length - 1) * p;
+    const lo = Math.floor(at), hi = Math.ceil(at), w = at - lo;
+    return sorted[lo] * (1 - w) + sorted[hi] * w;
+  }
+
+  function horizonObservations(series, scales, horizons, opts) {
+    const o = opts || {};
+    const hs = (horizons || HORIZON_GRID).map((h) => Math.floor(h)).filter((h) => h > 0);
+    const fromT = Math.max(0, Math.floor(o.fromT || 0));
+    const toT = Math.min(series.length - 1, o.toT === undefined ? series.length - 1 : Math.floor(o.toT));
+    const blockedSteps = normalizeBlockedSteps(o);
+    const rows = [];
+    hs.forEach((h) => {
+      for (let t = Math.max(h, fromT); t <= toT; t++) {
+        const start = t - h, scale = scales[start];
+        if (crossesBlockedStep(blockedSteps, start, t)) continue;
+        if (!(Number.isFinite(scale) && scale > 1e-9)) continue;
+        const delta = series[t] - series[start];
+        if (!Number.isFinite(delta)) continue;
+        rows.push({ t, start, h, delta, scale, y: delta / scale });
+      }
+    });
+    return rows;
+  }
+
+  function horizonEnvelope(observations, horizons, lowerP, upperP) {
+    const loP = lowerP === undefined ? 0.10 : Math.max(0, Math.min(1, lowerP));
+    const hiP = upperP === undefined ? 0.90 : Math.max(0, Math.min(1, upperP));
+    return (horizons || HORIZON_GRID).map((h) => {
+      const values = (observations || []).filter((x) => x.h === h && Number.isFinite(x.y)).map((x) => x.y);
+      return {
+        h, count: values.length,
+        lower: empiricalQuantile(values, loP),
+        median: empiricalQuantile(values, 0.50),
+        upper: empiricalQuantile(values, hiP)
+      };
+    });
+  }
+
+  function fitHorizonReference(observations, horizons) {
+    const byH = {};
+    (horizons || HORIZON_GRID).forEach((h) => {
+      byH[h] = (observations || []).filter((x) => x.h === h && Number.isFinite(x.y)).map((x) => x.y).sort((a, b) => a - b);
+    });
+    return { horizons: (horizons || HORIZON_GRID).slice(), byH };
+  }
+
+  function empiricalRank(sortedValues, value) {
+    const a = sortedValues || [];
+    if (!a.length || !Number.isFinite(value)) return null;
+    let lo = 0, hi = a.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (a[mid] < value) lo = mid + 1; else hi = mid;
+    }
+    const firstNotLess = lo;
+    lo = firstNotLess; hi = a.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (a[mid] <= value) lo = mid + 1; else hi = mid;
+    }
+    const equal = lo - firstNotLess;
+    // Smoothing keeps both tails non-zero at the sample extremes, which matters
+    // when the minimum rank across several horizons is calibrated as one scan.
+    return (firstNotLess + equal * 0.5 + 0.5) / (a.length + 1);
+  }
+
+  function horizonScanAt(series, scales, horizons, t, reference, opts) {
+    const blockedSteps = normalizeBlockedSteps(opts);
+    const rows = [];
+    (horizons || HORIZON_GRID).forEach((h) => {
+      const start = t - h, scale = scales[start], ref = reference && reference.byH && reference.byH[h];
+      if (start < 0 || crossesBlockedStep(blockedSteps, start, t) || !(Number.isFinite(scale) && scale > 1e-9) || !ref || !ref.length) return;
+      const delta = series[t] - series[start], y = delta / scale;
+      const lowerRank = empiricalRank(ref, y);
+      if (lowerRank === null) return;
+      rows.push({ h, start, delta, scale, y, lowerRank, upperRank: 1 - lowerRank });
+    });
+    if (!rows.length) return { t, rows, lowerScore: null, upperScore: null, lowerH: null, upperH: null };
+    const lower = rows.reduce((best, r) => r.lowerRank < best.lowerRank ? r : best, rows[0]);
+    const upper = rows.reduce((best, r) => r.upperRank < best.upperRank ? r : best, rows[0]);
+    return { t, rows, lowerScore: lower.lowerRank, upperScore: upper.upperRank, lowerH: lower.h, upperH: upper.h };
+  }
+
+  function calibrateScanThreshold(scores, alpha, minCount) {
+    const values = (scores || []).map((x) => typeof x === 'number' ? x : x && x.lowerScore).filter(Number.isFinite);
+    const required = Math.max(1, Math.floor(minCount || 1));
+    if (values.length < required) return null;
+    return empiricalQuantile(values, alpha === undefined ? 0.10 : alpha);
+  }
+
+  /* Учебная close-only симуляция: сигнал известен после закрытия, вход — не раньше следующего бара.
+     Цель — доля возврата к началу импульса; стоп и временной выход задаются явно. */
+  function backtestHorizonSignals(series, signals, opts) {
+    const o = Object.assign({ cost: 0.5, delay: 1, recovery: 0.5, stopScale: 2, stopFraction: 0.5, maxHold: 0 }, opts || {});
+    const trades = [], len = series.length;
+    let t = 0, skipped = 0;
+    while (t < len) {
+      const sig = signals && signals[t];
+      if (!sig || (sig.direction !== 1 && sig.direction !== -1)) { t++; continue; }
+      const entryIdx = t + Math.max(0, Math.floor(o.delay));
+      if (entryIdx >= len) { skipped++; t++; continue; }
+      const direction = sig.direction;
+      const startValue = Number.isFinite(sig.startValue) ? sig.startValue : series[Math.max(0, t - Math.max(1, sig.h || 1))];
+      const signalValue = series[t];
+      const recovery = Math.max(0, Math.min(1, o.recovery));
+      const target = Number.isFinite(sig.targetValue) ? sig.targetValue : signalValue + recovery * (startValue - signalValue);
+      const entry = series[entryIdx];
+      if (direction * (target - entry) <= 0) { skipped++; t = entryIdx + 1; continue; }
+      const depth = Math.abs(signalValue - startValue);
+      const scale = Number.isFinite(sig.scale) && sig.scale > 0 ? sig.scale : Math.max(depth, 1e-9);
+      const stopDistance = Math.max(scale * Math.max(0, o.stopScale), depth * Math.max(0, o.stopFraction));
+      const maxHold = Math.max(1, Math.floor(o.maxHold || Math.max(2, (sig.h || 1) * 2)));
+      let exitIdx = Math.min(len - 1, entryIdx + maxHold), reason = 'time';
+      for (let i = entryIdx + 1; i <= exitIdx; i++) {
+        const adverse = direction * (series[i] - entry);
+        const towardTarget = direction * (series[i] - target);
+        if (adverse <= -stopDistance) { exitIdx = i; reason = 'stop'; break; }
+        if (towardTarget >= 0) { exitIdx = i; reason = 'target'; break; }
+      }
+      const exit = series[exitIdx];
+      const gross = direction * (exit - entry), cost = Math.max(0, o.cost), net = gross - cost;
+      trades.push({ signalIdx: t, entryIdx, exitIdx, direction, h: sig.h || null, startValue, signalValue, entry, target, exit, gross, cost, net, reason });
+      t = exitIdx + 1;
+    }
+    const equity = new Array(len).fill(0);
+    let realized = 0, peak = 0, maxDD = 0, nextTrade = 0, active = null;
+    for (let i = 0; i < len; i++) {
+      if (!active && trades[nextTrade] && trades[nextTrade].entryIdx === i) active = trades[nextTrade];
+      let marked = realized;
+      if (active) {
+        marked += active.direction * (series[i] - active.entry) - active.cost;
+        if (i >= active.exitIdx) {
+          realized += active.net;
+          marked = realized;
+          active = null;
+          nextTrade++;
+        }
+      }
+      equity[i] = marked;
+      if (marked > peak) peak = marked;
+      if (peak - marked > maxDD) maxDD = peak - marked;
+    }
+    const total = trades.reduce((sum, tr) => sum + tr.net, 0);
+    const wins = trades.filter((tr) => tr.net > 0).length;
+    return {
+      trades, equity, skipped,
+      metrics: { count: trades.length, total, maxDD, wins, winRate: trades.length ? wins / trades.length : 0, avg: trades.length ? total / trades.length : 0 }
+    };
+  }
+
+  const api = { generate, ols, roundK, hedgeStats, explainHedge, backtestHedge, HEDGE_SCENARIOS, genHedge, dfCrit, egCrit, dfTest, cointTest, rollingCoint, explainCoint, genPair, COINT_SCENARIOS, genCoint, COINT_POOL_SPECS, genCointPool, backtestCoint, carryFair, CAL_SERIES_NAMES, CAL_SCENARIOS, genCalendar, genCalScenario, backtestCalendar, explainCalendar, genTactics, TACTIC_SCENARIOS, genTacticScenario, volRegime, backtestTactics, explainTactics, fxParity, FX_SCENARIOS, genFxSpread, genFxScenario, backtestFx, explainFx, olsMulti, basketCrit, roundBasketLots, BASKET_SCENARIOS, genBasket, genBasketScenario, backtestBasket, explainBasket, calcVM, matchContractLots, decomposeCosts, calcRoM, replayL2OrderBook, calcCrossBrokerTax, MOEX_SCENARIOS, genMoex, genMoexScenario, backtestMoex, explainMoex, tls, theilSen, kalmanHedge, kpssTest, hurstExp, stationarityMatrix, halfLifeDist, cusumBreak, calcERT, DIAG_SCENARIOS, genDiag, genDiagScenario, backtestDiag, explainDiag, normCdf, ouFit, ouCycleMetrics, bertramBands, volAdaptiveBands, carryOverlayBands, BAND_SCENARIOS, genBand, genBandScenario, backtestBands, explainBands, normInv, t2Inv, t3Cdf, hmmEntropy, hmmStep, regimeGate, hmmFilter, copulaParamFromTau, copulaH, copulaTailDep, copulaSample2D, fastWindowTau, mispricingIndex, REGIME_SCENARIOS, genRegime, genRegimeScenario, prepareRegimeFeatures, backtestRegimeCopula, explainRegimeCopula, returnStats, riskAdjustedMetrics, SCREENER_POOL_SAMPLE, evalHardGates, calcCompositeScore, evalPreTradeChecklist, calcPSR, expectedMaxSR, calcDSR, quickSpreadRun, VALID_N_GRID, VALID_Z_GRID, paramSurface, CPCV_SPLITS_6_3, runCPCV, blockBootstrapCI, costStressTest, evalPromotionGate, VALID_SCENARIOS, genValidScenario, backtestValidApproaches, kellyCurve, capacityCurve, integerHedgeResiduals, sizePosition, BOOK_PAIR_SPECS, BOOK_SCENARIOS, genBookUniverse, pairCorrGraph, bookMetrics, greedySubmodularSelect, backtestBookApproaches, tripleBarrierLabel, kaplanMeierSurvival, fitMetaLabeler, predictMetaProb, conformalInterval, evalRlSafeguards, ML_SCENARIOS, genMlScenario, mlBarFeatures, backtestMlApproaches, rolling, ewma, robust, explainRobust, median, MAD_SCALE, explainEwma, alphaOf, halfLife, weightShare, explainBar, decide, backtest, sweep, tune, spiky, tailTwoSided, DEFAULTS, mulberry32, round2, HORIZON_GRID, HORIZON_SCENARIOS, genHorizonScenario, causalMoveScale, empiricalQuantile, horizonObservations, horizonEnvelope, fitHorizonReference, empiricalRank, horizonScanAt, calibrateScanThreshold, backtestHorizonSignals };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
