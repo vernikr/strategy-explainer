@@ -196,6 +196,7 @@
       el.innerHTML = `
         <div class="note warn"><b>Как читать.</b> Сценарии придуманы мной на синтетических данных и показывают механику, а не доказывают превосходство. Итог зависит от настроек: подвигайте порог входа и N и посмотрите, как меняется картина.</div>
         <div class="viz" style="margin-top:16px"><div class="btns" id="tabs" style="margin:0 0 12px"></div><p id="snote" style="margin:0 0 10px;color:var(--muted)"></p><div id="ctl"></div><div id="sum" class="note" style="margin-top:10px"></div><div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div></div>
+        <p class="note">EWMA быстрее реагирует на новые бары, но не использует их для пересчёта прошлого. Что получится, если уточнять старую точку по новым данным? Следующая глава: <a href="#smoothing/1" style="color:var(--accent)">«Два времени одной средней»</a>.</p>
         <h3 style="margin:30px 0 14px">Итоги простыми словами</h3>
         <div class="cards" id="cards"></div>`;
       let cur = 0;

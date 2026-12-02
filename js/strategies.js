@@ -10,6 +10,7 @@ window.STRATEGIES = [
   { id: 'spreads', tier: 1, name: 'Карта спредов', ready: true },
   { id: 'zscore', tier: 1, name: 'Z-score', ready: true },
   { id: 'ewma', tier: 1, name: 'EWMA', ready: true },
+  { id: 'smoothing', tier: 1, name: 'Сглаживание', ready: true },
   { id: 'robust', tier: 1, name: 'Робастный z', ready: true },
   {
     id: 'hedge', tier: 1, name: 'Динамический хедж', ready: true,

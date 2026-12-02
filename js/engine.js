@@ -5,6 +5,47 @@
 
   const round2 = (x) => Math.round(x * 100) / 100;
 
+  // One vintage of a finite, symmetric window. Indices beyond the cutoff are never read.
+  function smoothingSnapshot(series, cutoff, radius) {
+    const observed = series.slice(0, cutoff + 1);
+    const mean = (left, right) => {
+      let sum = 0;
+      for (let i = left; i <= right; i++) sum += observed[i];
+      return sum / (right - left + 1);
+    };
+    const trailing = observed.map((_, t) => t < 2 * radius ? null : mean(t - 2 * radius, t));
+    const centered = observed.map((_, t) => trailing[t + radius] ?? null);
+    const provisional = observed.map((_, t) => t >= radius && t + radius > cutoff ? mean(t - radius, cutoff) : null);
+    return { observed, trailing, centered, provisional };
+  }
+
+  // Quadratic least squares on five equally spaced observations (coordinates −2…2).
+  // The basis 1, z, z²−2 is orthogonal on this grid: squared norms 5, 10, 14.
+  function quadraticFive(window) {
+    let a = 0, b = 0, c = 0;
+    for (let i = 0; i < 5; i++) {
+      const z = i - 2;
+      a += window[i] / 5;
+      b += z * window[i] / 10;
+      c += (z * z - 2) * window[i] / 14;
+    }
+    return { center: a - 2 * c, right: a + 2 * b + 2 * c, slope: b + 4 * c, curvature: 2 * c };
+  }
+
+  // Strict local lows, emitted on confirmation (not on the bar containing the low).
+  function confirmedLows(series, radius) {
+    const events = [];
+    for (let confirmedAt = 2 * radius; confirmedAt < series.length; confirmedAt++) {
+      const at = confirmedAt - radius;
+      let low = true;
+      for (let i = at - radius; i <= confirmedAt && low; i++) {
+        if (i !== at && !(series[at] < series[i])) low = false;
+      }
+      if (low) events.push({ at, confirmedAt });
+    }
+    return events;
+  }
+
   // Детерминированный генератор: один и тот же seed всегда даёт одни и те же «рыночные» данные.
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -5567,6 +5608,7 @@
   }
 
   const api = { generate, ols, roundK, hedgeStats, explainHedge, backtestHedge, HEDGE_SCENARIOS, genHedge, dfCrit, egCrit, dfTest, cointTest, rollingCoint, explainCoint, genPair, COINT_SCENARIOS, genCoint, COINT_POOL_SPECS, genCointPool, backtestCoint, carryFair, CAL_SERIES_NAMES, CAL_SCENARIOS, genCalendar, genCalScenario, backtestCalendar, explainCalendar, genTactics, TACTIC_SCENARIOS, genTacticScenario, volRegime, backtestTactics, explainTactics, fxParity, FX_SCENARIOS, genFxSpread, genFxScenario, backtestFx, explainFx, olsMulti, basketCrit, roundBasketLots, BASKET_SCENARIOS, genBasket, genBasketScenario, backtestBasket, explainBasket, calcVM, matchContractLots, decomposeCosts, calcRoM, replayL2OrderBook, calcCrossBrokerTax, MOEX_SCENARIOS, genMoex, genMoexScenario, backtestMoex, explainMoex, tls, theilSen, kalmanHedge, kpssTest, hurstExp, stationarityMatrix, halfLifeDist, cusumBreak, calcERT, DIAG_SCENARIOS, genDiag, genDiagScenario, backtestDiag, explainDiag, normCdf, ouFit, ouCycleMetrics, bertramBands, volAdaptiveBands, carryOverlayBands, BAND_SCENARIOS, genBand, genBandScenario, backtestBands, explainBands, normInv, t2Inv, t3Cdf, hmmEntropy, hmmStep, regimeGate, hmmFilter, copulaParamFromTau, copulaH, copulaTailDep, copulaSample2D, fastWindowTau, mispricingIndex, REGIME_SCENARIOS, genRegime, genRegimeScenario, prepareRegimeFeatures, backtestRegimeCopula, explainRegimeCopula, returnStats, riskAdjustedMetrics, SCREENER_POOL_SAMPLE, evalHardGates, calcCompositeScore, evalPreTradeChecklist, calcPSR, expectedMaxSR, calcDSR, quickSpreadRun, VALID_N_GRID, VALID_Z_GRID, paramSurface, CPCV_SPLITS_6_3, runCPCV, blockBootstrapCI, costStressTest, evalPromotionGate, VALID_SCENARIOS, genValidScenario, backtestValidApproaches, kellyCurve, capacityCurve, integerHedgeResiduals, sizePosition, BOOK_PAIR_SPECS, BOOK_SCENARIOS, genBookUniverse, pairCorrGraph, bookMetrics, greedySubmodularSelect, backtestBookApproaches, tripleBarrierLabel, kaplanMeierSurvival, fitMetaLabeler, predictMetaProb, conformalInterval, evalRlSafeguards, ML_SCENARIOS, genMlScenario, mlBarFeatures, backtestMlApproaches, rolling, ewma, robust, explainRobust, median, MAD_SCALE, explainEwma, alphaOf, halfLife, weightShare, explainBar, decide, backtest, sweep, tune, spiky, tailTwoSided, DEFAULTS, mulberry32, round2, HORIZON_GRID, HORIZON_SCENARIOS, genHorizonScenario, causalMoveScale, empiricalQuantile, horizonObservations, horizonEnvelope, fitHorizonReference, empiricalRank, horizonScanAt, calibrateScanThreshold, backtestHorizonSignals };
+  Object.assign(api, { smoothingSnapshot, quadraticFive, confirmedLows });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1163,4 +1163,41 @@ for (const sc of E.MOEX_SCENARIOS) {
   close(marked.metrics.maxDD, 2.5); // учитывает просадку открытой позиции, а не только выходы
 }
 
+// Сглаживание: закрытия 9, 10 и 11 уточняют одну и ту же прошлую точку.
+{
+  const x = [10, 11, 12, 13, 14, 15, 12, 8, 4, 5, 9, 13, 12, 13];
+  const sn = (cut) => E.smoothingSnapshot(x, cut, 2);
+  assert.strictEqual(sn(8).trailing[8], 10.6);
+  assert.strictEqual(sn(8).provisional[8], 8);
+  assert.strictEqual(sn(9).provisional[8], 7.25);
+  assert.strictEqual(sn(9).centered[8], null);
+  assert.strictEqual(sn(10).centered[8], 7.6);
+  assert.strictEqual(sn(10).provisional[8], null);
+  assert.strictEqual(sn(13).centered[8], 7.6);
+  assert.strictEqual(sn(13).centered[12], null);
+  assert.strictEqual(sn(13).centered[0], null);
+  const all = sn(x.length - 1);
+  for (let t = 0; t < x.length; t++) {
+    const snap = sn(t);
+    assert.strictEqual(snap.observed.length, t + 1);
+    assert.deepStrictEqual(snap, E.smoothingSnapshot(x.slice(0, t + 1), t, 2));
+    assert.deepStrictEqual(snap.trailing, all.trailing.slice(0, t + 1));
+    if (t >= 4) assert.strictEqual(snap.centered[t - 2], snap.trailing[t]);
+  }
+  assert.deepStrictEqual(E.confirmedLows(x.slice(0, 10), 2), []);
+  const expected = [{ at: 8, confirmedAt: 10 }];
+  assert.deepStrictEqual(E.confirmedLows(x.slice(0, 11), 2), expected);
+  assert.deepStrictEqual(E.confirmedLows(x, 2), expected);
+  assert.deepStrictEqual(E.confirmedLows([3, 1, 1, 2], 1), []);
+
+  const fit = E.quadraticFive([1, 0, 1, 4, 9]); // y = x², x = −1…3
+  close(fit.center, 1);
+  close(fit.right, 9);
+  close(fit.slope, 6);
+  close(fit.curvature, 2);
+  const pulse = E.quadraticFive([0, 0, 1, 0, 0]);
+  close(pulse.center, 17 / 35);
+  close(pulse.right, -3 / 35);
+}
+
 console.log('OK: все проверки пройдены');
