@@ -443,6 +443,7 @@ html[data-theme="claude"] .screen .lead {
 .cols { display: grid; grid-template-columns: 500px 1fr; gap: 40px; align-items: start; }
 .cols > div { min-width: 0; }
 .cols.wide-left { grid-template-columns: 560px 1fr; }
+.cols.halves { grid-template-columns: 1fr 1fr; gap: 24px; }
 
 .text p { margin: 0 0 14px; }
 html[data-theme="claude"] .text {

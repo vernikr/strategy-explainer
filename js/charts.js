@@ -91,7 +91,7 @@
   };
 
   Chart.prototype.render = function (m) {
-    this.m = Object.assign({ x0: 0, x1: m.n - 1, series: [], hlines: [], bands: [], spans: [], markers: [] }, m);
+    this.m = Object.assign({ x0: 0, x1: m.n - 1, series: [], bars: [], hlines: [], bands: [], spans: [], markers: [] }, m);
     this.draw();
   };
 
@@ -115,6 +115,7 @@
       let mn = Infinity, mx = -Infinity;
       const take = (v) => { if (v !== null && v !== undefined && !Number.isNaN(v)) { if (v < mn) mn = v; if (v > mx) mx = v; } };
       m.series.forEach((s) => { for (let i = m.x0; i <= m.x1; i++) take(s.data[i]); });
+      (m.bars || []).forEach((b) => { take(b.base || 0); for (let i = m.x0; i <= m.x1; i++) take(b.values[i]); take(0); });
       m.hlines.forEach((h) => take(h.y));
       m.markers.forEach((k) => take(k.y));
       if (!Number.isFinite(mn)) { mn = 0; mx = 1; }
@@ -164,6 +165,23 @@
         g.fillRect(o.left + 4, y - 17, tw + 8, 15);
         g.fillStyle = h.color.startsWith('#') && h.color.length > 7 ? h.color.slice(0, 7) : h.color;
         g.fillText(h.label, o.left + 8, y - 9);
+      }
+    });
+
+    // столбики: bars = [{ values, colors|color, base }]; ширина шага, цвета по каждой точке
+    (m.bars || []).forEach((b) => {
+      const step = pw / Math.max(1, m.x1 - m.x0 + 1);
+      const wBar = Math.max(1.5, Math.min(step * 0.62, 16));
+      const zero = ys(b.base === undefined ? 0 : b.base);
+      for (let i = m.x0; i <= m.x1; i++) {
+        const v = b.values[i];
+        if (v === null || v === undefined || Number.isNaN(v)) continue;
+        const x = this.xs(i);
+        const y = ys(b.base === undefined ? 0 : b.base);
+        const yv = ys(v);
+        g.fillStyle = Array.isArray(b.colors) ? b.colors[i] : b.color;
+        const top = Math.min(y, yv), h = Math.abs(yv - y);
+        g.fillRect(x - wBar / 2, top, wBar, Math.max(1, h));
       }
     });
 

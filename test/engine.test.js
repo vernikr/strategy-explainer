@@ -1201,3 +1201,82 @@ for (const sc of E.MOEX_SCENARIOS) {
 }
 
 console.log('OK: все проверки пройдены');
+
+/* ============ Модуль «Паспорт и жизнь стратегии» (engine-eval) ============ */
+{
+  const V = require('../js/engine-eval.js');
+
+  // 1. DSR: сдувается с числом попыток, PSR при N=1 равен DSR.
+  const psr0 = E.calcPSR(1.5, 500, 0.2, 4.0, 0);
+  close(psr0.psr, E.calcDSR(1.5, 500, 0.2, 4.0, 1, 0.55).dsr, 1e-9);
+  assert.ok(E.calcDSR(1.5, 500, 0.2, 4.0, 10, 0.55).dsr < psr0.psr);
+
+  // 2. t-распределение: симметрия и известные хвосты.
+  close(V.tCdf(0, 10), 0.5, 1e-12);
+  close(V.tCdf(-2, 10), 1 - V.tCdf(2, 10), 1e-12);
+  assert.ok(Math.abs(V.tCdf(2.228, 10) - 0.975) < 2e-3);   // классическая таблица: t(0.975, 10) = 2,228
+  assert.ok(Math.abs(V.tCdf(1.96, 1e6) - 0.975) < 2e-3);   // при больших df → нормальное
+
+  // 3. t-тест на двух известных рядах.
+  const t1 = V.tTest([1, 2, 3, 4, 5]);
+  close(t1.t, 3 / (Math.sqrt(2.5) / Math.sqrt(5)), 1e-9);  // t = mean / (s/√n)
+  assert.ok(t1.p < 0.05);
+  assert.strictEqual(V.tTest([1, 1, 1, 1]).p, 1);
+
+  // 4. «Сколько лет нужно»: t ≈ SR × √годы  →  годы = (t/SR)².
+  close(V.requiredHorizonYears(1.0, 3), 9, 1e-9);
+  close(V.requiredHorizonYears(2.0, 3), 2.25, 1e-9);
+  assert.strictEqual(V.requiredHorizonYears(0, 3), null);
+
+  // 5. Журнал в R: риск входа = (стоп − |z|)·σ, пол риска не даёт R «взрываться».
+  const gen = E.generate({ seed: 5, n: 240 });
+  const btR = E.backtest(gen.spread, { n: 30, entryZ: 2, exitZ: 0.5, stopZ: 3.5, maxHold: 0, cost: 0.35, delay: 0 });
+  const led = V.tradeLedger(btR, gen.spread, { stopZ: 3.5 });
+  assert.strictEqual(led.stats.n, btR.trades.length);
+  led.rows.forEach((r) => {
+    assert.ok(r.riskPts > 0);
+    close(r.R, r.net / r.riskPts, 1e-12);
+  });
+  const lowStop = V.tradeLedger(btR, gen.spread, { stopZ: 2.2 });
+  const maxAbsR = Math.max.apply(null, lowStop.rows.map((r) => Math.abs(r.R)));
+  assert.ok(maxAbsR < 40, 'пол риска должен ограничивать R');
+
+  // 6. Оборот и break-even: итог при удвоении издержек = 2×нетто − валовый... проверяем арифметику.
+  const turn = V.turnoverReport(led, { capPts: 80 });
+  close(turn.gross - turn.costs, turn.net, 1e-9);
+  if (turn.costs > 0) close(turn.breakEvenMult, turn.gross / turn.costs, 1e-12);
+
+  // 7. Бутстрап и перестановки: детерминированы по зерну, при нулевом ряду — нулевой итог.
+  const zeros = new Array(200).fill(0);
+  const b0 = V.blockBootstrap(zeros, { reps: 50, seed: 3 });
+  close(b0.terminal.p50, 0, 1e-12);
+  const bA = V.blockBootstrap(gen.spread.slice(31).map((v, i, a) => (i ? v - a[i - 1] : 0)).slice(1), { reps: 120, seed: 7 });
+  const bB = V.blockBootstrap(gen.spread.slice(31).map((v, i, a) => (i ? v - a[i - 1] : 0)).slice(1), { reps: 120, seed: 7 });
+  close(bA.terminal.p50, bB.terminal.p50, 1e-12);
+  const perm = V.permutationTest(zeros, { reps: 100, seed: 1 });
+  close(perm.mean, 0, 1e-12);
+
+  // 8. CUSUM копит только ухудшение: ряд ровно по эталону не тревожит.
+  const ref = { mean: 0.2, sd: 1.0 };
+  const flat = new Array(120).fill(0.2);
+  assert.strictEqual(V.cusumSeries(flat, ref, { k: 0.4, h: 8 }).alerts.length, 0);
+  const worse = new Array(120).fill(-1.2);   // сдвиг на −1,4σ
+  assert.ok(V.cusumSeries(worse, ref, { k: 0.4, h: 8 }).alerts.length > 0);
+
+  // 9. Паспорт: правило слабого звена и монотонность оценок.
+  const good = { sr: 2, sortino: 3, calmar: 3, tail: 1.5, expR: 1.2, capture: 0.85, edgeCost: 6, costShare: 0.1, breakeven: 6, tstat: 5, bootP: 0.95, bootDD: 1.3, dsr: 0.99, pbo: 0.1, plateau: 0.9, exposure: 0.3, concentration: 0.2, process: 2 };
+  const g = V.passportGrade(good);
+  assert.strictEqual(g.grade, 'A');
+  const weak = Object.assign({}, good, { pbo: 0.8 });
+  const gw = V.passportGrade(weak);
+  assert.strictEqual(gw.grade, 'D');           // минимум по группам, а не среднее
+  assert.ok(gw.score > 3, 'среднее при этом остаётся высоким');
+  assert.strictEqual(V.gradeOf(V.PASSPORT_CRITERIA[0], null), 'D');
+
+  // 10. Досье: значения считаются из сценариев «Валидации» (DSR∈[0,1], плато>0).
+  const d = V.buildDossier(3);
+  assert.ok(d.values.dsr >= 0 && d.values.dsr <= 1);
+  assert.ok(d.values.plateau > 0.5);
+  assert.ok(d.detail.sampleTrades > 0);
+  assert.ok(d.passport.perGroup.length === 4);
+}
