@@ -121,7 +121,7 @@
   });
 
   /* ---------- 2. Двуслойная мета-маркировка (meta-labeling) ---------- */
-  const s2 = { volEx: 0.20, driftEx: 0.15, costEx: 0.20, expEx: 0.10 };
+  const s2 = { volEx: 0.20, driftEx: 0.15, costEx: 0.20, expEx: 0.10, accelEx: 0.10, ageEx: 0.30 };
 
   Z.push({
     id: 'meta-labeling',
@@ -132,7 +132,7 @@
       <p>В схеме ${T('meta_labeling', 'meta-labeling')} (Лопес де Прадо) роли строго разделены между человеком и алгоритмом:</p>
       <ol>
         <li><b>Слой 1 — понятная экономическая модель (Z-score, OU, календарный перенос):</b> отвечает за <i>направление</i> сделки. Никакой ML не имеет права купить разваливающийся спред «потому что так сошлись 16 прошлых свечек».</li>
-        <li><b>Слой 2 — обученный мета-фильтр:</b> включается <i>только тогда, когда Слой 1 уже подал сигнал</i>, и по простым признакам погоды (всплеск бури, локальный снос, ширина стакана, сжатие времени до ролла) выдаёт ${T('prob_calibration', 'калиброванную вероятность')} успеха <code>p_meta</code>:
+        <li><b>Слой 2 — обученный мета-фильтр:</b> включается <i>только тогда, когда Слой 1 уже подал сигнал</i>, и по простым признакам погоды (всплеск бури, локальный снос, ширина стакана, сжатие времени до ролла, а с раздела «Движение и время» — ускорение движения и возраст эпизода) выдаёт ${T('prob_calibration', 'калиброванную вероятность')} успеха <code>p_meta</code>:
           <ul>
             <li><code>p_meta &lt; 47%</code> → <b>ПРОПУСТИТЬ (0×)</b> — переждать ловушку в кэше;</li>
             <li><code>47–62%</code> → <b>ПОЛОВИННЫЙ ОБЪЁМ (0,5×)</b> — осторожный вход;</li>
@@ -171,11 +171,24 @@
         onInput: (v) => { s2.expEx = v; draw2(); }
       });
 
-      const model = { bias: 1.15, weights: [-1.05, -1.15, -1.20, -1.10] };
-      const names = ['Всплеск волатильности', 'Безоткатный снос', 'Дорогой стакан', 'Цейтнот экспирации'];
+      HV.slider(sl, {
+        label: '5. Движение ещё разгоняется от среднего (ускорение, см. «Движение», экран 2)', min: 0, max: 1.5, step: 0.1, value: s2.accelEx,
+        fmt: (v) => v < 0.25 ? f(v, 1) + ' (выдыхается)' : f(v, 1) + ' (ещё разгон!)',
+        onInput: (v) => { s2.accelEx = v; draw2(); }
+      });
+      HV.slider(sl, {
+        label: '6. Возраст эпизода к моменту сигнала (÷ медиана длительности)', min: 0, max: 1.5, step: 0.1, value: s2.ageEx,
+        fmt: (v) => f(v, 1) + (v < 0.5 ? ' (свежее отклонение)' : v > 1 ? ' (старше медианы)' : ' (середина)'),
+        onInput: (v) => { s2.ageEx = v; draw2(); }
+      });
+
+      /* Веса 5–6 добавлены в #85. Ускорение от среднего снижает шанс успеха (движение ещё не выдохлось),
+         возраст слегка повышает (эпизод ближе к концу), но вес возраста мал: зависимость от длительности спорна. */
+      const model = { bias: 1.15, weights: [-1.05, -1.15, -1.20, -1.10, -0.95, 0.35] };
+      const names = ['Всплеск волатильности', 'Безоткатный снос', 'Дорогой стакан', 'Цейтнот экспирации', 'Ускорение от среднего', 'Возраст эпизода'];
 
       function draw2() {
-        const res = E.predictMetaProb(model, [s2.volEx, s2.driftEx, s2.costEx, s2.expEx]);
+        const res = E.predictMetaProb(model, [s2.volEx, s2.driftEx, s2.costEx, s2.expEx, s2.accelEx, s2.ageEx]);
         const actLabel = res.action === 'full' ? 'ПОЛНЫЙ ВХОД (1,0×)' : (res.action === 'half' ? 'УМЕНЬШИТЬ (0,5×)' : 'ПРОПУСТИТЬ СИГНАЛ (0×)');
         const actColor = res.action === 'full' ? ME : (res.action === 'half' ? GOLD : BAD);
 
@@ -191,17 +204,18 @@
           res.contrib.map((c, k) => {
             const wPct = Math.min(100, Math.abs(c) * 48);
             return '<div style="margin-top:6px;font-size:12.5px">' +
-              '<div style="display:flex;justify-content:space-between"><span>' + names[k] + '</span><b style="color:' + (c < -0.25 ? BAD : 'var(--text-2)') + '">' + U.sgn(c) + '</b></div>' +
-              '<div style="height:8px;background:var(--surface-inset);border-radius:4px;overflow:hidden"><div style="width:' + wPct.toFixed(1) + '%;height:100%;background:' + (c < -0.25 ? BAD : SIM) + '"></div></div>' +
+              '<div style="display:flex;justify-content:space-between"><span>' + names[k] + '</span><b style="color:' + (c < -0.25 ? BAD : c > 0 ? ME : 'var(--text-2)') + '">' + U.sgn(c) + '</b></div>' +
+              '<div style="height:8px;background:var(--surface-inset);border-radius:4px;overflow:hidden"><div style="width:' + wPct.toFixed(1) + '%;height:100%;background:' + (c < -0.25 ? BAD : c > 0 ? ME : SIM) + '"></div></div>' +
             '</div>';
-          }).join('') + '</div>';
+          }).join('') + '</div>' +
+          '<div class="note warn" style="margin-top:8px"><b>Новые факторы 5–6.</b> ' + T('move_accel', 'Ускорение') + ' от среднего говорит, что движение ещё не выдохлось: вход против него чаще застревает (вклад ' + U.sgn(res.contrib[4]) + '). ' + T('episode_age', 'Возраст эпизода') + ' слегка повышает шанс — старое отклонение ближе к концу (вклад ' + U.sgn(res.contrib[5]) + '), но этот вес намеренно мал: ' + T('duration_dependence', 'зависимость от длительности') + ' на рынках спорна, а в разделе «Движение и время» модель с возрастом не везде лучше простого среднего.</div>';
       }
       draw2();
     }
   });
 
   /* ---------- 3. Кривая выживаемости схождения P(T_conv ≤ H) ---------- */
-  const s3 = { expDays: 14, hazard: 1.0 };
+  const s3 = { expDays: 14, hazard: 1.0, mode: 'mult', er: 0.6, age: 0 };
 
   Z.push({
     id: 'survival-curve',
@@ -215,6 +229,7 @@
       <ul>
         <li>Видно сразу четыре контрольных горизонта: <b>5, 10, 20 и 30+ сессий</b>.</li>
         <li><b>Поправка на текущую скорость возврата:</b> в упругом спокойном рынке ежедневный шанс закрыть расхождение выше средней исторической нормы, а в вязком новостном застое — вдвое ниже (это задаёт множитель скорости схождения на ползунке справа).</li>
+        <li><b>Второй режим — hazard по признакам:</b> множитель скорости — грубая ручка, одинаково ускоряющая все горизонты. Вместо неё можно взять ${T('hazard_fn', 'дискретный hazard')}, обученный на эпизодах с признаками (возраст, ${T('efficiency_ratio', 'эффективность движения')}, всплеск разброса), как в <a href="#move/5" style="color:var(--accent)">«Движении и времени»</a>. Тогда кривая зависит от состояния <i>этого</i> эпизода, а не от общей «погоды».</li>
         <li>Прямая стыковка с гейтом экспирации (§7.1): если до истечения ближней ноги осталось <code>7</code> сессий, а <code>P(T_conv ≤ 7) = 34%</code> (ниже порога <code>52%</code>) — вход блокируется, даже если Z-score красив!</li>
       </ul>`,
     mount(el) {
@@ -230,7 +245,10 @@
       el.innerHTML = `
         <div class="viz">
           <h4>Кривая накопленной вероятности схождения P(T_conv ≤ H) от 1 до 35 сессий</h4>
+          <div class="btns" id="mode3" style="margin-bottom:8px"></div>
           <div id="sl3"></div>
+          <div id="sl3m"></div>
+          <div id="sl3f"></div>
           <div id="kpi3" style="margin:10px 0"></div>
           <div id="c3"></div>
           <div id="tab3" style="margin-top:10px"></div>
@@ -242,10 +260,37 @@
         fmt: (v) => v + ' сессий до ролла / истечения',
         onInput: (v) => { s3.expDays = v; draw3(); }
       });
-      HV.slider(sl, {
+      HV.slider(el.querySelector('#sl3m'), {
         label: 'Текущая упругость возврата рынка (множитель скорости схождения)', min: 0.45, max: 1.75, step: 0.1, value: s3.hazard,
         fmt: (v) => f(v, 2) + '× (' + (v < 0.8 ? 'вязкий тягучий рынок' : (v > 1.2 ? 'бодрый упругий спред' : 'обычный темп')) + ')',
         onInput: (v) => { s3.hazard = v; draw3(); }
+      });
+
+      // режим «hazard по признакам»: модель обучена на синтетике «затяжной снос» из раздела «Движение и время»
+      const mvSc = E.genMoveScenario(3, 'flow', { n: 3000 });
+      const mvFeats = E.moveFeatures(mvSc.spread, {});
+      const mvEps = E.eventEpisodes(mvSc.spread, { k: 2, exitZ: 0.5, maxHold: 40 });
+      const hzKeys = ['age', 'er', 'volRatio'];
+      const hz = E.discreteHazard(mvEps, mvFeats, { keys: hzKeys });
+      const slF = el.querySelector('#sl3f');
+      HV.slider(slF, {
+        label: 'Эффективность движения на старте эпизода (ER)', min: 0.2, max: 0.9, step: 0.05, value: s3.er,
+        fmt: (v) => f(v, 2) + (v > 0.65 ? ' (прямой направленный снос)' : v < 0.35 ? ' (пила)' : ''),
+        onInput: (v) => { s3.er = v; draw3(); }
+      });
+      HV.slider(slF, {
+        label: 'Возраст эпизода сейчас', min: 0, max: 12, step: 1, value: s3.age,
+        fmt: (v) => v + ' бар.',
+        onInput: (v) => { s3.age = v; draw3(); }
+      });
+      const modeEl = el.querySelector('#mode3');
+      modeEl.innerHTML = '<button class="b on" data-m="mult">Множитель скорости (как раньше)</button><button class="b" data-m="features">Hazard по признакам эпизода</button>';
+      modeEl.addEventListener('click', (ev) => {
+        const b = ev.target.closest('button[data-m]');
+        if (!b) return;
+        s3.mode = b.dataset.m;
+        modeEl.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+        draw3();
       });
 
       let curKm = null;
@@ -256,7 +301,12 @@
       });
 
       function draw3() {
-        curKm = E.kaplanMeierSurvival(baseEpisodes, { maxH: 35, hazardMult: s3.hazard, daysToExpiry: s3.expDays, minProbGate: 0.52 });
+        const feat = s3.mode === 'features';
+        el.querySelector('#sl3m').style.display = feat ? 'none' : '';
+        slF.style.display = feat ? '' : 'none';
+        curKm = feat
+          ? E.kaplanMeierSurvival(baseEpisodes, { maxH: 35, daysToExpiry: s3.expDays, minProbGate: 0.52, hazardModel: hz.model, x0: { age: s3.age, er: s3.er, volRatio: 1.2 } })
+          : E.kaplanMeierSurvival(baseEpisodes, { maxH: 35, hazardMult: s3.hazard, daysToExpiry: s3.expDays, minProbGate: 0.52 });
 
         el.querySelector('#kpi3').innerHTML =
           '<div class="kpis">' +
@@ -277,7 +327,10 @@
           (curKm.passesExpiryGate
             ? 'Кривая успевает подняться выше порога до даты истечения — горизонт позволяет спокойно отработать возврат.'
             : 'До экспирации кривая остаётся под жёлтой планкой: открывать среднесрочную сделку сейчас — значит почти наверняка застрять в принудительном ролле!') +
-          '</div>';
+          '</div>' +
+          (feat ? '<div class="note warn"><b>Режим «hazard по признакам».</b> Модель обучена на ' + hz.model.n + ' строках person-period (' + hz.model.events + ' окончаний) синтетики «затяжной снос». Веса после стандартизации: ' +
+            hz.model.keys.map((k, j) => ({ age: 'возраст', er: 'ER', volRatio: 'всплеск разброса' })[k] + ' ' + U.sgn(hz.model.w[j])).join(', ') +
+            '. Основную работу делает возраст: каждый бар жизни эпизода поднимает шанс окончания, а ER и разброс сдвигают кривую слабо. Сама модель про экспирацию не знает, поэтому гейт по-прежнему сравнивает её кривую с датой ролла.</div>' : '');
       }
       draw3();
     }

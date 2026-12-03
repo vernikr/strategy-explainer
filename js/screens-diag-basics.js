@@ -7,6 +7,7 @@
   const Z = (window.DGSCREENS = window.DGSCREENS || []);
   const ME = '#7ee0b5', SIM = '#f5a65b', BAD = '#ff6b6b', PRE = '#5aa9ff', GOLD = '#ffd166', PURP = '#c9b6ff';
   const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
+  const pct = (v, d) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : U.fmt(v * 100, d === undefined ? 0 : d) + '%');
   const col = (x, d) => '<span class="' + (x >= 0 ? 'pos' : 'neg') + '">' + U.sgn(x, d === undefined ? 2 : d) + '</span>';
 
   /* ---------- 1. Фильтр Калмана для β(t) против жёсткого скользящего окна ---------- */
@@ -316,7 +317,10 @@
       <p>Одиночная ошибка в <code>+1,5σ</code> никого не пугает — это обычный рабочий шум. Но если фильтр Калмана ошибается <i>в одну и ту же сторону восемь вечеров подряд</i>, накопленная сумма <code>CUSUM</code> стремительно пробивает тревожный порог!</p>
       <p>Вместе с <code>KPSS</code> и Хёрстом он образует наглядный светофор пары: <span class="pill ok">связь здорова</span> → <span class="pill time">ослабла</span> → <span class="pill stop">разорвана</span> (новые входы запрещены, открытая позиция закрывается не дожидаясь дальнего стопа).</p>
       <h3>${T('ert_metric', 'Эмпирическое время возврата (ERT)')} и ловушка микрошума</h3>
-      <p><b>ERT</b> считает прямо по графику: сколько в среднем баров проходит между пересечениями спредом своей медианы. Минимизируя <code>ERT</code>, обязательно ставят нижний барьер на разброс <code>σ ≥ σ_min</code>: иначе оптимизатор выберет вырожденную комбинацию с крошечной амплитудой, где комиссии вдесятеро больше самого движения!</p>`,
+      <p><b>ERT</b> считает прямо по графику: сколько в среднем баров проходит между пересечениями спредом своей медианы. Минимизируя <code>ERT</code>, обязательно ставят нижний барьер на разброс <code>σ ≥ σ_min</code>: иначе оптимизатор выберет вырожденную комбинацию с крошечной амплитудой, где комиссии вдесятеро больше самого движения!</p>
+      <h3>Скользящий ERT(t): подсказка, сколько ещё ждать</h3>
+      <p>Тот же ERT можно считать не по всей истории, а по последним W барам: <code>ERT(t)</code>. Пример на окне из 8 баров: спред пересёк медиану на барах 2, 4, 5 и 8 → промежутки 2, 1, 3 → ERT(t) = 6 ÷ 3 = 2 бара. Если в последние месяцы спред возвращается медленнее, то и текущий ${T('episode', 'эпизод')} отклонения, скорее всего, продлится дольше. Это грубый предиктор оставшейся длительности, а не прогноз: он отстаёт на половину окна и шумит.</p>
+      <div class="note"><b>Что это значит для сделки.</b> Медленный ERT(t) на входе — повод заложить больший запас по времени (или меньший лот), а не отказ от сделки. Точнее это делает hazard по признакам из <a href="#move/5" style="color:var(--accent)">«Движения и времени»</a>.</div>`,
     mount(el) {
       el.innerHTML = `
         <div class="viz">
@@ -334,6 +338,15 @@
           <h4>Оптимизация ERT: почему без фильтра σ ≥ σ_min побеждает бесполезный микрошум</h4>
           <div id="sl4b"></div>
           <table class="t" id="tab4" style="margin-top:8px"></table>
+        </div>
+        <div class="viz">
+          <h4>Скользящий ERT(t) как подсказка об оставшейся длительности эпизода</h4>
+          <div id="sl4c"></div>
+          <div class="legend"><span><i style="background:${PRE}"></i>спред (быстрые и медленные периоды по 300 баров)</span><span><i style="background:${GOLD}"></i>ERT(t) по последним W барам</span></div>
+          <div id="c4s"></div>
+          <div id="c4e"></div>
+          <table class="t" id="tab4c" style="margin-top:8px"></table>
+          <p id="msg4c" class="cap" style="margin-top:8px"></p>
         </div>`;
 
       HV.slider(el.querySelector('#sl4a'), {
@@ -397,8 +410,50 @@
             '<td>' + (r.valid ? '<span class="pill ok">Да — торгуемо</span>' : '<span class="pill stop">Отсев: съедят комиссии!</span>') + '</td></tr>'
           ).join('');
       }
+      /* ERT(t) (#85): синтетика с чередованием быстрых (φ = 0,70) и медленных (φ = 0,95) периодов.
+         Шум нормирован, поэтому разброс одинаков — различается только скорость возврата. */
+      const ertSer = (() => {
+        const r = E.mulberry32(3);
+        let spare = null;
+        const g = () => { if (spare !== null) { const v = spare; spare = null; return v; } let u = 0; while (u === 0) u = r(); const v = r(); const m = Math.sqrt(-2 * Math.log(u)); spare = m * Math.sin(2 * Math.PI * v); return m * Math.cos(2 * Math.PI * v); };
+        const out = [];
+        let x = 0;
+        for (let t = 0; t < 1800; t++) { const phi = Math.floor(t / 300) % 2 ? 0.95 : 0.70; x = phi * x + Math.sqrt(1 - phi * phi) * g(); out.push(Math.round(x * 100) / 100); }
+        return out;
+      })();
+      const ertEps = E.eventEpisodes(ertSer, { k: 1.8, exitZ: 0.3, maxHold: 40, window: 30 });
+      let ertWin = 90;
+      HV.slider(el.querySelector('#sl4c'), {
+        label: 'Окно ERT(t), баров', min: 30, max: 150, step: 10, value: ertWin,
+        fmt: (v) => v + ' бар. (запаздывание ≈ ' + Math.round(v / 2) + ')',
+        onInput: (v) => { ertWin = v; drawRoll4(); }
+      });
+      const c4s = A.mkChart(el.querySelector('#c4s'), 140, {});
+      const c4e = A.mkChart(el.querySelector('#c4e'), 110, {});
+      function drawRoll4() {
+        const er = E.rollingERT(ertSer, ertWin);
+        const spans = [];
+        for (let k = 300; k < ertSer.length; k += 600) spans.push({ i0: k, i1: Math.min(ertSer.length - 1, k + 299), color: '#ffd16614' });
+        c4s.render({ n: ertSer.length, spans, series: [{ data: ertSer, color: PRE, width: 1.1 }] });
+        c4e.render({ n: ertSer.length, spans, yMin: 0, series: [{ data: er, color: GOLD, width: 1.8 }] });
+        // эпизоды делим на трети по ERT(t) на баре старта — известному в момент входа
+        const eps = ertEps.filter((e) => er[e.start] !== null);
+        const vals = eps.map((e) => er[e.start]).sort((a, b) => a - b);
+        const q1 = vals[Math.floor(vals.length / 3)], q2 = vals[Math.floor(2 * vals.length / 3)];
+        const groups = [
+          ['Быстрая треть: ERT(t) < ' + f(q1, 1), eps.filter((e) => er[e.start] < q1)],
+          ['Средняя треть', eps.filter((e) => er[e.start] >= q1 && er[e.start] < q2)],
+          ['Медленная треть: ERT(t) ≥ ' + f(q2, 1), eps.filter((e) => er[e.start] >= q2)]
+        ].map((g) => ({ name: g[0], n: g[1].length, km: E.empiricalHazard(g[1], 40) }));
+        el.querySelector('#tab4c').innerHTML = '<tr><th>ERT(t) на старте эпизода</th><th>Эпизодов</th><th>Медиана длительности</th><th>P(конец ≤ 5 бар.)</th></tr>' +
+          groups.map((g) => '<tr><td>' + g.name + '</td><td>' + g.n + '</td><td><b>' + (g.km.median ? g.km.median + ' бар.' : '> 40') + '</b></td><td>' + pct(g.km.probWithin(5), 0) + '</td></tr>').join('');
+        const fast = groups[0].km, slow = groups[2].km;
+        el.querySelector('#msg4c').innerHTML = 'Эпизоды, начавшиеся при медленном ERT(t), заканчиваются за 5 баров в ' + pct(slow.probWithin(5), 0) + ' случаев против ' + pct(fast.probWithin(5), 0) + ' при быстром. ' +
+          'Связь есть, но грубая: на других синтетических рядах средняя треть не всегда лежит между крайними, а короткое окно чаще ошибается на стыках периодов. <b>Чего это не доказывает:</b> на реальной паре скорость возврата может меняться резко, и ERT(t) узнает об этом с опозданием в половину окна.';
+      }
       draw4();
       drawErt4();
+      drawRoll4();
     }
   });
 })();

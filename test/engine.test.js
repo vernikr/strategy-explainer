@@ -1200,6 +1200,142 @@ for (const sc of E.MOEX_SCENARIOS) {
   close(pulse.right, -3 / 35);
 }
 
+// ---------- Движение и время (#80): эпизоды, скорость, hazard, конкурирующие риски, таймфрейм ----------
+{
+  // 1. Скорость и ускорение по сглаженным половинам: ручной пример на шести числах, k = 2.
+  //    m₁ = (0+1)/2 = 0,5; m₂ = (2+4)/2 = 3; m₃ = (7+11)/2 = 9 → скорость (9−3)/2 = 3, ускорение ((9−3)−(3−0,5))/4 = 0,875.
+  const sp = E.smoothThreeHalves([0, 1, 2, 4, 7, 11], 2);
+  close(sp.speed[5], 3); close(sp.accel[5], 0.875);
+  assert.strictEqual(sp.accel[4], null);
+  close(E.smoothHalves([0, 1, 2, 4], 2)[3], (3 - 0.5) / 2);
+
+  // 2. ER: прямая линия = 1, «пила» = 0; на сериях genHorizonScenario ER разделяет возврат, блуждание и снос.
+  close(E.efficiencyRatio([0, 1, 2, 3, 4, 5], 5).er[5], 1);
+  close(E.efficiencyRatio([0, 1, 0, 1, 0, 1, 0], 6).er[6], 0);
+  const meanEr = (sc) => {
+    let acc = 0;
+    for (let seed = 1; seed <= 5; seed++) {
+      const d = E.genHorizonScenario(seed, sc, { n: 480 });
+      const er = E.efficiencyRatio(d.spread, 10).er.slice(sc === 'break' ? d.breakAt + 10 : 20).filter((x) => x !== null);
+      acc += er.reduce((a, b) => a + b, 0) / er.length;
+    }
+    return acc / 5;
+  };
+  const erShock = meanEr('shock'), erWalk = meanEr('walk'), erBreak = meanEr('break');
+  assert.ok(erShock < erWalk && erWalk < erBreak, `ER должен расти: толчок ${erShock} < блуждание ${erWalk} < снос ${erBreak}`);
+
+  // 3. Каузальность: изменение будущих баров не меняет признаки и уже завершённые эпизоды до t0.
+  const md = E.genMoveScenario(3, 'mixed', { n: 500 });
+  const t0 = 300;
+  const fut = md.spread.slice(); for (let i = t0 + 1; i < fut.length; i++) fut[i] += 25 * Math.sin(i);
+  const fa = E.moveFeatures(md.spread), fb = E.moveFeatures(fut);
+  ['speedN', 'accelN', 'er', 'volRatio', 'absZ', 'towardSpeed', 'fade'].forEach((k) => { for (let t = 0; t <= t0; t++) assert.strictEqual(fa[k][t], fb[k][t], k + '@' + t); });
+  const ea = E.eventEpisodes(md.spread, { k: 2, exitZ: 0.5, maxHold: 40 }).filter((e) => e.knownAt !== null && e.knownAt <= t0);
+  const eb = E.eventEpisodes(fut, { k: 2, exitZ: 0.5, maxHold: 40 }).filter((e) => e.knownAt !== null && e.knownAt <= t0);
+  assert.deepStrictEqual(ea.map((e) => [e.start, e.end, e.cause]), eb.map((e) => [e.start, e.end, e.cause]));
+  // zigzag: конец ноги известен только после отката на ε
+  E.eventEpisodes(md.spread, { mode: 'zigzag', eps: 2 }).filter((e) => e.ended).forEach((e) => assert.ok(e.confirmAt > e.extremeAt));
+
+  // 4. Каплан — Мейер воспроизводит ручной пример: длительности 2, 3, 3+, 5, 6+ (плюс — цензура).
+  //    S(2) = 4/5 = 0,8; S(3) = 0,8·(1 − 1/4) = 0,6; S(5) = 0,6·(1 − 1/2) = 0,3; S(6) = 0,3.
+  const km = E.kmCurve([2, 3, 3, 5, 6], [1, 1, 0, 1, 0], 6);
+  close(km.surv[1], 0.8); close(km.surv[2], 0.6); close(km.surv[4], 0.3); close(km.surv[5], 0.3);
+  close(km.hazard[2], 0.25); assert.strictEqual(km.median, 5);
+
+  // 5. Person-period: признаки на баре t, исход — на t+1; граница выборки не пропускает будущий исход.
+  const eps = E.eventEpisodes(md.spread, { k: 2, exitZ: 0.5, stopZ: 4, maxHold: 40 });
+  const rows = E.personPeriodRows(eps, fa, { until: 250 });
+  rows.forEach((r) => {
+    const ep = eps[r.ep];
+    assert.ok(r.t >= ep.start && r.t < ep.end && r.t + 1 <= 250);
+    assert.strictEqual(r.y, ep.ended && ep.end === r.t + 1 ? 1 : 0);
+  });
+  assert.ok(rows.some((r) => r.y === 1));
+
+  // 6. Hazard-кривая: вероятности в [0, 1], накопленная монотонна, Σ pmf + S(N) = 1.
+  const model = E.fitHazard(rows);
+  const hc = E.hazardCurve(model, E.hazardFeatureAt(fa, eps[0].start, 0), 15);
+  let prev = 0;
+  hc.cum.forEach((c, j) => { assert.ok(c >= prev - 1e-12 && c <= 1 + 1e-12); prev = c; assert.ok(hc.hazard[j] > 0 && hc.hazard[j] < 1); });
+  close(hc.pmf.reduce((a, b) => a + b, 0) + hc.surv[14], 1, 1e-12);
+
+  // 7. Конкурирующие риски: Aalen–Johansen + S = 1 на каждом шаге; наивное сложение двух KM превышает 100%.
+  const cr = [];
+  for (let j = 1; j <= 5; j++) { cr.push({ duration: j, cause: 'take' }); cr.push({ duration: j, cause: 'stop' }); }
+  cr.push({ duration: 6, cause: 'time' }, { duration: 4, cause: null });
+  const cif = E.competingRisksCif(cr, { maxH: 8 });
+  cif.h.forEach((_, i) => close(cif.cifSum[i] + cif.surv[i], 1, 1e-12));
+  assert.ok(cif.naiveSum[7] > 1.2, 'наивная сумма ' + cif.naiveSum[7]);
+  assert.ok(cif.cifSum[7] <= 1 + 1e-12);
+
+  // 8. Условная KM: чем старше возраст, тем меньше эпизодов в выборке.
+  const strata = E.conditionalKmByFeatures(eps, { key: 'age', maxH: 20 });
+  assert.ok(strata[0].n >= strata[1].n && strata[1].n >= strata[2].n);
+
+  // 9. Издержки по таймфрейму: доля издержек в ходе сделки растёт ≈ в √(число шагов) раз (день → час: √10).
+  const day = E.costScaleByTimeframe({ minutesPerBar: 600 }), hour = E.costScaleByTimeframe({ minutesPerBar: 60 });
+  close(hour.costShare / day.costShare, Math.sqrt(10), 1e-9);
+  close(hour.trades / day.trades, 10, 1e-9);
+
+  // 10. Минутные бары: детерминизм, бары не пересекают сессию, объём сохраняется при склейке.
+  const mb = E.simulateMinuteBars(5, { regime: 'flow', minutesPerBar: 15 });
+  assert.deepStrictEqual(mb.bars.close, E.simulateMinuteBars(5, { regime: 'flow', minutesPerBar: 15 }).bars.close);
+  mb.bars.startIdx.forEach((st, i) => assert.strictEqual(Math.floor(st / mb.sessionMinutes), Math.floor(mb.bars.endIdx[i] / mb.sessionMinutes)));
+  assert.strictEqual(mb.bars.volume.reduce((a, b) => a + b, 0), mb.minute.volume.reduce((a, b) => a + b, 0));
+
+  // 11. Эксперимент 4 подхода: детерминизм, вход строго после сигнала и после обучения, итог = сумма сделок.
+  const ex = E.backtestMoveApproaches(E.genMoveScenario(2, 'fade'));
+  const ex2 = E.backtestMoveApproaches(E.genMoveScenario(2, 'fade'));
+  E.MOVE_APPROACHES.forEach((a) => {
+    const r = ex.approaches[a.id];
+    assert.ok(r, a.id);
+    close(r.metrics.total, ex2.approaches[a.id].metrics.total);
+    r.trades.forEach((tr) => { assert.strictEqual(tr.entryIdx, tr.signalIdx + 1); assert.ok(tr.signalIdx >= ex.trainEnd); });
+    close(r.equity[r.equity.length - 1], r.metrics.total, 1e-9);
+    assert.ok(r.metrics.stressTotal <= r.metrics.total + 1e-9);
+  });
+}
+
+// #85: точечные доработки — общий predictMetaProb, режим hazard по признакам в kaplanMeierSurvival, скользящий ERT(t)
+{
+  // predictMetaProb работает с любым числом признаков; старая модель на 4 признаках не меняется
+  const m4 = { bias: 1.15, weights: [-1.05, -1.15, -1.20, -1.10] };
+  const r4 = E.predictMetaProb(m4, [0.2, 0.15, 0.2, 0.1]);
+  assert.strictEqual(r4.contrib.length, 4);
+  assert.ok(Math.abs(r4.logit - 0.4175) < 1e-9);
+  const r6 = E.predictMetaProb({ bias: 1.15, weights: [-1.05, -1.15, -1.20, -1.10, -0.95, 0.35] }, [0.2, 0.15, 0.2, 0.1, 0.1, 0.3]);
+  assert.strictEqual(r6.contrib.length, 6);
+  assert.ok(Math.abs(r6.logit - (0.4175 - 0.095 + 0.105)) < 1e-9);
+
+  // старый режим kaplanMeierSurvival не изменился; новый режим совпадает с hazardCurve
+  const eps = [{ holdBars: 2, converged: true }, { holdBars: 3, converged: true }, { holdBars: 4, converged: false }, { holdBars: 5, converged: true }];
+  const kmOld = E.kaplanMeierSurvival(eps, { maxH: 6 });
+  assert.strictEqual(kmOld.mode, 'mult');
+  assert.ok(Math.abs(kmOld.convProb[1] - 0.25) < 1e-12); // 1 − 3/4
+  assert.ok(Math.abs(kmOld.convProb[2] - 0.5) < 1e-12);  // 1 − 3/4 · 2/3
+  const r = E.genMoveScenario(3, 'flow', { n: 1600 });
+  const fe = E.moveFeatures(r.spread, {});
+  const hz = E.discreteHazard(E.eventEpisodes(r.spread, { k: 2, exitZ: 0.5, maxHold: 40 }), fe, { keys: ['age', 'er', 'volRatio'] });
+  const x0 = { age: 2, er: 0.6, volRatio: 1.2 };
+  const kmF = E.kaplanMeierSurvival([], { maxH: 20, hazardModel: hz.model, x0, daysToExpiry: 10 });
+  const hc = E.hazardCurve(hz.model, x0, 20);
+  assert.strictEqual(kmF.mode, 'features');
+  for (let h = 0; h < 20; h++) {
+    assert.ok(Math.abs(kmF.convProb[h] - hc.cum[h]) < 1e-12);
+    if (h) assert.ok(kmF.convProb[h] >= kmF.convProb[h - 1] - 1e-12);
+  }
+  assert.ok(Math.abs(kmF.probBeforeExpiry - hc.cum[9]) < 1e-12);
+
+  // ERT(t): ручной пример и причинность
+  const ser = [0, 1, -1, 1, -1, 1, -1, 1, -1, 1, 5, 5, 5];
+  const er = E.rollingERT(ser, 10);
+  assert.strictEqual(er[8], null);
+  assert.strictEqual(er[9], E.calcERT(ser.slice(0, 10), { sigmaMin: 0 }).ert);
+  const tail = ser.slice(0, 11).concat([-50, 50]);
+  const er2 = E.rollingERT(tail, 10);
+  for (let t = 0; t <= 10; t++) assert.strictEqual(er2[t], er[t]); // будущее не меняет прошлые значения
+}
+
 console.log('OK: все проверки пройдены');
 
 /* ============ Модуль «Паспорт и жизнь стратегии» (engine-eval) ============ */

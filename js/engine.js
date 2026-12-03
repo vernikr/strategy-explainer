@@ -2185,6 +2185,16 @@
     return { ert: round2(ert), crossings: crossIdx.length, sigma: round2(sigma), median: round2(med), valid: sigma >= o.sigmaMin };
   }
 
+  /* Скользящий ERT(t) (#85): ERT по последним window барам, заканчивающимся на t включительно.
+     Каузален: значение на баре t не видит будущего. Медленный ERT(t) — подсказка, что и текущее
+     отклонение, скорее всего, будет рассасываться дольше; связь шумная и требует проверки. */
+  function rollingERT(series, window, opts) {
+    const W = Math.max(10, Math.floor(window || 60));
+    const out = new Array(series.length).fill(null);
+    for (let t = W - 1; t < series.length; t++) out[t] = calcERT(series.slice(t - W + 1, t + 1), Object.assign({ sigmaMin: 0 }, opts || {})).ert;
+    return out;
+  }
+
   const DIAG_SCENARIOS = [
     {
       id: 'smooth_drift_beta',
@@ -4765,7 +4775,14 @@
     const convProb = [];
     let s = 1.0;
 
+    // режим 'features' (#85): вместо общего множителя скорости — дискретный hazard по признакам текущего эпизода
+    // (fitHazard из раздела «Движение и время»); возраст растёт с горизонтом, остальные признаки заморожены
+    const featCurve = o.hazardModel ? hazardCurve(o.hazardModel, o.x0 || {}, maxH) : null;
     for (let h = 1; h <= maxH; h++) {
+      if (featCurve) {
+        horizons.push(h); survBase.push(featCurve.surv[h - 1]); convProb.push(featCurve.cum[h - 1]);
+        continue;
+      }
       let atRisk = 0, eventsAtH = 0;
       for (let i = 0; i < episodes.length; i++) {
         const ep = episodes[i];
@@ -4804,7 +4821,9 @@
       medianBars,
       daysToExpiry,
       probBeforeExpiry,
-      passesExpiryGate: probBeforeExpiry >= minProbGate
+      passesExpiryGate: probBeforeExpiry >= minProbGate,
+      mode: featCurve ? 'features' : 'mult',
+      hazard: featCurve ? featCurve.hazard : null
     };
   }
 
@@ -4839,10 +4858,11 @@
 
   function predictMetaProb(model, featArray) {
     const m = model || { bias: 0.75, weights: [-1.10, -1.15, -1.25, -1.10] };
-    const x = featArray || [0, 0, 0, 0];
+    const x = featArray || m.weights.map(() => 0);
     let z = m.bias;
     const contrib = [];
-    for (let k = 0; k < 4; k++) {
+    // число признаков задаёт модель: 4 в бэктесте ML, 6 на экране с ускорением и возрастом эпизода (#85)
+    for (let k = 0; k < m.weights.length; k++) {
       const c = m.weights[k] * x[k];
       contrib.push(c);
       z += c;
@@ -5607,8 +5627,651 @@
     };
   }
 
+  /* =========================================================================
+   * РАЗДЕЛ «ДВИЖЕНИЕ И ВРЕМЯ» (#79, #80)
+   * Эпизоды движения, скорость и ускорение, дискретный hazard, конкурирующие риски,
+   * минутные бары и издержки по таймфрейму. Это только расчётный слой:
+   * торговые симуляторы прежних разделов не меняются.
+   * Правило всех функций ниже: значение на баре t считается только по барам ≤ t.
+   * ========================================================================= */
+
+  // Среднее отрезка series[from..to] включительно (оба края входят).
+  function segMean(series, from, to) {
+    let s = 0;
+    for (let i = from; i <= to; i++) s += series[i];
+    return s / (to - from + 1);
+  }
+
+  /* Скорость движения по «сглаженным половинам окна».
+     По-русски: берём k последних баров и k баров перед ними, сравниваем их средние
+     и делим разницу на k — получаем сглаженный наклон в пунктах за бар.
+     Это та же идея окна N из EWMA и робастного z, только применённая к приращению. */
+  function smoothHalves(series, k) {
+    const w = Math.max(1, Math.floor(k || 3));
+    const n = series.length, speed = new Array(n).fill(null);
+    for (let t = 2 * w - 1; t < n; t++) {
+      const recent = segMean(series, t - w + 1, t), prev = segMean(series, t - 2 * w + 1, t - w);
+      speed[t] = (recent - prev) / w;
+    }
+    return speed;
+  }
+
+  /* Скорость и ускорение по трём соседним блокам по k баров (старый m₁, средний m₂, свежий m₃).
+     Скорость = (m₃ − m₂) ÷ k, ускорение = ((m₃ − m₂) − (m₂ − m₁)) ÷ k².
+     Ускорение против направления движения — это «выдыхание»: движение ещё идёт, но медленнее. */
+  function smoothThreeHalves(series, k) {
+    const w = Math.max(1, Math.floor(k || 3));
+    const n = series.length;
+    const speed = smoothHalves(series, w), accel = new Array(n).fill(null);
+    for (let t = 3 * w - 1; t < n; t++) {
+      const m1 = segMean(series, t - 3 * w + 1, t - 2 * w);
+      const m2 = segMean(series, t - 2 * w + 1, t - w);
+      const m3 = segMean(series, t - w + 1, t);
+      accel[t] = ((m3 - m2) - (m2 - m1)) / (w * w);
+    }
+    return { speed, accel, k: w };
+  }
+
+  /* Коэффициент эффективности движения (efficiency ratio, ER) за n баров:
+     чистый ход |x_t − x_{t−n}|, делённый на сумму модулей всех шагов.
+     ER ≈ 1 — шли почти по прямой; ER ≈ 0 — топтались на месте.
+     dirShare — доля баров, сделанных в сторону итогового движения. */
+  function efficiencyRatio(series, n) {
+    const w = Math.max(1, Math.floor(n || 10));
+    const len = series.length, er = new Array(len).fill(null), dirShare = new Array(len).fill(null);
+    for (let t = w; t < len; t++) {
+      const net = series[t] - series[t - w];
+      let path = 0, same = 0;
+      for (let i = t - w + 1; i <= t; i++) {
+        const d = series[i] - series[i - 1];
+        path += Math.abs(d);
+        if (net !== 0 && Math.sign(d) === Math.sign(net)) same++;
+      }
+      er[t] = path > 1e-12 ? Math.abs(net) / path : 0;
+      dirShare[t] = same / w;
+    }
+    return { er, dirShare, n: w };
+  }
+
+  // Разброс однобарных изменений за последние n баров (только прошлое и текущий бар).
+  function stepSigma(series, n) {
+    const w = Math.max(2, Math.floor(n || 20));
+    const len = series.length, out = new Array(len).fill(null);
+    for (let t = w; t < len; t++) {
+      let s = 0, s2 = 0;
+      for (let i = t - w + 1; i <= t; i++) { const d = series[i] - series[i - 1]; s += d; s2 += d * d; }
+      const m = s / w;
+      out[t] = Math.sqrt(Math.max(1e-12, s2 / w - m * m));
+    }
+    return out;
+  }
+
+  /* Набор причинных признаков движения на каждом баре.
+     speedN и accelN — скорость и ускорение, делённые на местный разброс шага (две линейки: пункты и σ),
+     signedSpeed — скорость со знаком «к среднему (+) / от среднего (−)», er — эффективность,
+     volRatio — σ_кор ÷ σ_длин как в фильтре режима #tactics, absZ — |Z| по скользящему окну. */
+  function moveFeatures(series, opts) {
+    const o = Object.assign({ k: 3, erN: 10, zWindow: 30, shortN: 5, longN: 40 }, opts || {});
+    const n = series.length;
+    const sp = smoothThreeHalves(series, o.k);
+    const eff = efficiencyRatio(series, o.erN);
+    const roll = rolling(series, o.zWindow);
+    const sShort = stepSigma(series, o.shortN), sLong = stepSigma(series, o.longN);
+    const f = { speed: sp.speed, accel: sp.accel, speedN: [], accelN: [], towardSpeed: [], fade: [], er: eff.er, volRatio: [], z: roll.z, absZ: [], sigma: sLong };
+    for (let t = 0; t < n; t++) {
+      const sg = sLong[t];
+      const ok = sg !== null && sg > 1e-9;
+      f.speedN[t] = ok && sp.speed[t] !== null ? sp.speed[t] / sg : null;
+      f.accelN[t] = ok && sp.accel[t] !== null ? sp.accel[t] / sg : null;
+      const z = roll.z[t];
+      // к среднему: если спред выше среднего (z > 0), движение к среднему — это падение
+      f.towardSpeed[t] = f.speedN[t] !== null && z !== null ? -Math.sign(z || 1) * f.speedN[t] : null;
+      // «выдыхание»: ускорение направлено против текущей скорости
+      f.fade[t] = f.speedN[t] !== null && f.accelN[t] !== null ? -Math.sign(f.speedN[t] || 1) * f.accelN[t] : null;
+      f.volRatio[t] = ok && sShort[t] !== null ? sShort[t] / sg : null;
+      f.absZ[t] = z !== null ? Math.abs(z) : null;
+    }
+    return f;
+  }
+
+  /* Эпизоды движения без подглядывания за правым краем.
+     mode 'excursion': эпизод начинается, когда |Z| ≥ k; заканчивается возвратом |Z| ≤ exitZ (причина take),
+       уходом за stopZ (причина stop) или по maxHold (причина time). Незакрытый к концу данных эпизод — цензурирован.
+     mode 'passage': те же старты, но конец — первое достижение барьера barrier·σ в сторону среднего (first-passage).
+     mode 'zigzag': направленные ноги с допуском ε; конец ноги известен только на баре подтверждения (confirmAt).
+     knownAt — бар, на котором исход эпизода впервые стал известен. */
+  function eventEpisodes(series, opts) {
+    const o = Object.assign({ mode: 'excursion', window: 30, k: 2, exitZ: 0.5, stopZ: null, maxHold: 40, barrier: 1, eps: 1, until: null }, opts || {});
+    const n = series.length;
+    const last = o.until === null ? n - 1 : Math.min(n - 1, Math.floor(o.until));
+    const eps = [];
+    if (o.mode === 'zigzag') {
+      let dir = 0, pivot = 0, ext = 0;
+      for (let t = 1; t <= last; t++) {
+        if (dir === 0) {
+          if (Math.abs(series[t] - series[pivot]) >= o.eps) { dir = Math.sign(series[t] - series[pivot]); ext = t; }
+          continue;
+        }
+        if (dir * (series[t] - series[ext]) > 0) ext = t;
+        else if (dir * (series[ext] - series[t]) >= o.eps) {
+          eps.push({ start: pivot, end: ext, extremeAt: ext, confirmAt: t, knownAt: t, dir, duration: ext - pivot, move: series[ext] - series[pivot], ended: true, cause: 'reversal', confirmLag: t - ext });
+          pivot = ext; ext = t; dir = -dir;
+        }
+      }
+      if (dir !== 0 && ext > pivot) eps.push({ start: pivot, end: last, extremeAt: ext, confirmAt: null, knownAt: null, dir, duration: last - pivot, move: series[ext] - series[pivot], ended: false, cause: null, confirmLag: null });
+      return eps;
+    }
+    const z = o.z || rolling(series, o.window).z;
+    const sig = o.mode === 'passage' ? stepSigma(series, Math.max(10, o.window)) : null;
+    let t = 0;
+    while (t <= last) {
+      const zt = z[t];
+      if (zt === null || zt === undefined || Math.abs(zt) < o.k) { t++; continue; }
+      const start = t, side = Math.sign(zt);
+      const level0 = series[start];
+      const scale = sig && sig[start] ? sig[start] * Math.sqrt(Math.max(1, o.window / 6)) : null;
+      let end = null, cause = null;
+      for (let i = start + 1; i <= last; i++) {
+        const zi = z[i];
+        if (o.mode === 'passage') {
+          if (scale !== null && side * (level0 - series[i]) >= o.barrier * scale) { end = i; cause = 'take'; break; }
+        } else if (zi !== null && (side * zi <= o.exitZ)) { end = i; cause = 'take'; break; }
+        if (o.stopZ !== null && zi !== null && side * zi >= o.stopZ) { end = i; cause = 'stop'; break; }
+        if (o.maxHold && i - start >= o.maxHold) { end = i; cause = 'time'; break; }
+      }
+      const ended = end !== null;
+      const stop = ended ? end : last;
+      eps.push({
+        start, end: stop, knownAt: ended ? end : null, dir: side, side, duration: Math.max(0, stop - start),
+        ended: ended && cause === 'take', cause: ended ? cause : null, startZ: zt,
+        peakAbsZ: (() => { let m = 0; for (let i = start; i <= stop; i++) if (z[i] !== null) m = Math.max(m, Math.abs(z[i])); return m; })()
+      });
+      t = stop + 1;
+    }
+    return eps;
+  }
+
+  /* Кривая Каплана — Мейера и простая таблица hazard по длительностям.
+     hazard(h) = d_h ÷ n_h: из тех, кто дожил до бара h, какая доля закончилась именно на нём.
+     S(h) = Π (1 − d_j ÷ n_j), P(T ≤ h) = 1 − S(h). Цензурированные остаются «в риске» до своего последнего бара. */
+  function kmCurve(durations, events, maxH) {
+    const H = Math.max(1, Math.floor(maxH || 30));
+    const out = { h: [], atRisk: [], events: [], censored: [], hazard: [], surv: [], cum: [] };
+    let s = 1;
+    for (let h = 1; h <= H; h++) {
+      let nr = 0, d = 0, c = 0;
+      for (let i = 0; i < durations.length; i++) {
+        if (durations[i] >= h) nr++;
+        if (durations[i] === h) { if (events[i]) d++; else c++; }
+      }
+      const hz = nr > 0 ? d / nr : 0;
+      s *= (1 - hz);
+      out.h.push(h); out.atRisk.push(nr); out.events.push(d); out.censored.push(c);
+      out.hazard.push(nr > 0 ? hz : null); out.surv.push(s); out.cum.push(1 - s);
+    }
+    out.probWithin = (h) => (h <= 0 ? 0 : out.cum[Math.min(H, Math.floor(h)) - 1]);
+    out.median = (() => { for (let i = 0; i < H; i++) if (out.surv[i] <= 0.5) return out.h[i]; return null; })();
+    return out;
+  }
+
+  function empiricalHazard(episodes, maxH) {
+    return kmCurve(episodes.map((e) => e.duration), episodes.map((e) => !!e.ended), maxH);
+  }
+
+  /* Условная кривая «сколько ещё осталось»: берём только эпизоды, которые дожили до возраста age,
+     и считаем KM по остатку (длительность − age). Отличие от безусловной кривой и есть
+     зависимость от возраста эпизода (duration dependence). */
+  function conditionalKm(episodes, age, maxH) {
+    const a = Math.max(0, Math.floor(age || 0));
+    const alive = episodes.filter((e) => e.duration > a);
+    const km = kmCurve(alive.map((e) => e.duration - a), alive.map((e) => !!e.ended), maxH);
+    km.n = alive.length;
+    km.age = a;
+    return km;
+  }
+
+  /* Стратификация KM по бинам признака. key 'age' — условные кривые от возраста lo каждого бина;
+     иначе — обычная KM внутри страты по значению признака эпизода (например, скорости на старте). */
+  function conditionalKmByFeatures(episodes, opts) {
+    const o = Object.assign({ key: 'age', bins: [[1, 2, '1–2'], [3, 5, '3–5'], [6, Infinity, '6+']], maxH: 20, valueOf: null }, opts || {});
+    return o.bins.map((b) => {
+      const lo = b[0], hi = b[1], label = b[2] || (lo + '–' + hi);
+      if (o.key === 'age') {
+        const km = conditionalKm(episodes, lo, o.maxH);
+        return { label, lo, hi, n: km.n, km };
+      }
+      const val = o.valueOf || ((e) => e[o.key]);
+      const sub = episodes.filter((e) => { const v = val(e); return v !== null && v !== undefined && v >= lo && v < hi; });
+      const km = empiricalHazard(sub, o.maxH);
+      return { label, lo, hi, n: sub.length, km };
+    });
+  }
+
+  /* Person-period формат для дискретного hazard: одна строка на каждый бар «внутри» эпизода.
+     Признаки берутся на баре t, исход y = 1, только если эпизод закончился на баре t + 1.
+     Так признаки никогда не видят исход: каузальный сдвиг на один бар. */
+  const HAZARD_KEYS = ['age', 'speedN', 'fade', 'er', 'volRatio', 'absZ'];
+
+  function hazardFeatureAt(feats, t, age) {
+    return {
+      age,
+      speedN: feats.towardSpeed ? feats.towardSpeed[t] : null,
+      fade: feats.fade ? feats.fade[t] : null,
+      er: feats.er ? feats.er[t] : null,
+      volRatio: feats.volRatio ? feats.volRatio[t] : null,
+      absZ: feats.absZ ? feats.absZ[t] : null
+    };
+  }
+
+  /* anchor 'start' (по умолчанию): признаки движения фиксируются на баре старта эпизода, меняется только возраст.
+     Тогда прогноз на N баров вперёд честен: ковариаты действительно не меняются.
+     anchor 'current': признаки текущего бара — годится только для мгновенного hazard «на следующий бар». */
+  function personPeriodRows(episodes, feats, opts) {
+    const o = Object.assign({ keys: HAZARD_KEYS, maxAge: 60, until: null, anchor: 'start' }, opts || {});
+    const rows = [];
+    episodes.forEach((ep, id) => {
+      const lastT = ep.end - 1;
+      for (let t = ep.start; t <= lastT; t++) {
+        if (o.until !== null && t + 1 > o.until) break; // исход после границы выборки ещё неизвестен
+        const age = t - ep.start;
+        if (age > o.maxAge) break;
+        const x = hazardFeatureAt(feats, o.anchor === 'current' ? t : ep.start, age);
+        if (o.keys.some((k) => x[k] === null || x[k] === undefined || !Number.isFinite(x[k]))) continue;
+        rows.push({ ep: id, t, age, x: o.keys.map((k) => x[k]), y: ep.ended && ep.end === t + 1 ? 1 : 0 });
+      }
+    });
+    return rows;
+  }
+
+  /* Логистическая регрессия для дискретного hazard с L2-штрафом.
+     Признаки стандартизуются по обучающим строкам; веса — «насколько признак сдвигает шанс закончиться на следующем баре». */
+  function fitHazard(rows, opts) {
+    const o = Object.assign({ keys: HAZARD_KEYS, l2: 0.05, iters: 400, lr: 0.5 }, opts || {});
+    const p = o.keys.length;
+    const N = rows.length;
+    const mu = new Array(p).fill(0), sd = new Array(p).fill(1);
+    if (N) {
+      for (let j = 0; j < p; j++) {
+        let s = 0, s2 = 0;
+        rows.forEach((r) => { s += r.x[j]; s2 += r.x[j] * r.x[j]; });
+        mu[j] = s / N;
+        sd[j] = Math.sqrt(Math.max(1e-9, s2 / N - mu[j] * mu[j]));
+      }
+    }
+    const events = rows.reduce((a, r) => a + r.y, 0);
+    const base = N ? Math.min(0.98, Math.max(0.02, (events + 0.5) / (N + 1))) : 0.2;
+    let bias = Math.log(base / (1 - base));
+    const w = new Array(p).fill(0);
+    for (let it = 0; it < (N ? o.iters : 0); it++) {
+      let gb = 0;
+      const gw = new Array(p).fill(0);
+      for (let i = 0; i < N; i++) {
+        const r = rows[i];
+        let zz = bias;
+        for (let j = 0; j < p; j++) zz += w[j] * (r.x[j] - mu[j]) / sd[j];
+        const pr = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, zz))));
+        const err = pr - r.y;
+        gb += err;
+        for (let j = 0; j < p; j++) gw[j] += err * (r.x[j] - mu[j]) / sd[j];
+      }
+      bias -= o.lr * gb / N;
+      for (let j = 0; j < p; j++) w[j] -= o.lr * (gw[j] / N + o.l2 * w[j]);
+    }
+    return { keys: o.keys.slice(), bias, w, mu, sd, n: N, events, baseRate: N ? events / N : null };
+  }
+
+  function predictHazard(model, x) {
+    let zz = model.bias;
+    model.keys.forEach((k, j) => {
+      const v = Array.isArray(x) ? x[j] : x[k];
+      const val = Number.isFinite(v) ? v : model.mu[j];
+      zz += model.w[j] * (val - model.mu[j]) / model.sd[j];
+    });
+    return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, zz))));
+  }
+
+  /* Условная кривая hazard на N баров вперёд от текущего состояния x0.
+     Возраст растёт на 1 с каждым шагом, остальные признаки заморожены (будущих значений мы не знаем).
+     pmf_j — вероятность закончиться ровно на j-м баре; Σ pmf + S(N) = 1. */
+  function hazardCurve(model, x0, N) {
+    const H = Math.max(1, Math.floor(N || 10));
+    const hazard = [], pmf = [], cum = [], surv = [];
+    let s = 1;
+    for (let j = 1; j <= H; j++) {
+      const x = Object.assign({}, x0, { age: (x0.age || 0) + (j - 1) });
+      const h = predictHazard(model, x);
+      pmf.push(s * h);
+      s *= (1 - h);
+      hazard.push(h); surv.push(s); cum.push(1 - s);
+    }
+    let medianLeft = null;
+    for (let j = 0; j < H; j++) if (cum[j] >= 0.5) { medianLeft = j + 1; break; }
+    return { hazard, pmf, cum, surv, pEndWithin: cum[H - 1], medianLeft, N: H };
+  }
+
+  // Удобная обёртка: эпизоды + признаки → строки → модель.
+  function discreteHazard(episodes, feats, opts) {
+    const rows = personPeriodRows(episodes, feats, opts);
+    const model = fitHazard(rows, opts);
+    return { rows, model };
+  }
+
+  /* Конкурирующие риски (тейк / стоп / время), оценка Аалена — Йохансена.
+     CIF_k(h) = Σ_{j ≤ h} S(j−1) · d_k(j) ÷ n(j): сначала учитываем, что часть эпизодов уже выбыла по другой причине.
+     naive — частая ошибка: для каждой причины своя KM, где чужие исходы считаются цензурой. Сумма naive может превысить 100%. */
+  function competingRisksCif(episodes, opts) {
+    const o = Object.assign({ maxH: 30, causes: ['take', 'stop', 'time'] }, opts || {});
+    const H = Math.max(1, Math.floor(o.maxH));
+    const cif = {}, naive = {}, naiveS = {};
+    o.causes.forEach((c) => { cif[c] = []; naive[c] = []; naiveS[c] = 1; });
+    const acc = {}; o.causes.forEach((c) => { acc[c] = 0; });
+    const surv = [], h = [], cifSum = [], naiveSum = [];
+    let S = 1;
+    for (let j = 1; j <= H; j++) {
+      let nr = 0;
+      const d = {}; o.causes.forEach((c) => { d[c] = 0; });
+      episodes.forEach((e) => {
+        if (e.duration >= j) nr++;
+        if (e.duration === j && e.cause && d[e.cause] !== undefined) d[e.cause]++;
+      });
+      let dAll = 0;
+      o.causes.forEach((c) => {
+        dAll += d[c];
+        if (nr > 0) { acc[c] += S * d[c] / nr; naiveS[c] *= (1 - d[c] / nr); }
+        cif[c].push(acc[c]);
+        naive[c].push(1 - naiveS[c]);
+      });
+      if (nr > 0) S *= (1 - dAll / nr);
+      surv.push(S); h.push(j);
+      cifSum.push(o.causes.reduce((a, c) => a + acc[c], 0));
+      naiveSum.push(o.causes.reduce((a, c) => a + (1 - naiveS[c]), 0));
+    }
+    return { h, cif, naive, surv, cifSum, naiveSum, causes: o.causes.slice() };
+  }
+
+  /* Внутридневные бары для будущих разделов (в торговые симуляторы не подключается).
+     Сначала строится минутный ряд спреда и двух ног с U-образной сезонностью объёма, затем минуты склеиваются
+     в бары по minutesPerBar без перехода через границу сессии. regime:
+     'noise' — только шум; 'push' — толчок одной ноги с инерцией; 'flow' — односторонний крупный поток (метаордер);
+     'blowout' — разнос: волатильность растёт, связь начинает дрейфовать. */
+  function intradayProfile(m, S) {
+    const u = (m + 0.5) / S;
+    return 0.55 + 2.2 * Math.pow(2 * u - 1, 4) + 0.35 * Math.exp(-Math.pow((u - 0.52) / 0.04, 2));
+  }
+
+  function simulateMinuteBars(seed, opts) {
+    const o = Object.assign({ sessions: 3, sessionMinutes: 600, minutesPerBar: 1, regime: 'noise', hedge: 1, eventSession: 1, eventMinute: 230, flowMinutes: 90, resilience: 0.10, flowStrength: 2.2 }, opts || {});
+    const S = Math.max(30, Math.floor(o.sessionMinutes));
+    const total = Math.max(1, Math.floor(o.sessions)) * S;
+    const g = makeGauss(mulberry32(((seed >>> 0) ^ 0x3c6ef372) >>> 0));
+    const eventAt = Math.min(total - 1, Math.max(0, Math.floor(o.eventSession) * S + Math.floor(o.eventMinute)));
+    const flowTo = eventAt + Math.max(1, Math.floor(o.flowMinutes));
+    const M = { spread: [], legA: [], legB: [], volume: [], ofiA: [], ofiB: [], ofi: [], depth: [], tod: [], session: [], sigmaProfile: [], flowOn: [], impact: [] };
+    let a = 100, b = 100, dev = 0, inertia = 0, impact = 0, impactPeak = 0, permanent = 0, depth = 10, drift = 0;
+    for (let t = 0; t < total; t++) {
+      const m = t % S, sess = Math.floor(t / S);
+      const prof = intradayProfile(m, S);
+      const blow = o.regime === 'blowout' && t >= eventAt;
+      const volMult = blow ? 2.3 : 1;
+      // общий рыночный ветер двигает обе ноги одинаково и в спред не попадает
+      const common = 0.06 * Math.sqrt(prof) * g();
+      const noiseA = 0.6 * Math.sqrt(prof) * g(), noiseB = 0.6 * Math.sqrt(prof) * g();
+      let flowA = noiseA, flowB = noiseB, flowOn = false, kick = 0;
+      if (o.regime === 'push' && t === eventAt) { inertia = 0.15; flowA += 6; kick = 2.5; }
+      if (o.regime === 'flow' && t >= eventAt && t < flowTo) { flowA += o.flowStrength; flowOn = true; }
+      inertia *= 0.93;
+      // глубина тонкой ноги: выносится потоком и восстанавливается с конечной скоростью (resilience)
+      depth += o.resilience * (10 - depth) - (flowOn ? 0.2 * o.flowStrength : 0) - (kick ? 6 : 0);
+      depth = Math.max(0.8, depth + 0.25 * g());
+      const thin = 10 / Math.max(1, depth);
+      // временный след крупного исполнения растёт, пока поток идёт, и затем затухает степенно (не экспоненциально)
+      if (flowOn) {
+        // след растёт примерно как √(исполненного объёма): первые куски двигают цену сильнее
+        const done = t - eventAt + 1;
+        impact = 0.25 * (o.flowStrength / 2.2) * Math.sqrt(done) * (1 + 0.1 * Math.min(3, thin));
+        impactPeak = impact;
+        permanent += 0.004 * (o.flowStrength / 2.2);
+      } else if (impactPeak > 0 && t >= flowTo) {
+        // степенное затухание от пика: (1 + возраст ÷ 10)^(−0,6) — сначала быстро, потом всё медленнее
+        impact = impactPeak * Math.pow(1 + (t - flowTo + 1) / 10, -0.6);
+      }
+      if (blow) drift += 0.004 + 0.02 * g();
+      // пока стакан тонкий, спред возвращается медленнее; обычный поток двигает цену сильнее в тонком стакане
+      const fill = Math.min(1, depth / 10);
+      const revert = 0.001 + 0.045 * Math.pow(fill, 4);
+      dev += -revert * dev + 0.07 * Math.sqrt(prof) * volMult * g() + inertia + kick + 0.035 * Math.min(4, thin) * (noiseA - o.hedge * noiseB);
+      a += common; b += common;
+      const sp = round2(10 + dev + impact + permanent + drift);
+      const legA = round2(a + sp), legB = round2(b);
+      const vol = Math.max(1, Math.round(40 * prof * volMult * (1 + 0.25 * Math.abs(g())) + (flowOn ? 30 : 0)));
+      M.spread.push(sp); M.legA.push(legA); M.legB.push(legB);
+      M.volume.push(vol); M.ofiA.push(flowA); M.ofiB.push(flowB); M.ofi.push(flowA - o.hedge * flowB);
+      M.depth.push(depth); M.tod.push(m); M.session.push(sess); M.sigmaProfile.push(Math.sqrt(prof)); M.flowOn.push(flowOn); M.impact.push(impact);
+    }
+    const bars = aggregateMinuteBars(M, o.minutesPerBar, S);
+    return { minute: M, bars, minutesPerBar: Math.max(1, Math.floor(o.minutesPerBar)), sessionMinutes: S, sessions: Math.floor(o.sessions), regime: o.regime, eventAt, flowTo: o.regime === 'flow' ? flowTo : null, permanent };
+  }
+
+  function aggregateMinuteBars(M, minutesPerBar, sessionMinutes) {
+    const m = Math.max(1, Math.floor(minutesPerBar || 1));
+    const S = Math.max(1, Math.floor(sessionMinutes || M.spread.length));
+    const B = { close: [], volume: [], ofi: [], depth: [], tod: [], session: [], startIdx: [], endIdx: [], sessionStart: [] };
+    const len = M.spread.length;
+    let i = 0;
+    while (i < len) {
+      const sess = Math.floor(i / S), sessEnd = Math.min(len, (sess + 1) * S);
+      const j = Math.min(sessEnd, i + m);
+      let vol = 0, ofi = 0, dep = Infinity;
+      for (let q = i; q < j; q++) { vol += M.volume[q]; ofi += M.ofi[q]; dep = Math.min(dep, M.depth[q]); }
+      B.close.push(M.spread[j - 1]); B.volume.push(vol); B.ofi.push(ofi); B.depth.push(dep);
+      B.tod.push(i % S); B.session.push(sess); B.startIdx.push(i); B.endIdx.push(j - 1); B.sessionStart.push(i % S === 0);
+      i = j;
+    }
+    return B;
+  }
+
+  /* Издержки и таймфрейм. Спред стакана и комиссия платятся за сделку, а типичный ход бара растёт как √(времени).
+     При одном и том же правиле удержания (barsPerTrade баров) доля издержек в валовом ходе
+     растёт примерно в √(число шагов) раз при переходе с дня на более мелкий бар. */
+  function costScaleByTimeframe(opts) {
+    const o = Object.assign({ sigmaDay: 10, sessionMinutes: 600, minutesPerBar: 600, costPerTrade: 0.5, horizonMinutes: null, barsPerTrade: 4, captureFrac: 0.5 }, opts || {});
+    const m = Math.max(1, o.minutesPerBar), S = Math.max(1, o.sessionMinutes);
+    const horizon = o.horizonMinutes || S * 20;
+    const stepsPerDay = S / m;
+    const barsInHorizon = horizon / m;
+    const sigmaBar = o.sigmaDay * Math.sqrt(m / S);
+    const trades = barsInHorizon / Math.max(1, o.barsPerTrade);
+    const grossPerTrade = o.captureFrac * sigmaBar * Math.sqrt(Math.max(1, o.barsPerTrade));
+    const costTotal = trades * o.costPerTrade;
+    const grossTotal = trades * grossPerTrade;
+    return {
+      minutesPerBar: m, stepsPerDay, barsInHorizon, sigmaBar, trades, grossPerTrade,
+      costTotal, grossTotal, netTotal: grossTotal - costTotal,
+      costShare: grossPerTrade > 0 ? o.costPerTrade / grossPerTrade : Infinity,
+      costPerSigmaBar: o.costPerTrade / sigmaBar,
+      breakevenCost: grossPerTrade
+    };
+  }
+
+  /* Учебные сценарии движения для экранов «Движение и время». */
+  const MOVE_SCENARIOS = Object.freeze([
+    { id: 'fade', name: 'Толчок с быстрым выдыханием', note: 'Резкие толчки быстро гаснут: чем старше эпизод, тем вероятнее его конец на следующем баре.' },
+    { id: 'flow', name: 'Затяжной снос крупным потоком', note: 'После толчка поток ещё несколько баров давит в ту же сторону: ранний вход застревает надолго.' },
+    { id: 'chop', name: 'Пила вокруг среднего', note: 'Нет устойчивых толчков: признаки скорости почти не несут информации о длительности.' },
+    { id: 'mixed', name: 'Две породы движений', note: 'Половина движений — быстрые толчки, половина — медленный снос. Скорость и выдыхание помогают их различить.' },
+    { id: 'switch', name: 'Смена режима на середине', note: 'Первая половина — быстрые толчки, вторая — затяжной снос. Модель, обученная на прошлом, устаревает.' }
+  ]);
+
+  function genMoveScenario(seed, scenario, opts) {
+    const spec = typeof scenario === 'string' ? (MOVE_SCENARIOS.find((s) => s.id === scenario) || MOVE_SCENARIOS[0]) : (scenario || MOVE_SCENARIOS[0]);
+    const n = Math.max(120, Math.floor((opts && opts.n) || 800));
+    const g = makeGauss(mulberry32(((seed >>> 0) * 2654435761 ^ 0x9e3779b9) >>> 0));
+    const rnd = mulberry32(((seed >>> 0) + 977) >>> 0);
+    const spread = [], kinds = [];
+    let x = 0, flowLeft = 0, flowStep = 0, nextShock = 20 + Math.floor(rnd() * 15);
+    const half = Math.floor(n / 2);
+    for (let t = 0; t < n; t++) {
+      let kind = spec.id;
+      if (spec.id === 'switch') kind = t < half ? 'fade' : 'flow';
+      if (spec.id === 'mixed') kind = 'mixed';
+      let phi = 0.86, noise = 0.55, shockNow = '';
+      if (kind === 'chop') { phi = 0.80; noise = 0.85; }
+      if (t === nextShock && kind !== 'chop') {
+        const side = rnd() < 0.5 ? -1 : 1;
+        const type = kind === 'mixed' ? (rnd() < 0.5 ? 'fade' : 'flow') : kind;
+        if (type === 'fade') { x += side * (4.6 + 1.2 * rnd()); shockNow = 'fade'; }
+        else { x += side * (1.8 + 0.6 * rnd()); flowLeft = 7 + Math.floor(rnd() * 10); flowStep = side * (0.55 + 0.25 * rnd()); shockNow = 'flow'; }
+        nextShock = t + 26 + Math.floor(rnd() * 22);
+      }
+      if (flowLeft > 0) { x += flowStep; flowLeft--; phi = 0.97; }
+      x = phi * x + noise * g();
+      spread.push(round2(x));
+      kinds.push(shockNow);
+    }
+    return { spread, scenario: spec, kinds, seed, n, half };
+  }
+
+  // Вспомогательное: равные бины по прогнозу и фактическая частота в каждом (reliability).
+  function reliabilityBins(preds, outcomes, nb) {
+    const B = Math.max(2, Math.floor(nb || 5));
+    const bins = Array.from({ length: B }, (_, i) => ({ lo: i / B, hi: (i + 1) / B, n: 0, sumP: 0, sumY: 0 }));
+    preds.forEach((p, i) => {
+      const k = Math.min(B - 1, Math.max(0, Math.floor(p * B)));
+      bins[k].n++; bins[k].sumP += p; bins[k].sumY += outcomes[i];
+    });
+    return bins.map((b) => ({ lo: b.lo, hi: b.hi, n: b.n, meanP: b.n ? b.sumP / b.n : null, freq: b.n ? b.sumY / b.n : null }));
+  }
+
+  function brierScore(preds, outcomes) {
+    if (!preds.length) return null;
+    let s = 0;
+    for (let i = 0; i < preds.length; i++) s += (preds[i] - outcomes[i]) * (preds[i] - outcomes[i]);
+    return s / preds.length;
+  }
+
+  /* Честный эксперимент «скорость предсказывает длительность?» на одном ряду.
+     Обучение — первая половина, проверка — вторая. Базовый сигнал один и тот же: |Z| ≥ 2 на закрытии, вход на следующем баре,
+     цель |Z| ≤ 0,5, стоп |Z| ≥ 4. Подходы различаются только управлением временем:
+     maxhold — жёсткий предел; bertram — OU-оценка ожидаемого времени в сделке; hazard — эмпирический гейт;
+     hazard_conf — гейт + конформная верхняя граница длительности. */
+  const MOVE_APPROACHES = Object.freeze([
+    { id: 'maxhold', name: 'Жёсткий maxHold' },
+    { id: 'bertram', name: 'OU-оценка Бертрама' },
+    { id: 'hazard', name: 'Hazard-гейт' },
+    { id: 'hazard_conf', name: 'Hazard + конформный интервал' }
+  ]);
+
+  function backtestMoveApproaches(md, opts) {
+    const o = Object.assign({ cost: 0.5, entryZ: 2, exitZ: 0.5, stopZ: 4, window: 30, N: 10, maxHold: 12, gate: 0.5, exitGate: 0.2, exitN: 5, safetyHold: 40, alpha: 0.2, keys: HAZARD_KEYS, l2: 0.05 }, opts || {});
+    const s = md.spread || md;
+    const n = s.length;
+    const trainEnd = Math.floor((md.half || n / 2));
+    const feats = moveFeatures(s, { zWindow: o.window });
+    const z = feats.z;
+    // эпизоды обучения: всё, что закончилось после trainEnd, цензурируется на границе (purging)
+    const trainEps = eventEpisodes(s, { z, k: o.entryZ, exitZ: o.exitZ, stopZ: o.stopZ, maxHold: o.safetyHold, until: trainEnd - 1 });
+    const fitEps = trainEps.slice(0, Math.max(1, Math.ceil(trainEps.length * 0.7)));
+    const calEps = trainEps.slice(fitEps.length);
+    const model = fitHazard(personPeriodRows(fitEps, feats, { keys: o.keys, until: trainEnd - 1 }), { keys: o.keys, l2: o.l2 });
+    const modelAll = fitHazard(personPeriodRows(trainEps, feats, { keys: o.keys, until: trainEnd - 1 }), { keys: o.keys, l2: o.l2 });
+    const kmTrain = empiricalHazard(trainEps, Math.max(o.N, 40));
+    const pBase = kmTrain.probWithin(o.N);
+    const ou = ouFit(s.slice(0, trainEnd));
+    const ouHold = ouCycleMetrics(o.entryZ, o.exitZ, ou.theta, ou.sigmaEq, o.cost).holdDays;
+    const bertramStop = Math.max(2, Math.ceil(2 * ouHold));
+    // конформная поправка: остаток |факт − медиана прогноза| на калибровочных эпизодах
+    const predMedian = (m, t) => { const hc = hazardCurve(m, hazardFeatureAt(feats, t, 0), o.safetyHold); return hc.medianLeft || o.safetyHold; };
+    const resid = calEps.filter((e) => e.ended).map((e) => Math.abs(e.duration - predMedian(model, e.start))).sort((a, b) => a - b);
+    const qIdx = resid.length ? Math.min(resid.length - 1, Math.max(0, Math.ceil((resid.length + 1) * (1 - o.alpha)) - 1)) : -1;
+    const qHat = qIdx >= 0 ? resid[qIdx] : o.maxHold;
+
+    // фактический исход для калибровки: вернулся ли |Z| ≤ exitZ в течение N баров после входа
+    function outcomeWithin(entryIdx, side) {
+      if (entryIdx + o.N > n - 1) return null;
+      for (let i = entryIdx + 1; i <= entryIdx + o.N; i++) if (z[i] !== null && side * z[i] <= o.exitZ) return 1;
+      return 0;
+    }
+
+    function run(id, costMult) {
+      const cost = o.cost * (costMult || 1);
+      const trades = [], preds = [], outs = [];
+      let t = Math.max(trainEnd, o.window + 10);
+      let skipped = 0;
+      while (t < n - 1) {
+        const zt = z[t];
+        if (zt === null || Math.abs(zt) < o.entryZ || (t > 0 && z[t - 1] !== null && Math.abs(z[t - 1]) >= o.entryZ)) { t++; continue; }
+        const side = Math.sign(zt), dir = -side;
+        const x0 = hazardFeatureAt(feats, t, 0);
+        let p, timeStop = o.maxHold;
+        if (id === 'maxhold') p = pBase;
+        else if (id === 'bertram') { p = 1 - Math.exp(-o.N / Math.max(0.5, ouHold)); timeStop = bertramStop; }
+        else {
+          const hm = id === 'hazard' ? modelAll : model;
+          const hc = hazardCurve(hm, x0, Math.max(o.N, o.safetyHold));
+          p = hc.cum[o.N - 1];
+          if (p < o.gate) { skipped++; t++; continue; }
+          timeStop = id === 'hazard_conf' ? Math.max(2, Math.min(o.safetyHold, Math.ceil((hc.medianLeft || o.safetyHold) + qHat))) : o.safetyHold;
+          if (id === 'hazard_conf' && (hc.medianLeft || o.safetyHold) + qHat > o.safetyHold) { skipped++; t++; continue; }
+        }
+        const entryIdx = t + 1;
+        if (entryIdx >= n) break;
+        let exitIdx = n - 1, reason = 'end';
+        for (let i = entryIdx + 1; i < n; i++) {
+          const zi = z[i];
+          if (zi !== null && side * zi <= o.exitZ) { exitIdx = i; reason = 'target'; break; }
+          if (zi !== null && side * zi >= o.stopZ) { exitIdx = i; reason = 'stop'; break; }
+          if (i - entryIdx >= timeStop) { exitIdx = i; reason = 'time'; break; }
+          if (id === 'hazard') {
+            const age = i - t;
+            const hc2 = hazardCurve(modelAll, Object.assign({}, x0, { age }), o.exitN);
+            if (age >= 2 && hc2.pEndWithin < o.exitGate) { exitIdx = i; reason = 'hazard'; break; }
+          }
+        }
+        const gross = dir * (s[exitIdx] - s[entryIdx]);
+        trades.push({ signalIdx: t, entryIdx, exitIdx, dir, gross, cost, net: gross - cost, reason, p, hold: exitIdx - entryIdx });
+        const y = outcomeWithin(entryIdx, side);
+        if (y !== null) { preds.push(p); outs.push(y); }
+        t = exitIdx + 1;
+      }
+      const equity = new Array(n).fill(0);
+      let realized = 0, k = 0;
+      for (let i = 0; i < n; i++) {
+        while (k < trades.length && trades[k].exitIdx <= i) { realized += trades[k].net; k++; }
+        let open = 0;
+        if (k < trades.length && trades[k].entryIdx <= i) open = trades[k].dir * (s[i] - s[trades[k].entryIdx]) - trades[k].cost;
+        equity[i] = realized + open;
+      }
+      let peak = -Infinity, maxDD = 0;
+      for (let i = trainEnd; i < n; i++) { peak = Math.max(peak, equity[i]); maxDD = Math.max(maxDD, peak - equity[i]); }
+      const total = trades.reduce((a, x) => a + x.net, 0);
+      const sorted = trades.map((x) => x.net).sort((a, b) => b - a);
+      const noTop3 = total - sorted.slice(0, 3).reduce((a, v) => a + Math.max(0, v), 0);
+      return {
+        trades, equity, skipped,
+        metrics: {
+          count: trades.length, total, maxDD, noTop3,
+          winRate: trades.length ? trades.filter((x) => x.net > 0).length / trades.length : null,
+          avgHold: trades.length ? trades.reduce((a, x) => a + x.hold, 0) / trades.length : null,
+          brier: brierScore(preds, outs), calN: preds.length,
+          meanPred: preds.length ? preds.reduce((a, v) => a + v, 0) / preds.length : null,
+          meanOut: outs.length ? outs.reduce((a, v) => a + v, 0) / outs.length : null
+        },
+        preds, outs, reliability: reliabilityBins(preds, outs, 5)
+      };
+    }
+
+    const approaches = {};
+    MOVE_APPROACHES.forEach((a) => {
+      const base = run(a.id, 1), stress = run(a.id, 2);
+      base.metrics.stressTotal = stress.metrics.total;
+      approaches[a.id] = base;
+    });
+    return { approaches, trainEnd, feats, model, modelAll, trainEps, calEps, pBase, ou, ouHold, bertramStop, qHat, N: o.N };
+  }
+
   const api = { generate, ols, roundK, hedgeStats, explainHedge, backtestHedge, HEDGE_SCENARIOS, genHedge, dfCrit, egCrit, dfTest, cointTest, rollingCoint, explainCoint, genPair, COINT_SCENARIOS, genCoint, COINT_POOL_SPECS, genCointPool, backtestCoint, carryFair, CAL_SERIES_NAMES, CAL_SCENARIOS, genCalendar, genCalScenario, backtestCalendar, explainCalendar, genTactics, TACTIC_SCENARIOS, genTacticScenario, volRegime, backtestTactics, explainTactics, fxParity, FX_SCENARIOS, genFxSpread, genFxScenario, backtestFx, explainFx, olsMulti, basketCrit, roundBasketLots, BASKET_SCENARIOS, genBasket, genBasketScenario, backtestBasket, explainBasket, calcVM, matchContractLots, decomposeCosts, calcRoM, replayL2OrderBook, calcCrossBrokerTax, MOEX_SCENARIOS, genMoex, genMoexScenario, backtestMoex, explainMoex, tls, theilSen, kalmanHedge, kpssTest, hurstExp, stationarityMatrix, halfLifeDist, cusumBreak, calcERT, DIAG_SCENARIOS, genDiag, genDiagScenario, backtestDiag, explainDiag, normCdf, ouFit, ouCycleMetrics, bertramBands, volAdaptiveBands, carryOverlayBands, BAND_SCENARIOS, genBand, genBandScenario, backtestBands, explainBands, normInv, t2Inv, t3Cdf, hmmEntropy, hmmStep, regimeGate, hmmFilter, copulaParamFromTau, copulaH, copulaTailDep, copulaSample2D, fastWindowTau, mispricingIndex, REGIME_SCENARIOS, genRegime, genRegimeScenario, prepareRegimeFeatures, backtestRegimeCopula, explainRegimeCopula, returnStats, riskAdjustedMetrics, SCREENER_POOL_SAMPLE, evalHardGates, calcCompositeScore, evalPreTradeChecklist, calcPSR, expectedMaxSR, calcDSR, quickSpreadRun, VALID_N_GRID, VALID_Z_GRID, paramSurface, CPCV_SPLITS_6_3, runCPCV, blockBootstrapCI, costStressTest, evalPromotionGate, VALID_SCENARIOS, genValidScenario, backtestValidApproaches, kellyCurve, capacityCurve, integerHedgeResiduals, sizePosition, BOOK_PAIR_SPECS, BOOK_SCENARIOS, genBookUniverse, pairCorrGraph, bookMetrics, greedySubmodularSelect, backtestBookApproaches, tripleBarrierLabel, kaplanMeierSurvival, fitMetaLabeler, predictMetaProb, conformalInterval, evalRlSafeguards, ML_SCENARIOS, genMlScenario, mlBarFeatures, backtestMlApproaches, rolling, ewma, robust, explainRobust, median, MAD_SCALE, explainEwma, alphaOf, halfLife, weightShare, explainBar, decide, backtest, sweep, tune, spiky, tailTwoSided, DEFAULTS, mulberry32, round2, HORIZON_GRID, HORIZON_SCENARIOS, genHorizonScenario, causalMoveScale, empiricalQuantile, horizonObservations, horizonEnvelope, fitHorizonReference, empiricalRank, horizonScanAt, calibrateScanThreshold, backtestHorizonSignals };
   Object.assign(api, { smoothingSnapshot, quadraticFive, confirmedLows });
+  Object.assign(api, { rollingERT, segMean, smoothHalves, smoothThreeHalves, efficiencyRatio, stepSigma, moveFeatures, eventEpisodes, kmCurve, empiricalHazard, conditionalKm, conditionalKmByFeatures, HAZARD_KEYS, hazardFeatureAt, personPeriodRows, fitHazard, predictHazard, hazardCurve, discreteHazard, competingRisksCif, intradayProfile, simulateMinuteBars, aggregateMinuteBars, costScaleByTimeframe, MOVE_SCENARIOS, genMoveScenario, reliabilityBins, brierScore, MOVE_APPROACHES, backtestMoveApproaches });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
