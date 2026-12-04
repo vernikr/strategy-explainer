@@ -16,12 +16,15 @@
      render({ points: [{x, y, label, hot}], lines: [{k, alpha, color, dash, width}], residualsOf: {k, alpha, color}, xLabel, yLabel }) */
   function Scatter(canvas, opts) {
     this.c = canvas;
-    this.o = Object.assign({ height: 320, left: 62, right: 16, top: 14, bottom: 40 }, opts || {});
+    this.o = U.narrowPad(Object.assign({ height: 320, left: 62, right: 16, top: 14, bottom: 40 }, opts || {}));
     this.m = null; this.hover = null;
     const box = canvas.parentElement;
     this.tipEl = document.createElement('div'); this.tipEl.className = 'tip'; this.tipEl.hidden = true; box.appendChild(this.tipEl);
     canvas.addEventListener('mousemove', (e) => this.onMove(e));
     canvas.addEventListener('mouseleave', () => { this.hover = null; this.tipEl.hidden = true; this.draw(); });
+    const touchMove = (e) => { if (e.touches && e.touches[0]) this.onMove(e.touches[0]); };
+    canvas.addEventListener('touchstart', touchMove, { passive: true });
+    canvas.addEventListener('touchmove', touchMove, { passive: true });
     if (U.registerChart) U.registerChart(this);
   }
 
@@ -36,9 +39,7 @@
     if (best === null || !this.o.tip) { this.tipEl.hidden = true; return; }
     this.tipEl.innerHTML = this.o.tip(m.points[best], best);
     this.tipEl.hidden = false;
-    const px = this.px(m.points[best].x), w = this.c.clientWidth;
-    this.tipEl.style.left = (px > w / 2 ? px - this.tipEl.offsetWidth - 14 : px + 14) + 'px';
-    this.tipEl.style.top = '8px';
+    U.placeTip(this.tipEl, this.c, this.px(m.points[best].x));
   };
 
   Scatter.prototype.render = function (m) { this.m = Object.assign({ points: [], lines: [] }, m); this.draw(); };
@@ -71,7 +72,7 @@
     g.textAlign = 'right';
     niceTicks(y0, y1, 5).forEach((t) => { const y = Math.round(py(t)) + 0.5; g.beginPath(); g.moveTo(o.left, y); g.lineTo(W - o.right, y); g.stroke(); g.fillText(U.fmt(t, 0), o.left - 8, y); });
     g.textAlign = 'center';
-    niceTicks(x0, x1, 7).forEach((t) => { const x = Math.round(px(t)) + 0.5; g.beginPath(); g.moveTo(x, o.top); g.lineTo(x, o.top + ph); g.stroke(); g.fillText(U.fmt(t, 0), x, H - o.bottom + 14); });
+    niceTicks(x0, x1, o.narrow ? 4 : 7).forEach((t) => { const x = Math.round(px(t)) + 0.5; g.beginPath(); g.moveTo(x, o.top); g.lineTo(x, o.top + ph); g.stroke(); g.fillText(U.fmt(t, 0), x, H - o.bottom + 14); });
     if (m.xLabel) { g.fillStyle = C.text; g.fillText(m.xLabel, o.left + pw / 2, H - 8); }
     if (m.yLabel) { g.save(); g.translate(12, o.top + ph / 2); g.rotate(-Math.PI / 2); g.fillStyle = C.text; g.fillText(m.yLabel, 0, 0); g.restore(); }
 

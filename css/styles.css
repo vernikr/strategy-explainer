@@ -780,3 +780,185 @@ html[data-theme="claude"] .calc-steps .n {
 .decision { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-inset); margin-top: 4px; }
 .decision.open { border-color: var(--accent-border); background: var(--good-soft); }
 .decision.close { border-color: var(--warn-border); background: var(--warn-soft); }
+
+/* ==========================================================================
+   МОБИЛЬНАЯ ВЁРСТКА — один порог, рассчитан на 320 px (промежуточные не нужны).
+   Приоритеты: читабельность (текст 16 px, поля ввода 16 px, цели касания ≥ 40 px)
+   и экономия места (одна колонка, панели на всю ширину, навигация в шторке/аккордеоне).
+   Десктопный макет выше не затрагивается: всё мобильное — внутри media-блока.
+   ========================================================================== */
+.menu-btn { display: none; }
+.tier-chip .tc-pre, .tier-chip .tc-short { display: none; }
+.steps h4 .steps-pos { display: none; }
+.tscroll { display: contents; }               /* на десктопе обёртка таблиц ничего не меняет */
+
+@media (max-width: 960px) {
+  html { min-width: 0; }
+  body { width: auto; margin-inline: 0; }
+  body.menu-open { overflow: hidden; }
+
+  /* ---------- шапка: 48 px, меню-кнопка, название ---------- */
+  /* backdrop-filter создаёт containing block для position:fixed внутри шапки — шторка разделов обрезалась бы по её высоте */
+  .top, html[data-theme="claude"] .top { min-height: 48px; padding: 6px 10px; gap: 8px; justify-content: flex-start; background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .menu-btn {
+    appearance: none; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; padding: 0; margin-left: -4px;
+    border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text);
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .menu-btn svg { width: 20px; height: 20px; }
+  body.menu-open .menu-btn { background: var(--panel); border-color: var(--line-strong); color: var(--accent); }
+  .brand-group { flex: 1; min-width: 0; }
+  .brand { min-width: 0; }
+  .logo, .brand-sub { display: none; }
+  html[data-theme] .brand-title { font-size: 15px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .theme-trigger { width: 40px; height: 40px; }
+  .theme-menu { top: calc(100% + 4px); }
+  .theme-menu button { padding: 12px 10px; font-size: 15px; }
+
+  /* ---------- шторка разделов (вместо двухрядной панели) ---------- */
+  html[data-theme] .strategies {
+    display: none; position: fixed; z-index: 15; top: 48px; left: 0; right: 0; bottom: 0;
+    flex-direction: column; flex-wrap: nowrap; gap: 2px;
+    padding: 6px 10px 28px; border: 0; border-radius: 0; background: var(--bg);
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  body.menu-open .strategies { display: flex; }
+  html[data-theme] .strategies button {
+    flex: none; width: 100%; padding: 11px 12px; font-size: 15.5px; line-height: 1.3;
+    justify-content: space-between; white-space: normal; text-align: left; border-radius: 10px;
+  }
+  html[data-theme] .strategies button.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-border); }
+  html[data-theme] .tier-chip {
+    align-self: stretch; margin: 14px 0 2px; padding: 0 12px; border: 0; background: none; border-radius: 0;
+    font-size: 11.5px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); cursor: default;
+  }
+  html[data-theme] .tier-chip:first-child { margin-top: 6px; }
+  .tier-chip .tc-pre, .tier-chip .tc-short { display: inline; }
+
+  /* ---------- раскладка: одна колонка, список экранов — аккордеон ---------- */
+  .layout { display: block; min-height: 0; }
+  .steps {
+    position: static; height: auto; overflow: visible; padding: 0;
+    border-right: 0; border-bottom: 1px solid var(--line);
+  }
+  .steps h4, html[data-theme] .steps h4 {
+    display: flex; align-items: center; gap: 0; margin: 0; padding: 11px 14px; min-height: 44px;
+    font-size: 12.5px; letter-spacing: 0.02em; text-transform: none; font-weight: 500; line-height: 1.3;
+    color: var(--text-2); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .steps h4 .steps-tier { flex: none; color: var(--muted); white-space: pre; }
+  .steps h4 .steps-name { flex: 1; min-width: 0; }
+  .steps h4 .steps-tail { display: none; }
+  .steps h4 .steps-pos { display: block; flex: none; margin-left: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .steps h4::after {
+    content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px 3px 12px;
+    border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(45deg);
+    transition: transform 0.16s ease;
+  }
+  .steps.open h4::after { transform: rotate(-135deg); margin-bottom: -3px; }
+  .steps .step { display: none; }
+  .steps.open { padding-bottom: 6px; }
+  .steps.open .step { display: flex; }
+  .steps .step, html[data-theme] .step { margin: 0 6px; width: calc(100% - 12px); padding: 10px 8px; font-size: 15px; }
+
+  /* ---------- экран: поля, заголовки, текст ---------- */
+  .screen { padding: 18px 12px 44px; overflow-wrap: break-word; }
+  .screen h1, html[data-theme] .screen h1 { font-size: 25px; line-height: 1.2; margin-bottom: 8px; }
+  .screen .lead, html[data-theme] .screen .lead { font-size: 16px; line-height: 1.45; margin-bottom: 20px; }
+  .cols, .cols.wide-left, .cols.halves { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  html[data-theme] .text { font-size: 16px; line-height: 1.55; }
+  .text p { margin-bottom: 12px; }
+  .text h3, html[data-theme] .text h3 { font-size: 18px; margin: 22px 0 8px; }
+  .text ul, .text ol { padding-left: 20px; }
+  .text li { margin-bottom: 5px; }
+  .text code { overflow-wrap: anywhere; }
+  .formula, html[data-theme] .formula { font-size: 14.5px; padding: 10px 12px; overflow-x: auto; margin: 10px 0 14px; }
+  .note, html[data-theme] .note { font-size: 15px; padding: 11px 13px; }
+  details.quiz, html[data-theme] details.quiz { font-size: 15px; padding: 10px 12px; }
+  details.quiz summary { padding: 4px 0; }
+
+  /* панели интерактива — во всю ширину экрана: без боковых рамок и скруглений, зато +24 px полезной ширины */
+  .viz { margin-inline: -12px; border-radius: 0; border-inline: 0; padding: 14px 12px 16px; }
+  .viz + .viz { margin-top: 14px; }
+  .viz .cap { font-size: 13.5px; }
+  .legend { gap: 6px 14px; font-size: 13px; }
+
+  /* ---------- контролы: касание ---------- */
+  .controls { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 12px; }
+  /* подпись и значение в одну строку; длинное значение («60% (запасов достаточно)») уходит на свою строку, а не растягивает страницу */
+  .ctl label { font-size: 15px; gap: 2px 12px; align-items: baseline; flex-wrap: wrap; }
+  .ctl label span { min-width: 0; }
+  .ctl label b { margin-left: auto; max-width: 100%; text-align: right; overflow-wrap: anywhere; }
+  input[type=range] { display: block; height: 30px; margin: 2px 0; }
+  input[type=checkbox] { width: 20px; height: 20px; margin-right: 4px; vertical-align: -4px; }
+  input[type=number], select, html[data-theme] input[type=number], html[data-theme] select { font-size: 16px; padding: 9px 10px; min-height: 42px; }
+  input[type=search] { font-size: 16px; }
+  button.b { min-height: 42px; padding: 9px 14px; font-size: 15px; }
+  .btns { gap: 8px; }
+  .btns .b { flex: 1 1 auto; }
+
+  /* ---------- показатели, карточки, таблицы ---------- */
+  .kpis, .kpis[style] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+  .kpi .v { font-size: 20px; }
+  .kpi .l { font-size: 13px; }
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .card { padding: 14px; }
+  .calc-grid { gap: 10px 12px; }
+  .calc-grid[style*="repeat(4"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .calc-grid[style*="repeat(5"], .calc-grid[style*="repeat(7"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .calc-steps .row { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+  .calc-steps .v { font-size: 14px; overflow-wrap: anywhere; }
+  .result { padding: 11px 12px; font-size: 15px; }
+  .decision { padding: 12px; }
+
+  table.t { font-size: 13.5px; }
+  table.t th { font-size: 12px; padding: 6px 7px; }
+  table.t td { padding: 6px 7px; }
+  .scroll { max-height: 300px; }
+  .tscroll {
+    display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    --cover: var(--bg);
+    /* тени по краям подсказывают, что таблицу можно листать вбок */
+    background:
+      linear-gradient(90deg, var(--cover) 30%, transparent) left center / 28px 100% no-repeat local,
+      linear-gradient(270deg, var(--cover) 30%, transparent) right center / 28px 100% no-repeat local,
+      linear-gradient(90deg, rgba(0, 0, 0, 0.3), transparent) left center / 10px 100% no-repeat scroll,
+      linear-gradient(270deg, rgba(0, 0, 0, 0.3), transparent) right center / 10px 100% no-repeat scroll;
+  }
+  .viz .tscroll, .card .tscroll, .result .tscroll { --cover: var(--panel); }
+  .tscroll > table { min-width: 100%; }
+  .tscroll > table.t { width: auto; }
+
+  /* ---------- инлайновые сетки из экранов (560px 1fr, 1fr 1fr, …) складываются в колонку ---------- */
+  #screen [style*="grid-template-columns:560px"],
+  #screen [style*="grid-template-columns:600px"],
+  #screen [style*="grid-template-columns:1.35fr"],
+  #screen [style*="grid-template-columns:1fr 1fr"],
+  #screen [style*="grid-template-columns:repeat(3,1fr)"] { grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; }
+  #screen [style*="grid-template-columns:150px 1fr 56px"] { grid-template-columns: 92px minmax(0, 1fr) 44px !important; gap: 8px !important; font-size: 13px; }
+  #screen [style*="width:420px"] { width: 100% !important; }
+  #screen [style*="max-width"] { max-width: 100% !important; }
+  /* ячейки таблиц с текстовыми колонками: не сжимать в «столбик», таблица листается вбок */
+  #screen td[style*="max-width"] { max-width: none !important; min-width: 210px; }
+  #screen th[style*="width:"] { width: auto !important; }
+  /* первый столбец остаётся на месте при горизонтальной прокрутке: строка не теряет подпись */
+  .tscroll > table.t.left td:first-child, .tscroll > table.t.left th:first-child {
+    position: sticky; left: 0; z-index: 1; background: var(--cover); min-width: 104px; max-width: 132px;
+    box-shadow: 1px 0 0 var(--line);
+  }
+
+  /* ---------- подсказка термина: нижняя шторка вместо плавающего окна ---------- */
+  .glossary-tip {
+    left: 8px !important; right: 8px; bottom: 8px; top: auto !important; width: auto; max-height: 45vh; overflow-y: auto;
+    padding: 12px 14px; font-size: 15px; pointer-events: auto; z-index: 60;
+  }
+  .glossary-tip b { font-size: 16px; }
+  .term { padding-bottom: 1px; }
+
+  .tip { font-size: 13px; padding: 7px 10px; }
+  .nav-bottom { flex-direction: column-reverse; gap: 8px; margin-top: 28px; padding-top: 16px; }
+  .nav-bottom > span { display: none; }
+  .nav-bottom .b { width: 100%; padding: 12px 14px; font-size: 15px; line-height: 1.3; text-align: center; }
+  .stub { margin-top: 18px; }
+}

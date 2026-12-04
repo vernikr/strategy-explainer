@@ -39,6 +39,28 @@
     liveCharts.add(inst);
   }
 
+  /* Поворот экрана и изменение ширины окна: холст пересчитывается под новую ширину.
+     Высота строки адреса на телефоне меняет только высоту окна, поэтому реагируем лишь на смену ширины. */
+  if (typeof window !== 'undefined') {
+    let lastW = window.innerWidth, raf = 0;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth === lastW || raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0; lastW = window.innerWidth;
+        liveCharts.forEach((inst) => { if (inst.c && inst.c.isConnected) inst.draw(); else liveCharts.delete(inst); });
+      });
+    });
+  }
+
+  /* Касание мимо графика скрывает его подсказку (мыши на сенсорном экране нет, mouseleave не придёт). */
+  if (typeof document !== 'undefined') {
+    document.addEventListener('touchstart', (e) => {
+      liveCharts.forEach((inst) => {
+        if (inst.c !== e.target && inst.tipEl && !inst.tipEl.hidden) { inst.hover = null; inst.tipEl.hidden = true; if (inst.c.isConnected) inst.draw(); else liveCharts.delete(inst); }
+      });
+    }, { passive: true });
+  }
+
   const MINUS = '−';
   function fmt(x, d) {
     if (x === null || x === undefined || Number.isNaN(x)) return '—';
@@ -47,9 +69,32 @@
   }
   const sgn = (x, d) => (x > 0 ? '+' : '') + fmt(x, d);
 
+  /* Мобильная раскладка (<= 960 px, единый порог с CSS): поля графиков уже, подписей осей меньше, высота ограничена. */
+  const isNarrow = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(max-width: 960px)').matches;
+  const narrowPad = (o) => {
+    if (!isNarrow()) return o;
+    o.left = Math.max(32, Math.round(o.left * 0.68));
+    o.right = Math.min(o.right, 8);
+    o.height = Math.min(o.height, 340);
+    o.narrow = true;
+    return o;
+  };
+  /* Подсказка не вылезает за границы графика: на узком экране она переносится по словам и прижимается к краю. */
+  function placeTip(tipEl, canvas, px) {
+    const w = canvas.clientWidth;
+    if (!tipEl.hidden && w < 480) {
+      tipEl.style.whiteSpace = 'normal';
+      tipEl.style.maxWidth = Math.max(140, w - 16) + 'px';
+    }
+    const tw = tipEl.offsetWidth;
+    const left = px > w / 2 ? px - tw - 14 : px + 14;
+    tipEl.style.left = Math.max(2, Math.min(left, w - tw - 2)) + 'px';
+    tipEl.style.top = '8px';
+  }
+
   function Chart(canvas, opts) {
     this.c = canvas;
-    this.o = Object.assign({ height: 260, left: 56, right: 14, top: 12, bottom: 26 }, opts || {});
+    this.o = narrowPad(Object.assign({ height: 260, left: 56, right: 14, top: 12, bottom: 26 }, opts || {}));
     this.hover = null;
     this.m = null;
     const box = canvas.parentElement;
@@ -60,6 +105,10 @@
     canvas.addEventListener('mousemove', (e) => this.onMove(e));
     canvas.addEventListener('mouseleave', () => { this.hover = null; this.tipEl.hidden = true; this.draw(); });
     canvas.addEventListener('click', (e) => { const i = this.indexAt(e); if (i !== null && this.o.onClick) this.o.onClick(i); });
+    /* касания: ведём пальцем по графику — курсор и подсказка следуют за пальцем, вертикальная прокрутка страницы не блокируется */
+    const touchMove = (e) => { if (e.touches && e.touches[0]) this.onMove(e.touches[0]); };
+    canvas.addEventListener('touchstart', touchMove, { passive: true });
+    canvas.addEventListener('touchmove', touchMove, { passive: true });
     registerChart(this);
   }
 
@@ -84,10 +133,7 @@
     if (!html) { this.tipEl.hidden = true; return; }
     this.tipEl.innerHTML = html;
     this.tipEl.hidden = false;
-    const w = this.c.clientWidth;
-    const px = this.xs(i);
-    this.tipEl.style.left = (px > w / 2 ? px - this.tipEl.offsetWidth - 14 : px + 14) + 'px';
-    this.tipEl.style.top = '8px';
+    placeTip(this.tipEl, this.c, this.xs(i));
   };
 
   Chart.prototype.render = function (m) {
@@ -140,7 +186,7 @@
     });
     // подписи оси X
     g.textAlign = 'center';
-    const xt = niceTicks(m.x0, m.x1, 8);
+    const xt = niceTicks(m.x0, m.x1, o.narrow ? 5 : 8);
     xt.forEach((t) => { if (t >= m.x0 && t <= m.x1) g.fillText(o.xfmt ? o.xfmt(Math.round(t)) : String(Math.round(t) + 1), this.xs(t), H - 10); });
 
     m.bands.forEach((b) => {
@@ -248,5 +294,5 @@
     document.fonts.ready.then(() => syncThemeColors());
   }
 
-  window.UI = { Chart, COLORS, PALETTES, currentTheme, syncThemeColors, registerChart, fmt, sgn, MINUS };
+  window.UI = { Chart, isNarrow, narrowPad, placeTip, COLORS, PALETTES, currentTheme, syncThemeColors, registerChart, fmt, sgn, MINUS };
 })();

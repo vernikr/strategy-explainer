@@ -199,7 +199,7 @@
         const threeLegs = twoLegs + pnlFxRub;
 
         // SVG прямоугольника паритета
-        const W = 560, H = 205, ox = 72, oy = 22;
+        const W = 560, H = 214, ox = 72, oy = 22;
         const sx = 3.1, sy = 1.25;
         const bw0 = w0 * sx, bh0 = fx0 * sy;
         const bw1 = w1 * sx, bh1 = fx1 * sy;
@@ -218,7 +218,8 @@
             <text x="${ox + 10}" y="${oy + 42}" fill="#5aa9ff" font-size="12">Синяя полоса (ΔЦена·Курс₀): ${U.sgn(pPrice, 2)} п.</text>
             <text x="${ox + 10}" y="${oy + 60}" fill="#f5a65b" font-size="12">Оранжевая полоса (Цена₀·ΔКурс): ${U.sgn(pRate, 2)} п. — голый FX-риск без 3-й ноги!</text>
             <text x="${ox + 10}" y="${oy + 78}" fill="#c9b6ff" font-size="12">Уголок (ΔЦена·ΔКурс): ${U.sgn(pCross, 2)} п.</text>
-            <text x="${ox}" y="${H - 8}" fill="var(--muted)" font-size="11.5">Ширина = цена в $ (${w0} → ${w1} $) · Высота = курс (${fx0} → ${fx1} ₽/$) · Жёлтый пунктир = новый паритет ${f(par1, 2)} п.</text>
+            <text x="${ox}" y="${H - 20}" fill="var(--muted)" font-size="11.5">Ширина = цена в $ (${w0} → ${w1} $) · Высота = курс (${fx0} → ${fx1} ₽/$)</text>
+            <text x="${ox}" y="${H - 6}" fill="var(--muted)" font-size="11.5">Жёлтый пунктир = новый паритет ${f(par1, 2)} п.</text>
           </svg>`;
 
         el.querySelector('#tab2').innerHTML =

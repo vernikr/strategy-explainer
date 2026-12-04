@@ -77,6 +77,49 @@
     });
   }
 
+  /* ---------- мобильная навигация: шторка разделов и аккордеон экранов ---------- */
+  const menuBtn = document.getElementById('menu-btn');
+  const stepsBox = document.getElementById('steps');
+
+  function setNavOpen(open) {
+    document.body.classList.toggle('menu-open', open);
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      const on = document.querySelector('#strategies button.on');
+      if (on) on.scrollIntoView({ block: 'center' });
+    }
+  }
+  function setStepsOpen(open) { stepsBox.classList.toggle('open', open); }
+
+  if (menuBtn) menuBtn.addEventListener('click', () => setNavOpen(!document.body.classList.contains('menu-open')));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { setNavOpen(false); if (menuBtn) menuBtn.focus(); } });
+  stepsBox.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('h4')) setStepsOpen(!stepsBox.classList.contains('open')); });
+
+  /* В мобильной раскладке (<= 960 px) таблицы шире экрана прокручиваются по горизонтали внутри своей обёртки, а не растягивают страницу. */
+  const narrowMq = window.matchMedia ? window.matchMedia('(max-width: 960px)') : null;
+  function wrapTables(root) {
+    root.querySelectorAll('table').forEach((t) => {
+      if (t.closest('.tscroll, .scroll')) return;
+      const w = document.createElement('div');
+      w.className = 'tscroll';
+      t.parentNode.insertBefore(w, t);
+      w.appendChild(t);
+    });
+  }
+  let tableObserver = null;
+  function syncTableWrap() {
+    const screenEl = document.getElementById('screen');
+    if (narrowMq && narrowMq.matches) {
+      wrapTables(screenEl);
+      if (!tableObserver && window.MutationObserver) {
+        tableObserver = new MutationObserver(() => { tableObserver.disconnect(); wrapTables(screenEl); tableObserver.observe(screenEl, { childList: true, subtree: true }); });
+        tableObserver.observe(screenEl, { childList: true, subtree: true });
+      }
+    } else if (tableObserver) { tableObserver.disconnect(); tableObserver = null; }
+  }
+  /* Переход через порог (поворот телефона, размер окна): поля графиков зависят от раскладки, поэтому экран собирается заново. */
+  if (narrowMq && narrowMq.addEventListener) narrowMq.addEventListener('change', () => { syncTableWrap(); render(true); });
+
   /* ---------- маршрутизация ---------- */
   let stratId = 'zscore', stepIdx = 0;
   const visited = {};
@@ -94,6 +137,8 @@
 
   function render(keepScroll) {
     const prevScrollY = keepScroll ? window.scrollY : 0;
+    setNavOpen(false);
+    setStepsOpen(false);
     if (window.__stepTimer) { clearInterval(window.__stepTimer); window.__stepTimer = null; }
     const s = strategies().find((x) => x.id === stratId);
     const tiers = window.STRATEGY_TIERS || [];
@@ -105,11 +150,11 @@
       if (x.tier && x.tier !== prevTier) {
         const tg = tierOf(x.tier);
         prevTier = x.tier;
-        if (tg) chip = '<span class="tier-chip" title="' + tg.title + '">' + tg.code + '</span>';
+        if (tg) chip = '<span class="tier-chip" title="' + tg.title + '"><span class="tc-pre">Ступень </span>' + tg.code + '<span class="tc-short"> · ' + tg.short + '</span></span>';
       }
       return chip + '<button data-s="' + x.id + '" class="' + (x.id === stratId ? 'on' : '') + '">' + x.name + (x.badge ? ' <span class="badge">' + x.badge + '</span>' : '') + '</button>';
     }).join('');
-    nav.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => go(b.dataset.s, 0)));
+    nav.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { setNavOpen(false); go(b.dataset.s, 0); }));
 
     const steps = document.getElementById('steps');
     const root = document.getElementById('screen');
@@ -119,7 +164,7 @@
     const seen = (visited[s.id] = visited[s.id] || new Set());
     seen.add(stepIdx);
     const curTier = tierOf(s.tier);
-    steps.innerHTML = '<h4>' + (curTier ? 'Ступень ' + curTier.code + ' · ' : '') + s.name + ' · экраны</h4>' + sc.map((x, i) => '<button class="step ' + (i === stepIdx ? 'on' : seen.has(i) ? 'done' : '') + '" data-i="' + i + '"><span class="num">' + (i + 1) + '</span><span>' + x.title + '</span></button>').join('');
+    steps.innerHTML = '<h4><span class="steps-tier">' + (curTier ? 'Ступень ' + curTier.code + ' · ' : '') + '</span><span class="steps-name">' + s.name + '</span><span class="steps-tail"> · экраны</span><span class="steps-pos">' + (stepIdx + 1) + ' / ' + sc.length + '</span></h4>' + sc.map((x, i) => '<button class="step ' + (i === stepIdx ? 'on' : seen.has(i) ? 'done' : '') + '" data-i="' + i + '"><span class="num">' + (i + 1) + '</span><span>' + x.title + '</span></button>').join('');
     steps.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => go(s.id, +b.dataset.i)));
 
     const cur = sc[stepIdx];
@@ -135,6 +180,7 @@
         '<div class="cols ' + (cur.wide ? 'wide-left' : '') + '"><div class="text">' + (typeof cur.text === 'function' ? cur.text() : cur.text) + '</div><div id="viz"></div></div>' + navHtml;
       cur.mount(document.getElementById('viz'));
     }
+    syncTableWrap();
     const p = document.getElementById('prev'), n = document.getElementById('next');
     if (p) p.addEventListener('click', () => go(s.id, stepIdx - 1));
     if (n) n.addEventListener('click', () => go(s.id, stepIdx + 1));
@@ -153,19 +199,29 @@
 
   /* ---------- подсказки терминов ---------- */
   const tip = document.getElementById('glossary-tip');
-  document.addEventListener('mouseover', (e) => {
-    const el = e.target.closest && e.target.closest('.term');
-    if (!el) { tip.hidden = true; return; }
+  function showTip(el) {
     const g = window.GLOSSARY[el.dataset.t];
     if (!g) return;
     tip.innerHTML = '<b>' + g[0] + '</b>' + g[1];
     tip.hidden = false;
+    if (narrowMq && narrowMq.matches) return;     // на телефоне подсказка — нижняя шторка, положение задаёт CSS
     const r = el.getBoundingClientRect();
-    const left = Math.min(r.left, window.innerWidth - 380);
+    const left = Math.min(r.left, window.innerWidth - tip.offsetWidth - 8);
     tip.style.left = Math.max(8, left) + 'px';
     const below = r.bottom + 8;
     tip.style.top = (below + tip.offsetHeight > window.innerHeight ? Math.max(8, r.top - tip.offsetHeight - 8) : below) + 'px';
+  }
+  document.addEventListener('mouseover', (e) => {
+    const el = e.target.closest && e.target.closest('.term');
+    if (!el) { tip.hidden = true; return; }
+    showTip(el);
   });
+  /* Сенсорные экраны: тап по термину открывает подсказку, тап в любом другом месте закрывает; прокрутка тоже закрывает. */
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest && e.target.closest('.term');
+    if (el) showTip(el); else tip.hidden = true;
+  });
+  window.addEventListener('scroll', () => { if (!tip.hidden && narrowMq && narrowMq.matches) tip.hidden = true; }, { passive: true });
 
   window.addEventListener('hashchange', () => { parseHash(); render(); });
   parseHash();
