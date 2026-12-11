@@ -1,9 +1,10 @@
 /* Продвинутая оценка β(t) и диагностика связи, экраны 5–8: ручной расчёт фильтра Калмана на 6 днях,
-   правила и сделки с живым бейджем здоровья, пошаговый инспектор дня и проверка на учебных данных 4×11 (#58, #47). */
+   правила и сделки с живым бейджем здоровья, пошаговый инспектор дня и проверка на учебных данных 5×11 по общему протоколу (#58, #47, #107). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, HV = window.HV;
   const Z = (window.DGSCREENS = window.DGSCREENS || []);
+  const X = window.Experiments;
   const ME = '#7ee0b5', SIM = '#f5a65b', BAD = '#ff6b6b', PRE = '#5aa9ff', GOLD = '#ffd166', PURP = '#c9b6ff';
   const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
   const col = (x, d) => '<span class="' + (x >= 0 ? 'pos' : 'neg') + '">' + U.sgn(x, d === undefined ? 2 : d) + '</span>';
@@ -333,15 +334,18 @@
 
   /* ---------- 8. Проверка на учебных данных 4 сценария × 11 историй ---------- */
   const SEEDS8 = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
+  // Пятый сценарий «не в духе метода»: остаток спреда — случайное блуждание (ρ = 1), β постоянен; возвращаться нечему.
+  const VSC = E.DIAG_SCENARIOS.concat([{ id: 'norev', name: X.MISSPEC_NAME + ' (ρ = 1)', opts: { beta0: 1.2, beta1: 1.2, ouRho: 1.0, ouSd: 1.8, factorDrift: 0.05, factorSd: 2.2, xNoise: 0.2, glitchProb: 0, breakAt: null, breakDrift: 0 }, note: X.MISSPEC_NOTE + ' Здесь «здоровая» связь недостижима: хорошо, если страж просто не торгует.' }]);
+  const BASE8 = 'ols_plain';
   const s8 = { scen: 0 };
 
   Z.push({
     id: 'diag-verdict',
-    title: 'Проверка на учебных данных: 4 сценария × 11 историй и памятка выбора',
-    lead: 'Ни один статистический инструмент не бывает универсальным средством во всех режимах сразу. Проверим все четыре метода на 44 учебных прогонах (4 сценария × 11 зёрен одного генератора, не независимые наблюдения) с едиными порогами и посмотрим, где выигрывает каждый кирпичик.',
+    title: 'Проверка на учебных данных: 5 сценариев × 11 историй и памятка выбора',
+    lead: 'Ни один статистический инструмент не бывает универсальным средством во всех режимах сразу. Проверим все четыре метода на 55 учебных прогонах (5 сценариев × 11 зёрен одного генератора, не независимые наблюдения) с едиными порогами, разбросом и сравнением с базовой линией «скользящий OLS» и посмотрим, где выигрывает каждый кирпичик.',
     full: true,
     mount(el) {
-      const summary = E.DIAG_SCENARIOS.map((sc) => {
+      const summary = VSC.map((sc) => {
         const byMode = {};
         MODES.forEach((m) => { byMode[m.id] = { tot: 0, trades: 0, ddSum: 0, brk: 0, seeds: [] }; });
         SEEDS8.forEach((sd) => {
@@ -360,14 +364,17 @@
 
       el.innerHTML = `
         <div class="viz">
-          <h4>Суммарный чистый итог за 11 историй (после всех издержек, с честным замороженным β̂ внутри сделки)</h4>
+          <h4>Суммарный чистый итог за 11 историй (после всех издержек, β̂ заморожен на время сделки)</h4>
           <table class="t" id="tab8sum"></table>
         </div>
         <div class="viz" style="margin-top:14px">
           <h4>По каждой из 11 историй отдельно</h4>
           <div class="btns" id="b8" style="margin:0 0 10px"></div>
           <table class="t" id="tab8det"></table>
+          <h4 style="margin:16px 0 6px">Разброс между историями и разница с базовой линией «скользящий OLS»</h4>
+          <div id="tab8spr"></div>
         </div>
+        ${X.protocolBlock({ generator: 'цена B — случайное блуждание с дрейфом; A = α + β(t)·B + u, где остаток u — AR(1) с коэффициентом ρ; в сценариях добавляются шум в обеих ногах, сбойные принты и слом связи', scenarios: E.DIAG_SCENARIOS.map((x) => x.name).concat(['Не в духе метода: ρ = 1, остаток — случайное блуждание']), same: 'одни и те же ряды, пороги входа и выхода по z-score остатка, издержки; β̂ замораживается на время сделки; исполнение по следующему бару', baseline: 'скользящий OLS по окну W с теми же порогами, издержками и исполнением', split: 'окно, порог CUSUM и параметры KPSS заданы заранее и не подбираются по этим историям; оценка на каждом баре использует только прошлое', extra: ['<b>Что не покрыто.</b> Метод со стражем может «выиграть», просто не торгуя; смотрите на число сделок и на сценарий без возврата, где единственный хороший результат — малые потери.'] })}
         <h3 style="margin:24px 0 12px">Шесть практических правил оценивания и диагностики</h3>
         <div class="cards">
           <div class="card"><h4>1. Плывёт β(t) — берите Калмана</h4><p>Когда чувствительность ног медленно меняется во времени, любое фиксированное окно W отстаёт, а пошаговый фильтр Калмана ведёт β(t) без рывков.</p></div>
@@ -389,12 +396,13 @@
         ).join('');
 
       const bEl = el.querySelector('#b8');
-      bEl.innerHTML = E.DIAG_SCENARIOS.map((sc, i) => '<button class="b" data-i="' + i + '">' + sc.name + '</button>').join('');
+      bEl.innerHTML = VSC.map((sc, i) => '<button class="b" data-i="' + i + '">' + sc.name + '</button>').join('');
       bEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s8.scen = +b.dataset.i; drawDet8(); } });
 
       function drawDet8() {
         bEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === s8.scen));
         const row = summary[s8.scen];
+        el.querySelector('#tab8spr').innerHTML = X.spreadTable(MODES.map((m) => ({ id: m.id, name: m.name, vals: row.byMode[m.id].seeds })), BASE8);
         el.querySelector('#tab8det').innerHTML =
           '<tr><th>Метод</th>' + SEEDS8.map((sd) => '<th>#' + sd + '</th>').join('') + '<th>Сумма 11 ист.</th></tr>' +
           MODES.map((m) => {
