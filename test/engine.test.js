@@ -726,6 +726,34 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.strictEqual(ov.label, 'drift_against_long');
 }
 
+// 40а. Полосы: что двигает порог и куда смещены оценки на коротком окне (#102).
+{
+  // порог в сигмах задаётся отношением C/σ: числа таблицы главы
+  [[0.10, 0.7], [0.45, 1.2], [1.20, 1.9]].forEach(([ratio, z]) => {
+    [2, 5].forEach((sigma) => {
+      const b = E.bertramBands(Math.LN2 / 4, sigma, ratio * sigma);
+      assert.strictEqual(b.entryZ, z);
+      assert.strictEqual(b.exitZ, 0);
+    });
+  });
+  // AR(1) с φ = 0,9 (θ ≈ 0,105, σ = 1), окно 60: θ завышена, σ занижена
+  let seed = 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const M = 3000, phi = 0.9, sd = Math.sqrt(1 - phi * phi);
+  let theta = 0, sigma = 0;
+  for (let k = 0; k < M; k++) {
+    let x = gauss();
+    const series = [x];
+    for (let i = 1; i < 60; i++) series.push(x = phi * x + sd * gauss());
+    const fit = E.ouFit(series);
+    theta += fit.theta / M;
+    sigma += fit.sigmaEq / M;
+  }
+  assert.ok(Math.abs(theta - 0.19) < 0.01, 'θ̂ = ' + theta);
+  assert.ok(Math.abs(sigma - 0.84) < 0.01, 'σ̂ = ' + sigma);
+}
+
 // 41. Каузальность backtestBands и сводка 4 сценария × 11 историй (#59, #48).
 {
   const bd = E.genBandScenario(7, E.BAND_SCENARIOS[2]);
