@@ -741,6 +741,16 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.strictEqual(hits, 1);
 }
 
+// 45и. Инструмент ML: логистическая вероятность пульта и оценка Брайера (#103).
+{
+  const w = [-1.05, -1.15, -1.20, -1.10, -0.95, 0.35], model = { bias: 1.15, weights: w };
+  assert.ok(Math.abs(E.predictMetaProb(model, [0, 0, 0, 0, 0, 0]).prob - 0.76) < 0.005);
+  const one = E.predictMetaProb(model, [1, 0, 0, 0, 0, 0]);
+  assert.ok(Math.abs(one.logit - 0.10) < 1e-9 && Math.abs(one.prob - 0.52) < 0.01);
+  const p = [0.8, 0.6, 0.3, 0.9], y = [1, 0, 0, 1];
+  assert.ok(Math.abs(p.reduce((s, v, i) => s + (v - y[i]) ** 2, 0) / 4 - 0.125) < 1e-12);
+}
+
 // 30и. Инструмент: правило Байеса и произведение условных долей (#103).
 {
   const post = (p) => 0.6 * p / (0.6 * p + 0.05 * (1 - p));
