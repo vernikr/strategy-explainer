@@ -159,7 +159,7 @@
       sdEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s6.seed = +b.dataset.s; draw6(); } });
       mdEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s6.mode = b.dataset.m; draw6(); } });
 
-      HV.slider(el.querySelector('#sl6n'), { label: 'Окно нормировки / регрессии N', min: 25, max: 65, step: 5, value: s6.n, fmt: (v) => v + ' дн.', onInput: (v) => { s6.n = v; draw6(); } });
+      HV.slider(el.querySelector('#sl6n'), { label: 'Окно нормировки / регрессии W', min: 25, max: 65, step: 5, value: s6.n, fmt: (v) => v + ' дн.', onInput: (v) => { s6.n = v; draw6(); } });
       HV.slider(el.querySelector('#sl6in'), { label: 'Вход |z| ≥', min: 1.5, max: 3.0, step: 0.25, value: s6.entryZ, fmt: (v) => f(v, 2) + 'σ', onInput: (v) => { s6.entryZ = v; draw6(); } });
       HV.slider(el.querySelector('#sl6out'), { label: 'Выход |z| ≤', min: 0.0, max: 1.0, step: 0.2, value: s6.exitZ, fmt: (v) => f(v, 2) + 'σ', onInput: (v) => { s6.exitZ = v; draw6(); } });
 
@@ -370,7 +370,7 @@
         </div>
         <h3 style="margin:24px 0 12px">Шесть практических правил оценивания и диагностики</h3>
         <div class="cards">
-          <div class="card"><h4>1. Плывёт β(t) — берите Калмана</h4><p>Когда чувствительность ног медленно меняется во времени, любое фиксированное окно N отстаёт, а пошаговый фильтр Калмана ведёт β(t) без рывков.</p></div>
+          <div class="card"><h4>1. Плывёт β(t) — берите Калмана</h4><p>Когда чувствительность ног медленно меняется во времени, любое фиксированное окно W отстаёт, а пошаговый фильтр Калмана ведёт β(t) без рывков.</p></div>
           <div class="card"><h4>2. Грязная лента — TLS + Theil–Sen / Хьюбер</h4><p>При постоянном β и шумных принтах в обеих ногах симметричный TLS и медианный наклон Тейла — Сена дают самый чистый и несмещённый коэффициент.</p></div>
           <div class="card"><h4>3. Один ADF слеп к сдвигам</h4><p>Всегда ставьте рядом зеркальный тест KPSS и показатель Хёрста H &lt; 0,5: расхождение ADF и KPSS сразу выдаёт скрытую ступеньку уровня.</p></div>
           <div class="card"><h4>4. Смотрите на весь купол t½</h4><p>Не верьте одному «среднему полураспаду 7 дней» — проверяйте 75-й перцентиль и долю застрявших окон, чтобы знать худший срок заморозки ГО.</p></div>

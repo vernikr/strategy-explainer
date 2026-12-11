@@ -224,7 +224,7 @@
           <div id="c1"></div>
         </div>
         <div class="viz">
-          <h4>Что происходит с z-score (N = 30) на стыках серий</h4>
+          <h4>Что происходит с z-score (W = 30) на стыках серий</h4>
           <div class="legend"><span><i style="background:${SIM}"></i>наивный z-score (бьёт ложную тревогу на стыках)</span><span><i style="background:${ME}"></i>честный z-score по бесшовной склейке</span></div>
           <div id="c2"></div>
         </div>

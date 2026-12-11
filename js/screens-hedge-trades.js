@@ -99,7 +99,7 @@
           '<tr><td>Макс. просадка</td><td>' + f(-sm.metrics.maxDD, 1) + '</td><td>' + f(-r.metrics.maxDD, 1) + '</td></tr></table>';
         drawLegs();
       }
-      window.HV.slider(lotsBox, { label: 'Контрактов A (L) для округления', min: 0, max: 10, step: 1, value: s6.lots, fmt: (v) => (v === 0 ? 'без округления' : f(v, 0) + ' контр. A'), hint: '0 — дробный β̂. Больше нуля — реальное целое число контрактов, как на экране 5.', onInput: (v) => { s6.lots = v; draw(); } });
+      window.HV.slider(lotsBox, { label: 'Контрактов A (n₁) для округления', min: 0, max: 10, step: 1, value: s6.lots, fmt: (v) => (v === 0 ? 'без округления' : f(v, 0) + ' контр. A'), hint: '0 — дробный β̂. Больше нуля — реальное целое число контрактов, как на экране 5.', onInput: (v) => { s6.lots = v; draw(); } });
       A.controls(ctl.insertBefore(document.createElement('div'), lotsBox), specs, draw);
       draw();
     }

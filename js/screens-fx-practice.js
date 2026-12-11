@@ -302,7 +302,7 @@
   Z.push({
     id: 'day',
     title: 'Пошаговый разбор одного дня',
-    lead: 'Выберите любой торговый день (особенно дни с вечерним скачком в сценарии «Разные часы закрытия») и проверьте каждую цифру: от котировок трёх стаканов до паритета, окна N, z-score и решения робота.',
+    lead: 'Выберите любой торговый день (особенно дни с вечерним скачком в сценарии «Разные часы закрытия») и проверьте каждую цифру: от котировок трёх стаканов до паритета, окна W, z-score и решения робота.',
     full: true,
     mount(el) {
       el.innerHTML = `
@@ -331,7 +331,7 @@
           </div>
           <div>
             <div class="viz"><div class="calc-steps" id="steps"></div></div>
-            <details style="margin-top:14px"><summary>Показать все N дней расчётного окна</summary>
+            <details style="margin-top:14px"><summary>Показать все T дней расчётного окна</summary>
               <div class="scroll" style="margin-top:8px"><table class="t" id="wtab"></table></div>
             </details>
           </div>
@@ -416,7 +416,7 @@
         el.querySelector('#steps').innerHTML = `
           <div class="row"><div class="n">1</div><div><b>Три котировки дня ${t + 1}</b> (${mInfo.opts.fxMode === 'stale' ? 'таблица закрытий дня' : 'синхронный срез общих часов'})<div class="v">Внутренняя = ${f(ex.dom)} п. · Внешняя = ${f(usedWorld)} $ · Курс FX = ${f(ex.fx)} ₽/$${staleWarn}</div></div></div>
           <div class="row"><div class="n">2</div><div><b>Валютный паритет и рабочий спред</b><div class="v">Паритет = ${f(usedWorld)} × ${f(ex.fx)} ÷ 100 = <b>${f(usedPar)} п.</b> → Спред = ${f(ex.dom)} − ${f(usedPar)} = <b>${U.sgn(ex.value)} п.</b></div></div></div>
-          <div class="row"><div class="n">3</div><div><b>Среднее за окно N = ${p.n} дней</b> (дни ${w0 + 1}–${t + 1})<div class="v">Сумма ${p.n} значений = ${f(ex.sum)} → Среднее μ = ${f(ex.sum)} ÷ ${p.n} = <b>${f(ex.mean)} п.</b></div></div></div>
+          <div class="row"><div class="n">3</div><div><b>Среднее за окно W = ${p.n} дней</b> (дни ${w0 + 1}–${t + 1})<div class="v">Сумма ${p.n} значений = ${f(ex.sum)} → Среднее μ = ${f(ex.sum)} ÷ ${p.n} = <b>${f(ex.mean)} п.</b></div></div></div>
           <div class="row"><div class="n">4</div><div><b>Стандартное отклонение σ и z-score</b><div class="v">σ = √(${f(ex.sumSq)} ÷ ${p.n}) = <b>${f(ex.std)} п.</b> → z = (${f(ex.value)} − ${f(ex.mean)}) ÷ ${f(ex.std)} = <b>${U.sgn(ex.z)}</b></div></div></div>
           <div class="row"><div class="n">5</div><div><b>Решение и набор заявок</b> (${mInfo.opts.fxMode === 'noFx' ? '2 стакана без FX' : '3 стакана с FX-фьючерсом'})<div class="v">${dec.html}</div></div></div>`;
 

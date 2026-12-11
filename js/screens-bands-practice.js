@@ -146,7 +146,7 @@
       mdEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s6.mode = b.dataset.m; draw6(); } });
 
       HV.slider(el.querySelector('#sl6n'), {
-        label: 'Окно расчёта среднего и разброса N', min: 25, max: 70, step: 5, value: s6.n,
+        label: 'Окно расчёта среднего и разброса W', min: 25, max: 70, step: 5, value: s6.n,
         fmt: (v) => v + ' дн.',
         onInput: (v) => { s6.n = v; draw6(); }
       });

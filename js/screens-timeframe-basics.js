@@ -245,7 +245,7 @@
       d.rollAt.forEach((r) => spans.push({ i0: r - 1, i1: r, color: 'rgba(235, 98, 99, 0.35)' }));
       d.daysLeft.forEach((left, i) => { if (left === 15) spans.push({ i0: i, i1: i + 14, color: 'rgba(107, 201, 120, 0.10)' }); });
       c1.render({ n: s.length, spans, series: [{ data: s, color: C.spread, width: 1.4 }] });
-      HV.slider(el.querySelector('#ea-sl'), { label: 'Горизонт вопроса N', min: 1, max: 15, step: 1, value: N, fmt: (v) => 'P(конец ≤ ' + v + ' сес.)', onInput: (v) => { N = v; draw(); } });
+      HV.slider(el.querySelector('#ea-sl'), { label: 'Горизонт вопроса h', min: 1, max: 15, step: 1, value: N, fmt: (v) => 'P(конец ≤ ' + v + ' сес.)', onInput: (v) => { N = v; draw(); } });
       const c2 = A.mkChart(el.querySelector('#ea-c2'), 170, { xfmt: (i) => String(i + 1) });
       function draw() {
         c2.render({ n: 20, yMin: 0, yMax: 1, cursor: N - 1, series: [{ data: kmAll.cum, color: C.neutral, width: 1.6, dash: [5, 4] }, { data: km.far.cum, color: C.a, width: 2 }, { data: km.mid.cum, color: C.exit, width: 2 }, { data: km.near.cum, color: C.up, width: 2 }] });

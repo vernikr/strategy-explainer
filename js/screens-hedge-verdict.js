@@ -115,7 +115,7 @@
       const ctlA = document.createElement('div'), ctlB = document.createElement('div');
       ctl.appendChild(ctlA); ctl.appendChild(ctlB);
       A.controls(ctlA, [S.n, S.entryZ, S.exitZ, S.stopZ, S.stopOn, S.cost], draw);
-      HV.slider(ctlB, { label: 'Контрактов A (L) для третьего столбца', min: 1, max: 10, step: 1, value: s8.lots, fmt: (v) => f(v, 0) + ' контр. A', hint: 'Чем меньше контрактов, тем грубее округление β̂.', onInput: (v) => { s8.lots = v; drawTable(); } });
+      HV.slider(ctlB, { label: 'Контрактов A (n₁) для третьего столбца', min: 1, max: 10, step: 1, value: s8.lots, fmt: (v) => f(v, 0) + ' контр. A', hint: 'Чем меньше контрактов, тем грубее округление β̂.', onInput: (v) => { s8.lots = v; drawTable(); } });
 
       /* ---------- 2. ошибка β̂ по дням ---------- */
       const ktabs = el.querySelector('#ktabs'), kseeds = el.querySelector('#kseeds');

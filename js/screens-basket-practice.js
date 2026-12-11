@@ -345,7 +345,7 @@
   Z.push({
     id: 'day',
     title: 'Пошаговый разбор одного дня',
-    lead: 'Выберите любой день и проследите всю цепочку расчёта корзины без единого скрытого шага: от трёх котировок и матрицы сумм до весов w₁, w₂, поправки Маккиннона, окна N и торгового решения.',
+    lead: 'Выберите любой день и проследите всю цепочку расчёта корзины без единого скрытого шага: от трёх котировок и матрицы сумм до весов w₁, w₂, поправки Маккиннона, окна W и торгового решения.',
     full: true,
     mount(el) {
       el.innerHTML = `
@@ -373,7 +373,7 @@
           </div>
           <div>
             <div class="viz"><div class="calc-steps" id="steps"></div></div>
-            <details style="margin-top:14px"><summary>Показать все N дней расчётного окна z-score</summary>
+            <details style="margin-top:14px"><summary>Показать все T дней расчётного окна z-score</summary>
               <div class="scroll" style="margin-top:8px"><table class="t" id="wtab"></table></div>
             </details>
           </div>
@@ -466,7 +466,7 @@
           <div class="row"><div class="n">1</div><div><b>Цены трёх инструментов в день ${t + 1}</b><div class="v">A = <b>${f(ex.a)}</b> · B = <b>${f(ex.b)}</b> · C = <b>${f(ex.c)}</b></div></div></div>
           <div class="row"><div class="n">2</div><div><b>Веса корзины на сегодня</b><div class="v">${wHtml}</div></div></div>
           <div class="row"><div class="n">3</div><div><b>Проверка стационарности (поправка Маккиннона)</b><div class="v">${cointHtml}</div></div></div>
-          <div class="row"><div class="n">4</div><div><b>Спред корзины и z-score по окну N = ${p.n} дней</b> (дни ${w0 + 1}–${t + 1})<div class="v">Сегодня: ${f(ex.a)} − ${f(ex.w1, 2)}·${f(ex.b)} − ${f(ex.w2, 2)}·${f(ex.c)} = <b>${U.sgn(ex.value)}</b> · μ = ${f(ex.mean)} · σ = ${f(ex.std)} → <b>z = ${U.sgn(ex.z)}</b></div></div></div>
+          <div class="row"><div class="n">4</div><div><b>Спред корзины и z-score по окну W = ${p.n} дней</b> (дни ${w0 + 1}–${t + 1})<div class="v">Сегодня: ${f(ex.a)} − ${f(ex.w1, 2)}·${f(ex.b)} − ${f(ex.w2, 2)}·${f(ex.c)} = <b>${U.sgn(ex.value)}</b> · μ = ${f(ex.mean)} · σ = ${f(ex.std)} → <b>z = ${U.sgn(ex.z)}</b></div></div></div>
           <div class="row"><div class="n">5</div><div><b>Решение</b><div class="v">${blocked ? '<span class="neg"><b>Пробой порога z есть, но фильтр Маккиннона блокирует вход</b> (τ правее ' + f(ex.crit) + ').</span>' : dec.html}</div></div></div>`;
 
         el.querySelector('#wtab').innerHTML =

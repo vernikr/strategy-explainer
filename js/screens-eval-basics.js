@@ -207,7 +207,7 @@
         </div>`;
 
       HV.slider(el.querySelector('#t2slN'), {
-        label: 'Окно N', min: 10, max: 60, step: 10, value: s2.n,
+        label: 'Окно W', min: 10, max: 60, step: 10, value: s2.n,
         fmt: (v) => v + ' дн.', onInput: (v) => { s2.n = v; draw(); }
       });
       HV.slider(el.querySelector('#t2slZ'), {
