@@ -1,10 +1,13 @@
 /* Межбиржевой и валютный спред, экраны 5–8: инфраструктурные барьеры и разделённое ГО на двух биржах,
-   правила и паспорт 3-ногой сделки, разбор одного дня под лупой и сводный эксперимент (#42). */
+   правила и паспорт 3-ногой сделки, разбор одного дня под лупой и проверка на учебных данных по общему протоколу (#42, #107). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, S = window.SPECS, HV = window.HV;
   const C = U.COLORS;
   const Z = (window.FXSCREENS = window.FXSCREENS || []);
+  const X = window.Experiments;
+  // Пятый сценарий «не в духе метода»: курс спокоен и часы синхронны, но спред не возвращается (reversion = 0).
+  const VSC = E.FX_SCENARIOS.concat([{ id: 'norev', name: X.MISSPEC_NAME, opts: { fxDrift: 0, fxStep: 0.35, staleProb: 0, reversion: 0 }, note: X.MISSPEC_NOTE + ' Курс спокоен, часы синхронны: хедж здесь не помогает, а лишняя нога только добавляет издержки.' }]);
   const SC = E.FX_SCENARIOS;
   const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
   const ME = '#7ee0b5', SIM = '#f5a65b', BAD = '#ff6b6b', PRE = '#5aa9ff', GOLD = '#ffd166', GREY = '#8b95a7';
@@ -120,7 +123,7 @@
   const MODES6 = [
     { key: 'noFx', name: '2 ноги без FX-хеджа', color: BAD, opts: { fxMode: 'noFx' } },
     { key: 'stale', name: 'Несинхр. закрытия дня', color: SIM, opts: { fxMode: 'stale' } },
-    { key: 'hedged', name: 'Честные 3 ноги (синхр. + FX)', color: ME, opts: { fxMode: 'hedged' } }
+    { key: 'hedged', name: '3 ноги (синхр. + FX)', color: ME, opts: { fxMode: 'hedged' } }
   ];
 
   Z.push({
@@ -132,7 +135,7 @@
       <ol>
         <li><b style="color:${BAD}">2 ноги без FX-хеджа.</b> Сигнал считается грамотно по паритету, но в стакане открываются только внутренний и внешний товарные контракты (экономия трети комиссии). В штиль это чуть выгоднее, но на валютной волне («Валютное ралли») счёт получает глубокую просадку прямо посреди правильных сделок.</li>
         <li><b style="color:${SIM}">Несинхронные закрытия дня.</b> Все три ноги открыты с FX-хеджем, но z-score смотрит на таблицу разновременных дневных закрытий. В сценарии «Разные часы закрытия» робот раз за разом клюёт на вечерние новости-миражи и теряет половину прибыли на пустых сделках.</li>
-        <li><b style="color:${ME}">Честные 3 ноги (синхронный срез + FX).</b> Сигнал берётся строго в общие часы работы всех трёх стаканов, а валютный фьючерс закрывает курсовой риск на полный номинал входа.</li>
+        <li><b style="color:${ME}">3 ноги (синхронный срез + FX).</b> Сигнал берётся строго в общие часы работы всех трёх стаканов, а валютный фьючерс закрывает курсовой риск на полный номинал входа.</li>
       </ol>
       <h3>Паспорт трёхногой сделки</h3>
       <p>Нажмите на любую строку в журнале сделок внизу справа: таблица покажет результат <b>каждой из трёх ног по отдельности</b> — сколько принесла внутренняя рублёвая нога, сколько внешняя долларовая в пересчёте по курсу выхода и сколько добавил (или спас) валютный фьючерс.</p>`,
@@ -436,13 +439,13 @@
 
   Z.push({
     id: 'verdict',
-    title: 'Проверка на учебных данных: 4 режима рынка × 11 серий данных',
-    lead: 'Проверим все три подхода на 44 учебных годовых историях (4 сценария × 11 зёрен одного генератора, не независимые наблюдения) при одних и тех же порогах входа и выхода — без подгонки задним числом.',
+    title: 'Проверка на учебных данных: 5 режимов рынка × 11 серий данных',
+    lead: 'Проверим все три подхода на 55 учебных годовых историях (5 сценариев × 11 зёрен одного генератора, не независимые наблюдения) при одних и тех же порогах входа и выхода, с разбросом по зёрнам и сравнением с базовой линией «2 ноги без FX», — без подгонки задним числом.',
     full: true,
     mount(el) {
       el.innerHTML = `
         <div class="viz">
-          <h4>Общие настройки для всех 132 прогонов (4 сценария × 11 серий × 3 режима)</h4>
+          <h4>Общие настройки для всех 165 прогонов (5 сценариев × 11 серий × 3 режима)</h4>
           <div id="mctl8"></div>
           <div id="ctl8"></div>
           <table class="t" id="sum8" style="margin-top:12px"></table>
@@ -452,7 +455,10 @@
           <div class="btns" id="tabs8" style="margin:0 0 8px"></div>
           <p id="note8" style="margin:0 0 10px;color:var(--muted)"></p>
           <table class="t" id="seeds8"></table>
+          <h4 style="margin:16px 0 6px">Разброс между сериями и разница с базовой линией «2 ноги без FX»</h4>
+          <div id="spr8"></div>
         </div>
+        ${X.protocolBlock({ generator: 'мировая цена с блужданием, курс как блуждание или ралли, внутренняя цена с возвратом к паритету (reversion, noise) и премией; в сценариях добавляются несинхронные закрытия (staleProb, staleShock) и барьер на 145-м дне', scenarios: E.FX_SCENARIOS.map((x) => x.name).concat(['Не в духе метода: спокойный курс, но возврата к паритету нет (reversion = 0)']), same: 'одни и те же ряды, пороги входа и выхода, стоп, издержки; множитель издержек третьей ноги задан ползунком; исполнение по следующему бару', baseline: '«2 ноги без FX-хеджа»: тот же z-score по паритету без валютной ноги, с теми же порогами и исполнением', split: 'пороги и множитель издержек заданы панелью и не подбираются по этим сериям; паритет и z-score на каждом баре используют только прошлое', extra: ['<b>Что не покрыто.</b> Барьер на 145-м дне — наш синтетический ступенчатый сдвиг; реальные ограничения приходят иначе. Валютная нога здесь не имеет собственных издержек конвертации, кроме множителя.'] })}
         <div class="cards" style="margin-top:18px">
           <div class="card">
             <h4>Когда межбиржевой спред работает</h4>
@@ -473,7 +479,7 @@
         </div>`;
 
       const tabs = el.querySelector('#tabs8');
-      tabs.innerHTML = SC.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
+      tabs.innerHTML = VSC.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
       tabs.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s8.scn = +b.dataset.i; draw8(); } });
 
       HV.slider(el.querySelector('#mctl8'), {
@@ -485,10 +491,10 @@
 
       function draw8() {
         tabs.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === s8.scn));
-        el.querySelector('#note8').textContent = SC[s8.scn].note;
+        el.querySelector('#note8').textContent = VSC[s8.scn].note;
         const base = A.btParams();
 
-        const all = SC.map((sc) => {
+        const all = VSC.map((sc) => {
           const bySeed = SEEDS.map((sd) => {
             const d = E.genFxScenario(sd, sc);
             return MODES6.map((m) => E.backtestFx(d, Object.assign({}, base, m.opts, { fxCostMult: s8.mult })).metrics);
@@ -506,7 +512,7 @@
         });
 
         el.querySelector('#sum8').innerHTML =
-          '<tr><th>Сценарий (сумма 11 серий)</th><th style="color:' + BAD + '">2 ноги без FX (итог / худш. DD)</th><th style="color:' + SIM + '">Несинхр. закрытия (итог / худш. DD)</th><th style="color:' + ME + '">Честные 3 ноги (итог / плюс. / худш. DD)</th></tr>' +
+          '<tr><th>Сценарий (сумма 11 серий)</th><th style="color:' + BAD + '">2 ноги без FX (итог / худш. DD)</th><th style="color:' + SIM + '">Несинхр. закрытия (итог / худш. DD)</th><th style="color:' + ME + '">3 ноги (итог / плюс. / худш. DD)</th></tr>' +
           all.map((row, idx) => {
             const a = row.agg;
             return '<tr' + (idx === s8.scn ? ' class="sel"' : '') + '><td><b>' + row.sc.name + '</b></td>' +
@@ -517,7 +523,7 @@
 
         const cur = all[s8.scn];
         el.querySelector('#seeds8').innerHTML =
-          '<tr><th>Серия (seed)</th><th style="color:' + BAD + '">2 ноги без FX (итог / просадка)</th><th style="color:' + SIM + '">Несинхр. закрытия</th><th style="color:' + ME + '">Честные 3 ноги (итог / сделок / просадка)</th></tr>' +
+          '<tr><th>Серия (seed)</th><th style="color:' + BAD + '">2 ноги без FX (итог / просадка)</th><th style="color:' + SIM + '">Несинхр. закрытия</th><th style="color:' + ME + '">3 ноги (итог / сделок / просадка)</th></tr>' +
           SEEDS.map((sd, idx) => {
             const r = cur.bySeed[idx];
             return '<tr><td>Серия #' + (idx + 1) + ' (seed ' + sd + ')</td>' +
@@ -525,6 +531,7 @@
               '<td>' + col(r[1].total, 1) + ' <span style="color:var(--muted)">/ −' + f(r[1].maxDD, 1) + '</span></td>' +
               '<td><b>' + col(r[2].total, 1) + '</b> <span style="color:var(--muted)">(' + r[2].count + ' сд., DD −' + f(r[2].maxDD, 1) + ')</span></td></tr>';
           }).join('');
+        el.querySelector('#spr8').innerHTML = X.spreadTable(MODES6.map((m, k) => ({ id: m.key, name: m.name, vals: cur.bySeed.map((r) => r[k].total) })), 'noFx');
       }
       draw8();
     }
