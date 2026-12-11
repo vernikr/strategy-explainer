@@ -74,6 +74,7 @@
     }
   };
 
-  /* Оба экрана идут перед разбором с z-score. */
-  Z.splice(Z.findIndex((s) => s.id === 'moex-day'), 0, size, data);
+  /* Разбор дня с остатком и z-score требует части III — он вынесен в отдельный раздел «MOEX: разбор дня». */
+  window.MXDAYSCREENS = Z.splice(Z.findIndex((s) => s.id === 'moex-day'), 3);
+  Z.splice(Z.findIndex((s) => s.id === 'moex-history'), 0, size, data);
 })();
