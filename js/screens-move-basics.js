@@ -197,7 +197,7 @@
           <h4>Hazard по возрасту на 300 синтетических эпизодах</h4>
           <div class="btns" id="ah-prof" style="margin-bottom:8px"></div>
           <div id="ah-sl"></div>
-          <div class="legend"><span><i style="background:${C.exit}"></i>hazard(t), столбики</span><span><i style="background:${C.a}"></i>доля ещё не закончившихся S(t)</span></div>
+          <div class="legend"><span><i style="background:${C.exit}"></i>hazard(t), столбики</span><span><i style="background:${C.a}"></i>доля ещё не закончившихся D(t)</span></div>
           <div id="ah-c1"></div>
           <div id="ah-tab" style="margin-top:10px;overflow:auto"></div>
           <div id="ah-read" class="note" style="margin-top:10px"></div>
@@ -229,8 +229,8 @@
     lead: 'Кривая Каплана — Мейера уже встречалась в главе ML: «успеет ли сделка сойтись за H сессий». Тот же инструмент отвечает и на наш вопрос — нужно лишь задать его для эпизода, который уже прожил несколько баров.',
     text: () => `
       <h3>Тот же Каплан — Мейер, другой вопрос</h3>
-      <p>В <a href="#ml/3" style="color:var(--accent)">главе ML, экран 3</a> кривая S(H) показывала долю сделок, ещё не сошедшихся к сессии H. Здесь S(N) — доля эпизодов, ещё не закончившихся через N баров. Вероятность окончания в ближайшие N баров:</p>
-      <span class="formula">P(окончится в ближайшие N) = 1 − S(N)<small>пример: из 10 эпизодов через 3 бара не закончились 4 → S(3) = 0,4, P = 60%</small></span>
+      <p>В <a href="#ml/3" style="color:var(--accent)">главе ML, экран 3</a> кривая S(H) показывала долю сделок, ещё не сошедшихся к сессии H. Здесь D(N) — доля эпизодов, ещё не закончившихся через N баров. Вероятность окончания в ближайшие N баров:</p>
+      <span class="formula">P(окончится в ближайшие N) = 1 − D(N)<small>пример: из 10 эпизодов через 3 бара не закончились 4 → D(3) = 0,4, P = 60%</small></span>
       <p>Теперь главное. ${T('conditional_km', 'Условная кривая')} строится только по эпизодам, дожившим до текущего возраста, — по их остатку. Пример: из 10 эпизодов 6 дожили до 2-го бара; из этих шести за следующие 3 бара закончились 3. Безусловно P(конец ≤ 3) = 60%, а для эпизода возраста 2 — 3 ÷ 6 = 50%.</p>
       <p>Разница между кривыми и есть ${T('duration_dependence', 'старение движения')}. В русском тексте учебника — просто «зависимость шанса окончания от возраста».</p>
       <div class="note"><b>Что это значит для сделки.</b> Решение «держать или закрыть по времени» опирается на условную кривую: сколько обычно осталось у эпизодов, уже проживших столько же.</div>
@@ -242,7 +242,7 @@
           <div class="btns" id="rm-scen" style="margin-bottom:8px"></div>
           <div id="rm-sl"></div>
           <div id="rm-kpi" style="margin:8px 0"></div>
-          <div class="legend"><span><i style="background:${C.neutral}"></i>безусловно: 1 − S(N)</span><span><i style="background:${C.spread}"></i>для эпизода выбранного возраста</span></div>
+          <div class="legend"><span><i style="background:${C.neutral}"></i>безусловно: 1 − D(N)</span><span><i style="background:${C.spread}"></i>для эпизода выбранного возраста</span></div>
           <div id="rm-c1"></div>
           <div id="rm-read" class="note" style="margin-top:10px"></div>
         </div>`;
