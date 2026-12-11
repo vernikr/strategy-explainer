@@ -201,7 +201,7 @@
 
         el.querySelector('#kpi1').innerHTML =
           '<div class="kpis">' +
-            '<div class="kpi"><div class="v">N=' + cfgU.n + ', z=' + f(cfgU.entryZ) + 'σ</div><div class="l">выбранная настройка</div><div class="e">' + (cfgU.entryZ < 1.05 ? 'попалась на утечку стыка.' : 'здоровая настройка') + '</div></div>' +
+            '<div class="kpi"><div class="v">W=' + cfgU.n + ', z=' + f(cfgU.entryZ) + 'σ</div><div class="l">выбранная настройка</div><div class="e">' + (cfgU.entryZ < 1.05 ? 'попалась на утечку стыка.' : 'здоровая настройка') + '</div></div>' +
             '<div class="kpi"><div class="v">' + col(totU, 1) + ' п.</div><div class="l">итог на святом Holdout</div><div class="e">дни 361–500 (не трогали)</div></div>' +
             '<div class="kpi"><div class="v">' + f(surfU.wfc) + '</div><div class="l">корреляция карт WFC</div><div class="e">после очистки стыка</div></div>' +
           '</div>';
@@ -228,7 +228,7 @@
     lead: 'Никогда не выбирайте самую яркую точку на карте истории в отрыве от соседей. Одинокая игла — почти всегда случайный шум, а широкое столообразное плато — признак настоящей закономерности.',
     text: () => `
       <h3>География надёжности: ${T('param_plateau', 'плато')} и метрика ${T('wfc_corr', 'WFC')}</h3>
-      <p>Отложим по строкам длину окна <code>N</code>, по столбцам — порог входа <code>z_вход</code>, и раскрасим каждую из <code>36</code> клеток по годовому коэффициенту Шарпа:</p>
+      <p>Отложим по строкам длину окна <code>W</code>, по столбцам — порог входа <code>z_вход</code>, и раскрасим каждую из <code>36</code> клеток по годовому коэффициенту Шарпа:</p>
       <ul>
         <li><b style="color:${BAD}">Одинокий пик:</b> в одной клетке блестит <code>Sharpe = 3,2</code>, но стоит сдвинуть окно на 10 дней или порог на <code>0,3σ</code> — и результат обрывается ниже <code>50%</code> от вершины. На живом рынке такая игла рассыплется мгновенно.</li>
         <li><b style="color:${ME}">Широкое плато (правило ≥ 70%):</b> все соседние клетки сохраняют не менее <code>70%</code> результата центра. Даже если рынок слегка изменит темп, стратегия останется на твёрдой земле.</li>
@@ -270,7 +270,7 @@
 
       let curSurf = null;
       function renderGrid(grid, isLeft) {
-        let html = '<tr><th style="padding:4px 2px">N\\z</th>' + curSurf.zGrid.map((z) => '<th style="padding:4px 2px">' + f(z, 2) + '</th>').join('') + '</tr>';
+        let html = '<tr><th style="padding:4px 2px">W\\z</th>' + curSurf.zGrid.map((z) => '<th style="padding:4px 2px">' + f(z, 2) + '</th>').join('') + '</tr>';
         for (let r = 0; r < curSurf.nGrid.length; r++) {
           html += '<tr><th style="padding:4px 2px">' + curSurf.nGrid[r] + '</th>';
           for (let c = 0; c < curSurf.zGrid.length; c++) {
@@ -314,7 +314,7 @@
         const r = s2.selR, c = s2.selC;
         const pRat = curSurf.plateauGrid[r][c];
         el.querySelector('#cell2').innerHTML =
-          '<b>Выбрана клетка (N = ' + curSurf.nGrid[r] + ' дн., z = ' + f(curSurf.zGrid[c]) + 'σ):</b> ' +
+          '<b>Выбрана клетка (W = ' + curSurf.nGrid[r] + ' дн., z = ' + f(curSurf.zGrid[c]) + 'σ):</b> ' +
           'Sharpe на обучении = <b>' + f(curSurf.isGrid[r][c]) + '</b>, вне выборки OOS = <b>' + f(curSurf.oosGrid[r][c]) + '</b> · ' +
           'удержание соседями = <b style="color:' + (pRat >= 0.70 ? ME : BAD) + '">' + pct(pRat, 0) + '</b> ' +
           (pRat >= 0.70 ? '(широкое плато ≥ 70% ✓)' : '(хрупкий склон / игла < 70%!)');
@@ -378,7 +378,7 @@
             '<tr><td>' + sp.id + '</td>' +
             '<td>[' + sp.trainBlocks.join(', ') + ']</td>' +
             '<td>[' + sp.testBlocks.join(', ') + ']</td>' +
-            '<td>N=' + sp.winnerCfg.n + ', z=' + f(sp.winnerCfg.entryZ) + '</td>' +
+            '<td>W=' + sp.winnerCfg.n + ', z=' + f(sp.winnerCfg.entryZ) + '</td>' +
             '<td>' + f(sp.winnerIsSR, 1) + ' → <b>' + f(sp.winnerOosSR, 1) + '</b></td>' +
             '<td><b>' + pct(sp.omega, 0) + '</b></td>' +
             '<td>' + (sp.belowMedian ? '<span class="pill stop">Хуже медианы (провал)</span>' : '<span class="pill ok">Выше медианы ✓</span>') + '</td></tr>'
@@ -400,22 +400,22 @@
       <p>Голый коэффициент Шарпа молчит о двух главных подвохах: насколько коротка история с тяжёлыми хвостами и сколько сотен кнопок вы перекрутили до того, как нашли «красивый график».</p>
       <ul>
         <li><b>PSR (Probabilistic Sharpe Ratio):</b> проверяет одну стратегию — какова вероятность, что истинный Sharpe больше нуля с учётом длины ряда <code>T</code>, скошенности и толщины хвостов (избыточного эксцесса <code>κ = ${T('skew_kurt', 'γ₄')} − 3</code>, где у гауссова колокола <code>κ = 0</code>).</li>
-        <li><b>Ожидаемый рекорд шума <code>SR₀(N)</code>:</b> чем больше независимых попыток <code>N</code> записано в <b>журнале экспериментов</b>, тем выше планка <code>SR₀(N)</code>, которую случайно пробьёт чистый шум.</li>
-        <li><b>DSR (Deflated Sharpe Ratio — «сдутый Шарп»):</b> вероятность того, что ваш результат выше случайного рекорда <code>SR₀(N)</code>. В промоушн-гейте требуется <code>DSR ≥ 0,95</code>!</li>
+        <li><b>Ожидаемый рекорд шума <code>SR₀(M)</code>:</b> чем больше независимых попыток <code>M</code> записано в <b>журнале экспериментов</b>, тем выше планка <code>SR₀(M)</code>, которую случайно пробьёт чистый шум.</li>
+        <li><b>DSR (Deflated Sharpe Ratio — «сдутый Шарп»):</b> вероятность того, что ваш результат выше случайного рекорда <code>SR₀(M)</code>. В промоушн-гейте требуется <code>DSR ≥ 0,95</code>!</li>
       </ul>
-      <span class="formula">DSR = ${T('normal_cdf', 'Φ')}((SR̂ − SR₀(N)) ÷ SE(SR̂)) ≥ 0,95<small>пример: при N = 25 попытках на годовой выборке чистый шум сам дарит лучший SR₀ ≈ 1,0+; только стратегия, стоящая на ~2 стандартные ошибки выше этой планки, получает DSR ≥ 0,95</small></span>
-      <details class="quiz"><summary>Проверьте интуицию до ползунков: хватит ли Sharpe = 1,3 после 80 попыток?</summary><p>Сдвиньте ползунок попыток до <code>N = 80</code>, а Sharpe — до <code>1,30</code>: вы увидите, что ожидаемый рекорд чистого шума поднимается почти вровень с вашей находкой, и <code>DSR</code> рушится ниже красной черты <code>0,50</code>!</p></details>`,
+      <span class="formula">DSR = ${T('normal_cdf', 'Φ')}((SR̂ − SR₀(M)) ÷ SE(SR̂)) ≥ 0,95<small>пример: при M = 25 попытках на годовой выборке чистый шум сам дарит лучший SR₀ ≈ 1,0+; только стратегия, стоящая на ~2 стандартные ошибки выше этой планки, получает DSR ≥ 0,95</small></span>
+      <details class="quiz"><summary>Проверьте интуицию до ползунков: хватит ли Sharpe = 1,3 после 80 попыток?</summary><p>Сдвиньте ползунок попыток до <code>M = 80</code>, а Sharpe — до <code>1,30</code>: вы увидите, что ожидаемый рекорд чистого шума поднимается почти вровень с вашей находкой, и <code>DSR</code> рушится ниже красной черты <code>0,50</code>!</p></details>`,
     mount(el) {
       el.innerHTML = `
         <div class="viz">
-          <h4>Калькулятор «сдувания» Шарпа с ростом журнала попыток N</h4>
+          <h4>Калькулятор «сдувания» Шарпа с ростом журнала попыток M</h4>
           <div id="sl4sr"></div>
           <div id="sl4n"></div>
           <div id="sl4t"></div>
           <div id="sl4k"></div>
           <div id="kpi4" style="margin:10px 0"></div>
           <div class="legend">
-            <span><i style="background:${ME}"></i>вероятность подлинности DSR(N)</span>
+            <span><i style="background:${ME}"></i>вероятность подлинности DSR(M)</span>
             <span><i style="background:${GOLD}"></i>порог промоушн-гейта 0,95 (95%)</span>
             <span><i style="background:${BAD}"></i>красная черта 0,50 (шум вероятнее сигнала)</span>
           </div>
@@ -428,7 +428,7 @@
         onInput: (v) => { s4.sr = v; draw4(); }
       });
       HV.slider(el.querySelector('#sl4n'), {
-        label: 'Число попыток N в журнале экспериментов', min: 1, max: 300, step: 1, value: s4.trials,
+        label: 'Число попыток M в журнале экспериментов', min: 1, max: 300, step: 1, value: s4.trials,
         fmt: (v) => v + ' попыт.',
         onInput: (v) => { s4.trials = v; draw4(); }
       });
@@ -445,7 +445,7 @@
 
       let nAxis = [], dsrCurve = [];
       const c4 = A.mkChart(el.querySelector('#c4'), 190, {
-        tip: (i) => nAxis[i] !== undefined ? '<b>Попыток N = ' + nAxis[i] + '</b><br>Сдутый Шарп DSR: <b>' + f(dsrCurve[i], 3) + ' (' + pct(dsrCurve[i], 1) + ')</b>' : ''
+        tip: (i) => nAxis[i] !== undefined ? '<b>Попыток M = ' + nAxis[i] + '</b><br>Сдутый Шарп DSR: <b>' + f(dsrCurve[i], 3) + ' (' + pct(dsrCurve[i], 1) + ')</b>' : ''
       });
 
       function draw4() {
@@ -465,8 +465,8 @@
 
         el.querySelector('#kpi4').innerHTML =
           '<div class="kpis">' +
-            '<div class="kpi"><div class="v">' + pct(psr1.psr, 1) + '</div><div class="l">одиночный PSR (при N = 1)</div><div class="e">без платы за перебор</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + SIM + '">' + f(curDsr.sr0Ann) + '</div><div class="l">планка рекорда шума SR₀(N)</div><div class="e">при N = ' + s4.trials + ' попытках</div></div>' +
+            '<div class="kpi"><div class="v">' + pct(psr1.psr, 1) + '</div><div class="l">одиночный PSR (при M = 1)</div><div class="e">без платы за перебор</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + SIM + '">' + f(curDsr.sr0Ann) + '</div><div class="l">планка рекорда шума SR₀(M)</div><div class="e">при M = ' + s4.trials + ' попытках</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + dCol + '">' + f(curDsr.dsr, 3) + '</div><div class="l">сдутый Шарп DSR</div><div class="e">' + (curDsr.dsr >= 0.95 ? 'PASS ≥ 0,95 ✓' : (curDsr.dsr >= 0.90 ? 'BORDERLINE (0,90–0,95)' : 'REJECT < 0,90!')) + '</div></div>' +
           '</div>';
 
