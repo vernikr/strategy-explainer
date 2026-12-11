@@ -23,6 +23,7 @@ window.STRATEGIES = [
     plan: ['Один контракт и его цена в рублях', 'Пара контрактов и расчёт результата', 'Финансирование и дивиденды', 'Стакан, расходы и залог', 'Один день, журнал сделок и проверка на учебных данных', 'Справка по расписанию биржи']
   },
   { id: 'costs', tier: 1, name: 'Издержки', ready: true },
+  { id: 'data', tier: 1, name: 'Данные', ready: true },
   { id: 'zscore', tier: 2, name: 'Z-score', ready: true },
   { id: 'ewma', tier: 2, name: 'EWMA', ready: true },
   { id: 'smoothing', tier: 2, name: 'Сглаживание', ready: true },
