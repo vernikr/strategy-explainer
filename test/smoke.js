@@ -62,6 +62,12 @@ fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-(?!basket).*\.js$/
   });
 });
 
+/* обозначения (#112): сила возврата — только φ, b, θ, t½ */
+fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-.*\.js$/.test(f)).forEach((f) => {
+  const src = fs.readFileSync(path.join(root, 'js', f), 'utf8');
+  if (/T½|ln\(1 \+ φ\)|<(?:b|code)>s = /.test(src)) fail(f + ': старое обозначение силы возврата');
+});
+
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');

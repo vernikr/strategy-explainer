@@ -92,7 +92,7 @@
         el.querySelector('#steps').innerHTML =
           row(1, 'Окно', 'Последние N = ' + N + ' дней: с ' + (lo + 1) + '-го по ' + (t + 1) + '-й включительно. Дней из будущего в окне нет.', 'Дней в окне: ' + N) +
           row(2, 'Средние цены', 'Складываем цены и делим на N. Эта пара чисел — центр облака точек.', 'B̄ = ' + f(ex.mx, 3) + ';  Ā = ' + f(ex.my, 3)) +
-          row(3, 'Отклонения и суммы', 'Для каждого дня: dB = цена P₂ − B̄, dA = цена P₁ − Ā (столбцы справа). Складываем произведения dB·dA и квадраты dB².', 'Σ dB·dA = ' + f(ex.sxy, 2) + ';  Σ dB² = ' + f(ex.sxx, 2)) +
+          row(3, 'Отклонения и суммы', 'Для каждого дня: dP₂ = цена P₂ − P̄₂, dP₁ = цена P₁ − P̄₁ (столбцы справа). Складываем произведения dP₂·dP₁ и квадраты dP₂².', 'Σ dP₂·dP₁ = ' + f(ex.sxy, 2) + ';  Σ dP₂² = ' + f(ex.sxx, 2)) +
           row(4, 'Коэффициент β̂', 'β̂ = сумма произведений ÷ сумма квадратов. Показывает, на сколько пунктов в среднем двигается A при движении B на один пункт.', 'β̂ = ' + f(ex.sxy, 2) + ' ÷ ' + f(ex.sxx, 2) + ' = <b>' + kFmt + '</b>;  сдвиг c = ' + f(ex.my, 2) + ' − ' + kFmt + ' × ' + f(ex.mx, 2) + ' = ' + f(ex.alpha, 2)) +
           row(5, 'Округление до контрактов', s7.lots > 0 ? 'Берём ' + s7.lots + ' контр. A и подбираем целое число контрактов B: β̂ × L = ' + kFmt + ' × ' + s7.lots + ' = ' + f(ex.k * s7.lots, 2) + ', округляем до ' + nb + '. Рабочий коэффициент = ' + nb + ' ÷ ' + s7.lots + '.' : 'Округление выключено: берём дробный β̂ как есть (включается ползунком «Контрактов A» в настройках).', 'β̂ для спреда = <b>' + nz(ex.kUsed) + '</b>' + (s7.lots > 0 ? ' (' + s7.lots + ' контр. A против ' + nb + ' контр. B)' : '')) +
           row(6, 'Спред на каждый день окна', 'Для каждого дня: цена P₁ − β̂ × цена P₂ (последний столбец справа). Всё окно считаем с сегодняшним β̂.', 'Сегодня: ' + f(ex.rows[N - 1].y, 2) + ' − ' + nz(ex.kUsed) + ' × ' + f(ex.rows[N - 1].x, 2) + ' = <b>' + f(ex.value, 3) + '</b>') +
@@ -105,7 +105,7 @@
         c1.render({ n, series: [{ data: r.z, color: C.z }], hlines: A.zLines(p), cursor: t, markers: A.tradeMarkers(r, (i) => r.z[i]), yMin: -lim, yMax: lim });
         c2.render({ n, series: [{ data: d.beta, color: GREY, width: 1.6, dash: [6, 5] }, { data: r.hedge.k, color: ME, width: 2 }], cursor: t, yMin: 0, yMax: 3 });
         const sums = ex.rows.reduce((q, w) => ({ dxx: q.dxx + w.dxx, dxy: q.dxy + w.dxy }), { dxx: 0, dxy: 0 });
-        el.querySelector('#win').innerHTML = '<tr><th>День</th><th>B</th><th>A</th><th>dB</th><th>dA</th><th>dB²</th><th>dB·dA</th><th>P₁ − β̂·P₂</th></tr>' +
+        el.querySelector('#win').innerHTML = '<tr><th>День</th><th>P₂</th><th>P₁</th><th>dP₂</th><th>dP₁</th><th>dP₂²</th><th>dP₂·dP₁</th><th>P₁ − β̂·P₂</th></tr>' +
           ex.rows.map((q, i) => '<tr' + (i === N - 1 ? ' class="sel"' : '') + '><td>' + (q.idx + 1) + '</td><td>' + f(q.x) + '</td><td>' + f(q.y) + '</td><td>' + U.sgn(q.dx, 2) + '</td><td>' + U.sgn(q.dy, 2) + '</td><td>' + f(q.dxx) + '</td><td>' + U.sgn(q.dxy, 2) + '</td><td>' + f(q.spread, 2) + '</td></tr>').join('') +
           '<tr><td><b>Σ</b></td><td></td><td></td><td></td><td></td><td><b>' + f(sums.dxx, 2) + '</b></td><td><b>' + U.sgn(sums.dxy, 2) + '</b></td><td></td></tr>';
       }
