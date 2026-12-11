@@ -967,3 +967,6 @@ html[data-theme="claude"] .calc-steps .n {
 /* каркас главы (#95) */
 .chapter-frame { margin: 12px 0; }
 .chapter-frame p { margin: 4px 0; }
+.chapter-sym ul { margin: 4px 0 4px 18px; padding: 0; columns: 2; column-gap: 24px; }
+.chapter-sym li { margin: 2px 0; break-inside: avoid; }
+@media (max-width: 640px) { .chapter-sym ul { columns: 1; } }

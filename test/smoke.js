@@ -74,6 +74,20 @@ fs.readdirSync(path.join(root, 'js')).filter((f) => /\.js$/.test(f)).forEach((f)
   if (/τ(?!_K)/.test(src) || /σ_ш|σ<sub>ш|σ_ou|σ_eq|\bse\(b\)|«тау»/.test(src)) fail(f + ': старое обозначение статистик (τ, σ_ш, se)');
 });
 
+/* обозначения (#114): блок «Обозначения этой главы» ссылается только на буквы из таблицы; в таблице нет дублей; старых оговорок «не путайте» нет */
+{
+  const nsrc = fs.readFileSync(path.join(root, 'js', 'screens-notation.js'), 'utf8');
+  const keys = [...nsrc.matchAll(/^\s*\['([^']+)',/gm)].map((m) => m[1]);
+  keys.forEach((k, i) => { if (keys.indexOf(k) !== i) fail('таблица обозначений: дубль «' + k + '»'); });
+  const csrc = fs.readFileSync(path.join(root, 'js', 'chapters.js'), 'utf8');
+  [...csrc.matchAll(/sym: \[([^\]]*)\]/g)].forEach((m) => [...m[1].matchAll(/'([^']+)'/g)].forEach((x) => { if (!keys.includes(x[1])) fail('chapters.js: буквы «' + x[1] + '» нет в таблице обозначений'); }));
+  fs.readdirSync(path.join(root, 'js')).filter((f) => /^(screens-|glossary)/.test(f)).forEach((f) => {
+    const src = fs.readFileSync(path.join(root, 'js', f), 'utf8');
+    if (/не путайте (?:её|его|этот символ|с буквой)|не путать с (?:t_DF|показателем Хёрста|α)|чтобы не путать с α/.test(src)) fail(f + ': оговорка «не путайте» вместо разных букв');
+    if (/(?<![\w.$])T_conv|α_t|K_t\b/.test(src)) fail(f + ': старое обозначение (T_conv, α_t, K_t)');
+  });
+}
+
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');
