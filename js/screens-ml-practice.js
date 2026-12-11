@@ -1,10 +1,11 @@
 /* Осторожные ML-надстройки без «чёрного ящика», экраны 5–8:
    конформное предсказание и downweighting скора, 4 подхода лицом к лицу на OOS,
-   паспорт одного сигнала под лупой и проверка на учебных данных 4×11 с порядком подключения методов (#73, #52). */
+   паспорт одного сигнала под лупой и проверка на учебных данных 4×11 по общему протоколу с порядком подключения методов (#73, #52, #107). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, HV = window.HV;
   const Z = window.MLSCREENS;
+  const X = window.Experiments;
   const ME = '#7ee0b5', SIM = '#f5a65b', BAD = '#ff6b6b', PRE = '#5aa9ff', GOLD = '#ffd166', PURP = '#c9b6ff';
   const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
   const pct = (v, d) => U.fmt(v * 100, d === undefined ? 0 : d) + '%';
@@ -248,7 +249,7 @@
     }
   });
 
-  /* ---------- 8. Проверка на учебных данных 4×11 и порядок подключения методов ---------- */
+  /* ---------- 8. Проверка на учебных данных 4×11 (третий сценарий — «не в духе метода») и порядок подключения методов ---------- */
   Z.push({
     id: 'ml-verdict',
     title: 'Проверка на учебных данных 4 × 11 и порядок подключения методов',
@@ -265,8 +266,10 @@
       const seeds = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
       const rows = E.ML_SCENARIOS.map((sc) => {
         let bz = 0, bb = 0, rl = 0, ms = 0, ddBz = 0, ddMs = 0;
+        const per = { base_z: [], blackbox_ml: [], naive_rl: [], meta_survival: [] };
         seeds.forEach((sd) => {
           const r = E.backtestMlApproaches(E.genMlScenario(sd, sc)).approaches;
+          Object.keys(per).forEach((k) => per[k].push(r[k].total));
           bz += r.base_z.total;
           bb += r.blackbox_ml.total;
           rl += r.naive_rl.total;
@@ -274,13 +277,17 @@
           ddBz += r.base_z.maxDD / seeds.length;
           ddMs += r.meta_survival.maxDD / seeds.length;
         });
-        return { name: sc.name, bz, bb, rl, ms, ddBz, ddMs };
+        return { name: sc.name + (sc.id === 'pure_noise_overfit' ? ' — «не в духе метода»' : ''), note: sc.note, per, bz, bb, rl, ms, ddBz, ddMs };
       });
 
       el.innerHTML = `
         <div class="viz">
           <h4>Сводная таблица вневыборочных прогонов по нескольким историям (п. спреда)</h4>
           <div style="overflow:auto"><table class="t" id="tab8"></table></div>
+          <h4 style="margin:16px 0 6px">Разброс между историями и разница с базовой линией «База Z-score»</h4>
+          <div class="btns" id="b8s" style="margin:0 0 10px"></div>
+          <div id="spr8"></div>
+          ${X.protocolBlock({ generator: 'один спред, 360 баров, первые 180 — обучение, вторые 180 — проверка; в спокойные недели AR(1) с возвратом (κ = 0,20), в «бурях» возврат почти выключен и добавлен дрейф; в сценарии шума — случайное блуждание; издержки и дни до экспирации заданы сценарием', scenarios: E.ML_SCENARIOS.map((x) => x.name + (x.id === 'pure_noise_overfit' ? ' — «не в духе метода»: возврата нет, любой плюс — самообман' : '')), same: 'одни и те же ряды, базовый сигнал по z-score, издержки сценария и исполнение по следующему бару; модели и оверлеи обучаются только на первой половине', baseline: 'база Z-score: простой z-score с гистерезисом и теми же издержками, без ML и без фильтров', split: 'обучение — первые 180 баров, итог — вторые 180; гиперпараметры не подбираются по итогу', extra: ['<b>Что не покрыто.</b> Метки и признаки ML считаются на одной модели генератора; реальные ряды нестационарнее. «Чёрный ящик» и наивный RL — конкретные простые реализации, а не лучшие возможные модели.'] })}
           <h4 style="margin:14px 0 6px">Порядок подключения методов</h4>
           <table class="t">
             <tr><th>Шаг</th><th>Инструменты учебника</th><th>Главный предохранитель</th></tr>
@@ -291,6 +298,16 @@
           </table>
         </div>`;
 
+      const sEl = el.querySelector('#b8s');
+      let sel = 0;
+      const NAMES = [['base_z', 'База Z-score'], ['blackbox_ml', 'Чёрный ящик'], ['naive_rl', 'Наивный RL'], ['meta_survival', 'Meta + Survival']];
+      sEl.innerHTML = rows.map((r, i) => '<button class="b" data-i="' + i + '">' + r.name + '</button>').join('');
+      function drawSpr() {
+        sEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === sel));
+        el.querySelector('#spr8').innerHTML = '<p class="cap" style="margin:0 0 6px">' + rows[sel].note + '</p>' + X.spreadTable(NAMES.map(([id, name]) => ({ id, name, vals: rows[sel].per[id] })), 'base_z');
+      }
+      sEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { sel = +b.dataset.i; drawSpr(); } });
+      drawSpr();
       el.querySelector('#tab8').innerHTML =
         '<tr><th>Сценарий (сумма по историям)</th><th>База Z-score</th><th>Чёрный ящик</th><th>Наивный RL</th><th>Meta + Survival</th><th>Ср. MaxDD (База → Оверлей)</th></tr>' +
         rows.map((r) => '<tr>' +
