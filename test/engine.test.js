@@ -1939,4 +1939,14 @@ console.log('OK: все проверки пройдены');
   const html = X.spreadTable([{ id: 'a', name: 'База', vals: [1, 2, 3] }, { id: 'b', name: 'Метод', vals: [2, 3, 4] }], 'a');
   assert(/базовая линия/.test(html) && /95 %-интервал/.test(html) && /выше базовой линии/.test(html));
   assert(/Протокол проверки на учебных данных/.test(X.protocolBlock()) && /не в духе метода/i.test(X.protocolBlock()));
+  // Протокол не должен обещать исполнение на следующем баре там, где симулятор его не делает.
+  const fs = require('fs'), path = require('path');
+  for (const ch of ['moex', 'diag', 'bands', 'regime', 'ml', 'book']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'screens-' + ch + '-practice.js'), 'utf8');
+    assert(!/исполнени[ея] по следующему бару/.test(src), ch + ': протокол обещает задержку, которой нет в симуляторе');
+  }
+  const mx = E.genMoexScenario(1, E.MOEX_SCENARIOS[0]), bd = E.genBandScenario(1, E.BAND_SCENARIOS[0]), dg = E.genDiagScenario(1, E.DIAG_SCENARIOS[0]);
+  for (const run of [(d) => E.backtestMoex(mx, { delay: d }), (d) => E.backtestBands(bd, { delay: d }), (d) => E.backtestDiag(dg, { delay: d })]) {
+    assert.deepStrictEqual(run(1).trades, run(0).trades, 'симулятор начал учитывать задержку: обновите протокол главы и docs/experiment-protocol.md');
+  }
 }
