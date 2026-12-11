@@ -139,7 +139,7 @@
           <div id="c6beta"></div>
         </div>
         <div class="viz" style="margin-top:12px">
-          <h4>Кривые счёта четырёх методов (на одних и тех же сделках с замороженным на входе k)</h4>
+          <h4>Кривые счёта четырёх методов (на одних и тех же сделках с замороженным на входе β̂)</h4>
           <div class="legend">
             ${MODES.map((m) => '<span><i style="background:' + m.color + '"></i>' + m.name + '</span>').join('')}
           </div>
@@ -221,7 +221,7 @@
         });
 
         el.querySelector('#tab6').innerHTML =
-          '<tr><th>#</th><th>Дни</th><th>Напр.</th><th>Замороженный k</th><th>z входа → выхода</th><th>Валовая</th><th>Чистый итог</th><th>Причина выхода</th></tr>' +
+          '<tr><th>#</th><th>Дни</th><th>Напр.</th><th>Замороженный β̂</th><th>z входа → выхода</th><th>Валовая</th><th>Чистый итог</th><th>Причина выхода</th></tr>' +
           (bt.trades.length ? bt.trades.map((tr, idx) =>
             '<tr><td>' + (idx + 1) + '</td><td>' + (tr.entryIdx + 1) + ' → ' + (tr.exitIdx + 1) + ' (' + tr.bars + ' дн.)</td>' +
             '<td>' + (tr.dir > 0 ? 'покупка спреда' : 'продажа спреда') + '</td>' +
@@ -312,7 +312,7 @@
             '<tr><td>Прогноз Калмана до цены</td><td>α = ' + f(ex.priorAlpha) + ', <b>β = ' + f(ex.priorBeta, 3) + '</b></td><td>ŷ = ' + f(ex.yhat) + '</td></tr>' +
             '<tr><td>Ошибка прогноза (инновация e_t)</td><td><b>' + U.sgn(ex.innov) + ' п.</b> (σ_e = ' + f(ex.stdInnov) + ')</td><td>отклонение от ожидания фильтра</td></tr>' +
             '<tr><td>Обновлённый Калман после поправки</td><td>α = ' + f(ex.postAlpha) + ', <b style="color:' + ME + '">β = ' + f(ex.postBeta, 3) + '</b></td><td>усиление K_β = ' + f(ex.gainB * 1000, 3) + '·10⁻³</td></tr>' +
-            '<tr><td>Сравнение оценок k на окне ' + s7.n + ' дн.</td><td colspan="2">Истина: <b>' + f(ex.trueBeta, 3) + '</b> · OLS: <span style="color:' + BAD + '">' + f(ex.olsK, 3) + '</span> · TLS: <span style="color:' + PRE + '">' + f(ex.tlsK, 3) + '</span> · Theil–Sen: <span style="color:' + ME + '">' + f(ex.tsK, 3) + '</span></td></tr>' +
+            '<tr><td>Сравнение оценок β̂ на окне ' + s7.n + ' дн.</td><td colspan="2">Истина: <b>' + f(ex.trueBeta, 3) + '</b> · OLS: <span style="color:' + BAD + '">' + f(ex.olsK, 3) + '</span> · TLS: <span style="color:' + PRE + '">' + f(ex.tlsK, 3) + '</span> · Theil–Sen: <span style="color:' + ME + '">' + f(ex.tsK, 3) + '</span></td></tr>' +
           '</table>';
 
         el.querySelector('#right7').innerHTML =
@@ -360,7 +360,7 @@
 
       el.innerHTML = `
         <div class="viz">
-          <h4>Суммарный чистый итог за 11 историй (после всех издержек, с честным замороженным k внутри сделки)</h4>
+          <h4>Суммарный чистый итог за 11 историй (после всех издержек, с честным замороженным β̂ внутри сделки)</h4>
           <table class="t" id="tab8sum"></table>
         </div>
         <div class="viz" style="margin-top:14px">

@@ -141,7 +141,7 @@
   /* ---------- 6. Правила и сделки: пара vs фиксированная vs регрессия 3 ног ---------- */
   const s6 = { scn: 0, mode: 2, regN: 75, mult: 1.35, sel: 0 };
   const MODES6 = [
-    { key: 'pair', name: 'Пара A − k·B (2 ноги)', color: BAD, opts: { basketMode: 'pair' } },
+    { key: 'pair', name: 'Пара A − β̂·B (2 ноги)', color: BAD, opts: { basketMode: 'pair' } },
     { key: 'fixed', name: 'Фикс. корзина 0,5·B + 0,5·C', color: PRE, opts: { basketMode: 'fixed' } },
     { key: 'ols', name: 'Скользящая регрессия 3 ног', color: ME, opts: { basketMode: 'ols' } },
     { key: 'ols_coint', name: 'Регрессия 3 ног + Маккиннон', color: GOLD, opts: { basketMode: 'ols_coint' } }
@@ -154,7 +154,7 @@
     text: () => `
       <h3>Четыре конкурирующих подхода</h3>
       <ol>
-        <li><b style="color:${BAD}">Пара A − k·B (2 ноги).</b> Экономит на третьей ноге, но гасит только один рыночный фактор и целиком принимает на себя обвал бумаги <code>B</code>.</li>
+        <li><b style="color:${BAD}">Пара A − β̂·B (2 ноги).</b> Экономит на третьей ноге, но гасит только один рыночный фактор и целиком принимает на себя обвал бумаги <code>B</code>.</li>
         <li><b style="color:${PRE}">Фиксированная корзина 0,5·B + 0,5·C.</b> Веса заданы раз и навсегда из экономики или индекса. Лучший выбор, когда пропорция известна заранее (сценарий 2): никакой ошибки оценки по короткому окну!</li>
         <li><b style="color:${ME}">Скользящая регрессия 3 ног.</b> По последним <code>regN</code> дням пересчитывает пару весов <code>(w₁, w₂)</code>, а на время открытой сделки замораживает их (чтобы не тратиться на ежедневную перебалансировку). Блестяще справляется с двумя факторами и уводит вес от заболевшей бумаги <code>B</code>!</li>
         <li><b style="color:${GOLD}">Регрессия 3 ног + фильтр Маккиннона.</b> То же самое, но вход открывается лишь тогда, когда остатки окна пробивают ужесточённый порог стационарности для трёх ног (<code>τ ≤ −3,80</code>). Бережёт счёт на ложных корзинах, но пропускает часть спокойных сделок из-за жёсткости теста.</li>
@@ -448,7 +448,7 @@
         if (mInfo.opts.basketMode === 'fixed') {
           wHtml = 'Режим фиксированной корзины: веса заданы экономикой без переоценки — <b>w₁ = ' + f(ex.w1) + '</b>, <b>w₂ = ' + f(ex.w2) + '</b>.';
         } else if (mInfo.opts.basketMode === 'pair') {
-          wHtml = 'Обычная пара по окну ' + (r0 + 1) + '–' + (t + 1) + ': Σb² = ' + f(ex.sBB, 1) + ', Σ(ba) = ' + f(ex.sBA, 1) + ' → <b>k = w₁ = ' + f(ex.w1, 3) + '</b>, <b>w₂ = 0</b>.';
+          wHtml = 'Обычная пара по окну ' + (r0 + 1) + '–' + (t + 1) + ': Σb² = ' + f(ex.sBB, 1) + ', Σ(ba) = ' + f(ex.sBA, 1) + ' → <b>β̂ = w₁ = ' + f(ex.w1, 3) + '</b>, <b>w₂ = 0</b>.';
         } else {
           wHtml = 'Окно регрессии ' + s7.regN + ' дн. (' + (r0 + 1) + '–' + (t + 1) + '): Σb² = ' + f(ex.sBB, 1) + ', Σc² = ' + f(ex.sCC, 1) + ', Σ(bc) = ' + f(ex.sBC, 1) + ', Σ(ba) = ' + f(ex.sBA, 1) + ', Σ(ca) = ' + f(ex.sCA, 1) + '<br>' +
             'Решение системы 2×2: <b>w₁ = ' + f(ex.w1, 3) + '</b>, <b>w₂ = ' + f(ex.w2, 3) + '</b> (целые лоты: <b>' + lots.qA + ' A : ' + lots.qs[0] + ' B : ' + lots.qs[1] + ' C</b>).';
@@ -558,7 +558,7 @@
         });
 
         el.querySelector('#sum8').innerHTML =
-          '<tr><th>Сценарий (11 серий)</th><th style="color:' + BAD + '">Пара A − k·B</th><th style="color:' + PRE + '">Фикс. 0,5/0,5</th><th style="color:' + ME + '">Скольз. OLS 3 ног</th><th style="color:' + GOLD + '">OLS + Маккиннон</th></tr>' +
+          '<tr><th>Сценарий (11 серий)</th><th style="color:' + BAD + '">Пара A − β̂·B</th><th style="color:' + PRE + '">Фикс. 0,5/0,5</th><th style="color:' + ME + '">Скольз. OLS 3 ног</th><th style="color:' + GOLD + '">OLS + Маккиннон</th></tr>' +
           all.map((row, idx) => {
             const a = row.agg;
             return '<tr' + (idx === s8.scn ? ' class="sel"' : '') + '><td><b>' + row.sc.name + '</b></td>' +
@@ -567,7 +567,7 @@
 
         const cur = all[s8.scn];
         el.querySelector('#seeds8').innerHTML =
-          '<tr><th>Серия (seed)</th><th style="color:' + BAD + '">Пара A − k·B</th><th style="color:' + PRE + '">Фикс. 0,5/0,5</th><th style="color:' + ME + '">Скольз. OLS 3 ног</th><th style="color:' + GOLD + '">OLS + Маккиннон</th></tr>' +
+          '<tr><th>Серия (seed)</th><th style="color:' + BAD + '">Пара A − β̂·B</th><th style="color:' + PRE + '">Фикс. 0,5/0,5</th><th style="color:' + ME + '">Скольз. OLS 3 ног</th><th style="color:' + GOLD + '">OLS + Маккиннон</th></tr>' +
           SEEDS.map((sd, idx) => {
             const r = cur.bySeed[idx];
             return '<tr><td>Серия #' + (idx + 1) + ' (seed ' + sd + ')</td>' +
