@@ -726,6 +726,21 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.strictEqual(ov.label, 'drift_against_long');
 }
 
+// 8и. Инструмент: σ с N и N − 1, квантиль, доли нормального закона, ln объяснён один раз (#103).
+{
+  const w = [8, 10, 12, 10, 15];
+  const sq = w.reduce((s, x) => s + (x - 11) ** 2, 0);
+  assert.strictEqual(sq, 28);
+  assert.ok(Math.abs(E.rolling(w, 5).std[4] - Math.sqrt(sq / 5)) < 1e-9);
+  assert.ok(Math.abs(Math.sqrt(sq / 5) - 2.37) < 0.005 && Math.abs(Math.sqrt(sq / 4) - 2.65) < 0.005);
+  assert.deepStrictEqual(w.slice().sort((a, b) => a - b), [8, 10, 10, 12, 15]);
+  const fs = require('fs'), path = require('path');
+  const dir = path.join(__dirname, '..', 'js');
+  const hits = fs.readdirSync(dir).filter((f) => /^screens-/.test(f))
+    .reduce((n, f) => n + (fs.readFileSync(path.join(dir, f), 'utf8').match(/степень, в которую нужно возвести/g) || []).length, 0);
+  assert.strictEqual(hits, 1);
+}
+
 // 20и. Инструмент AR(1): числа экрана и единая цепочка φ → b → θ → t½ (#103).
 {
   const path = (shocks) => shocks.reduce((s, e) => s.concat(0.8 * s[s.length - 1] + e), [10]);
