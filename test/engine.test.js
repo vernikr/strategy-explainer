@@ -1336,6 +1336,40 @@ for (const sc of E.MOEX_SCENARIOS) {
   for (let t = 0; t <= 10; t++) assert.strictEqual(er2[t], er[t]); // будущее не меняет прошлые значения
 }
 
+// Исправления раздела 8.1 (#96): ERT, просадка, оборот, конформный ранг, KPSS, CSCV/CPCV
+{
+  const V = require('../js/engine-eval.js');
+  // касание и плато не считаются сменой стороны; при одной смене время не оценено
+  const e1 = E.calcERT([1, 0, 1, -1, -2], { sigmaMin: 0 });
+  assert.strictEqual(e1.median, 0);
+  assert.strictEqual(e1.crossings, 1);
+  assert.strictEqual(e1.ert, null);
+
+  const bench = V.benchmarkReport({ equity: [0, 8, 0], pos: [0, 1, 0], metrics: { count: 1, avgBars: 1 } }, null, { rf: 0, capPts: 80 });
+  assert.ok(Math.abs(bench.maxDDpct - 10) < 1e-9);
+  assert.ok(Math.abs(bench.maxDDPeakPct - (8 / 88) * 100) < 1e-9);
+
+  // спред около нуля, а денежный оборот двух ног велик
+  const turn = V.turnoverReport({ rows: [{ entryS: 0, exitS: 0, gross: 5, cost: 2, net: 3 }] });
+  assert.strictEqual(turn.turnover, 4000);
+  assert.strictEqual(turn.stress.find((x) => x.m === 2).net, 5 - 2 * 2);
+  assert.ok(!V.PASSPORT_CRITERIA.some((c) => c.id === 'breakeven'));
+
+  const calib = new Array(12).fill(0).map((_, i) => 0.5 + i * 0.001);
+  const c95 = E.conformalInterval(calib, new Array(12).fill(0.5), 0.8, { alpha: 0.05 });
+  assert.strictEqual(c95.rank, 13);
+  assert.ok(c95.trivial && c95.lo === 0 && c95.hi === 1);
+  assert.strictEqual(E.conformalRank(19, 0.10), 18);
+  assert.strictEqual(E.conformalRank(9, 0.10), 9);
+
+  assert.strictEqual(E.kpssTest([1, 2, 3]).pass, null);
+  assert.strictEqual(E.stationarityMatrix([1, 2, 1, 2, 1]).verdict, 'not_evaluated');
+  const noise = Array.from({ length: 80 }, (_, i) => Math.sin(i * 1.7));
+  assert.ok(E.stationarityMatrix(noise, { fitted: true }).adfCrit < E.stationarityMatrix(noise).adfCrit);
+
+  assert.deepStrictEqual(E.cpcvPaths(6, 3), { splits: 20, paths: 10 });
+}
+
 console.log('OK: все проверки пройдены');
 
 /* ============ Модуль «Паспорт и жизнь стратегии» (engine-eval) ============ */
@@ -1400,7 +1434,7 @@ console.log('OK: все проверки пройдены');
   assert.ok(V.cusumSeries(worse, ref, { k: 0.4, h: 8 }).alerts.length > 0);
 
   // 9. Паспорт: правило слабого звена и монотонность оценок.
-  const good = { sr: 2, sortino: 3, calmar: 3, tail: 1.5, expR: 1.2, capture: 0.85, edgeCost: 6, costShare: 0.1, breakeven: 6, tstat: 5, bootP: 0.95, bootDD: 1.3, dsr: 0.99, pbo: 0.1, plateau: 0.9, exposure: 0.3, concentration: 0.2, process: 2 };
+  const good = { sr: 2, sortino: 3, calmar: 3, tail: 1.5, expR: 1.2, capture: 0.85, edgeCost: 6, thinShare: 0.1, tstat: 5, bootP: 0.95, bootDD: 1.3, dsr: 0.99, pbo: 0.1, plateau: 0.9, exposure: 0.3, concentration: 0.2, process: 2 };
   const g = V.passportGrade(good);
   assert.strictEqual(g.grade, 'A');
   const weak = Object.assign({}, good, { pbo: 0.8 });

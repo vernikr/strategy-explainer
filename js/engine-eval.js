@@ -184,19 +184,26 @@
   }
 
   /* ---------- 2. Оборот, маржа на оборот и break-even ---------- */
+  /* Денежный оборот сделки по двум исполненным ногам: обе на входе и обе на выходе.
+     Если цен ног нет (учебный ряд задаёт только спред), принимается допущение P₂ = legBase, P₁ = legBase + S.
+     Уровень спреда сам по себе оборотом не является: около нуля он мал, а деньги в ногах велики. */
+  function legTurnover(r, o) {
+    const leg = (p, s) => (p ? Math.abs(p[0]) + Math.abs(p[1]) : Math.abs(o.legBase + s) + Math.abs(o.legBase));
+    return (leg(r.legsIn, r.entryS) + leg(r.legsOut, r.exitS)) * o.pointValue;
+  }
   function turnoverReport(ledger, opts) {
-    const o = Object.assign({ capPts: 80 }, opts || {});
+    const o = Object.assign({ capPts: 80, legBase: 1000, pointValue: 1 }, opts || {});
     const rows = ledger.rows;
     const n = rows.length;
     if (!n) {
       return {
-        n: 0, turnoverPts: 0, gross: 0, costs: 0, net: 0, grossPerRound: 0, costPerRound: 0,
-        edgeCostRatio: null, marginPerTurnoverPct: 0, costSharePct: 0, breakEvenMult: null,
+        n: 0, turnover: 0, gross: 0, costs: 0, net: 0, grossPerRound: 0, costPerRound: 0,
+        edgeCostRatio: null, marginPerTurnoverPct: 0, costSharePct: 0, thinShare: null, breakEvenMult: null,
         thinCount: 0, stress: []
       };
     }
     let turn = 0;
-    rows.forEach((r) => { turn += Math.abs(r.entryS) + Math.abs(r.exitS); });
+    rows.forEach((r) => { turn += legTurnover(r, o); });
     const gross = sum(rows.map((r) => r.gross));
     const costs = sum(rows.map((r) => r.cost));
     const net = sum(rows.map((r) => r.net));
@@ -208,8 +215,8 @@
     }));
     return {
       n,
-      turnoverPts: turn,
-      turnoverTimesCapital: turn / (o.capPts * 2),
+      turnover: turn,
+      legBase: o.legBase,
       gross, costs, net,
       grossPerRound: gross / n,
       costPerRound: costs / n,
@@ -218,6 +225,7 @@
       costSharePct: turn > 1e-9 ? (costs / turn) * 100 : 0,
       breakEvenMult: costs > 1e-9 ? gross / costs : null,
       thinCount: rows.filter((r) => Math.abs(r.gross) <= r.cost).length,
+      thinShare: rows.filter((r) => Math.abs(r.gross) <= r.cost).length / n,
       stress
     };
   }
@@ -253,6 +261,15 @@
   /* ---------- 4. Честный бенчмарк: депозит, LQDT и «просто держать ногу» ---------- */
   /* Все кривые приводятся к проценту от счёта: equityPct = пункты P&L ÷ капитал в пунктах.
      legs необязателен: без него бенчмарк «держать ногу B» в график не попадает. */
+  function drawdownFromPeak(equity, capital) {
+    let peak = capital, dd = 0;
+    equity.forEach((v) => {
+      const acc = capital + v;
+      if (acc > peak) peak = acc;
+      if (peak > 0) dd = Math.max(dd, ((peak - acc) / peak) * 100);
+    });
+    return dd;
+  }
   function benchmarkReport(bt, legs, opts) {
     const o = Object.assign({ rf: 16, capPts: 80 }, opts || {});
     const eq = bt.equity || [];
@@ -278,8 +295,9 @@
       annRetPct: m.annRet,
       annVolPct: m.annVol,
       sharpe: m.srExcess,
-      maxDDpct: (m.maxDD / o.capPts) * 100,
-      roc: expo.exposure > 0.02 ? m.annRet / expo.exposure : null,
+      maxDDpct: m.maxDD, // п. п. начального капитала: дневные изменения уже поделены на него
+      maxDDPeakPct: drawdownFromPeak(eq, o.capPts), // % от пика счёта
+      annPerExposure: expo.exposure > 0.02 ? m.annRet / expo.exposure : null, // не доходность на капитал
       exposure: expo.exposure,
       depositAnn: o.rf,
       bhAnn: bhStats ? bhStats.annRet : null,
@@ -618,7 +636,7 @@
     { id: 'life', name: 'Жизнь и процесс', short: 'Жизнь' }
   ];
 
-  /* Ровно 18 критериев. dir: 'up' — больше лучше, 'down' — меньше лучше.
+  /* 17 критериев. dir: 'up' — больше лучше, 'down' — меньше лучше.
      cuts: пороги [A, B, C]; ниже C — D. src — откуда взялся ориентир. */
   const PASSPORT_CRITERIA = [
     {
@@ -660,20 +678,14 @@
     {
       id: 'edgeCost', g: 'trade', name: 'Край ÷ издержки',
       dir: 'up', cuts: [3, 2, 1.3], unit: 'x',
-      how: 'Валовый результат ÷ платежи брокеру и стакану (обе ноги, вход и выход).',
+      how: 'Валовый результат ÷ платежи брокеру и стакану (обе ноги, вход и выход). Это же число — запас до безубыточности, поэтому он оценивается один раз.',
       src: 'Ориентир: ×2 — минимальный запас для стресса «удвоение издержек» из промоушн-гейта; ×3 даёт воздух на тонкий стакан.'
     },
     {
-      id: 'costShare', g: 'trade', name: 'Доля издержек в обороте',
+      id: 'thinShare', g: 'trade', name: 'Доля тонких сделок',
       dir: 'down', cuts: [0.20, 0.33, 0.50], unit: '%',
-      how: 'Какая часть прокрученного через стакан объёма оседает в комиссиях и полуспредах: Σ издержек ÷ Σ |входы и выходы|.',
-      src: 'Ориентир: ниже 20% — брокер забирает меньше пятой части боя; выше 50% — при удвоении издержек итог становится нулём by construction.'
-    },
-    {
-      id: 'breakeven', g: 'trade', name: 'Запас до break-even',
-      dir: 'up', cuts: [4, 2.5, 1.5], unit: '× cost',
-      how: 'Во сколько раз можно поднять издержки, прежде чем итог станет нулём (валовый ÷ издержки).',
-      src: 'Прямо из гейта: тест 2× cost обязателен; ×4 — запас, при котором не страшно менять брокера и площадку.'
+      how: 'Доля сделок, чей ход по модулю не больше их собственных издержек.',
+      src: 'Учебный порог, а не норма рынка: чем больше таких сделок, тем сильнее итог держится на немногих.'
     },
     {
       id: 'tstat', g: 'proof', name: 't-статистика среднего',
@@ -702,7 +714,7 @@
     {
       id: 'pbo', g: 'proof', name: 'PBO (вероятность переобучения)',
       dir: 'down', cuts: [0.25, 0.5, 0.55], unit: '',
-      how: 'Доля разбиений CPCV, где лучшая на обучении настройка выступила хуже медианы вне выборки.',
+      how: 'Доля разбиений CSCV, где лучшая на обучении настройка выступила хуже медианы вне выборки.',
       src: 'Порог гейта — 0,50; ниже 0,25 — зрелая устойчивость. Выше 0,55 — лотерея, а не стратегия.'
     },
     {
@@ -869,8 +881,7 @@
       expR: bank.stats.expR,
       capture: bank.stats.mfeCapture,
       edgeCost: turn.edgeCostRatio,
-      costShare: turn.costSharePct / 100,
-      breakeven: turn.breakEvenMult,
+      thinShare: turn.thinShare,
       tstat,
       bootP,
       bootDD: bootDDRatio,

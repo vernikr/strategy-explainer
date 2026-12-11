@@ -255,12 +255,12 @@
         const boot = E.blockBootstrapCI(devRun.diffs.slice(pl.n), { blockLen: 12, reps: 150, seed: s7.seed });
 
         el.querySelector('#left7').innerHTML =
-          '<h4>Шаг 1. Поверхность 6×6, CPCV (20 путей) и стресс издержек</h4>' +
+          '<h4>Шаг 1. Поверхность 6×6, CSCV (20 разбиений) и стресс издержек</h4>' +
           '<table class="t">' +
             '<tr><th>Проверка (дни 1–360)</th><th>Значение</th><th>Пояснение</th></tr>' +
             '<tr><td>Пик без чистки vs Центр плато</td><td>пик: W=' + pk.n + ', z=' + f(pk.entryZ) + '<br><b>плато: W=' + pl.n + ', z=' + f(pl.entryZ) + '</b></td><td>удержание соседей <b>' + pct(pl.plateauRatio, 0) + '</b></td></tr>' +
             '<tr><td>Корреляция карт WFC</td><td><b>' + U.sgn(r.surfClean.wfc) + '</b></td><td>связь IS и OOS вдоль всей сетки</td></tr>' +
-            '<tr><td>CPCV (6 блоков → 20 разбиений)</td><td><b>PBO = ' + f(r.cpcv.pbo) + '</b> (' + r.cpcv.overfitCount + '/20)</td><td>доля провалов ниже медианы</td></tr>' +
+            '<tr><td>CSCV (6 блоков → 20 разбиений)</td><td><b>PBO = ' + f(r.cpcv.pbo) + '</b> (' + r.cpcv.overfitCount + '/20)</td><td>доля провалов ниже медианы</td></tr>' +
             '<tr><td>Стресс издержек (1× → 2× cost)</td><td>' + U.sgn(r.stress.base.net, 0) + ' п. → <b>' + col(r.stress.stress2x.net, 0) + ' п.</b></td><td>break-even = <b>' + f(r.stress.breakEvenCost) + ' п.</b></td></tr>' +
           '</table>';
 

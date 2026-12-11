@@ -2054,7 +2054,7 @@
   /* Зеркальный тест стационарности KPSS (нулевая гипотеза H₀ — ряд стационарен вокруг уровня; 5%-порог = 0,463). */
   function kpssTest(series) {
     const n = series.length;
-    if (n < 12) return { stat: 0, crit5: 0.463, crit1: 0.739, bandwidth: 1, pass: true };
+    if (n < 12) return { stat: null, crit5: 0.463, crit1: 0.739, bandwidth: null, pass: null }; // не оценено
     let m = 0;
     for (let i = 0; i < n; i++) m += series[i];
     m /= n;
@@ -2099,20 +2099,26 @@
     return Math.max(0.02, Math.min(0.98, fit.k));
   }
 
-  /* Четырёхквадрантная перекрёстная проверка стационарности ADF + KPSS + показатель Хёрста. */
-  function stationarityMatrix(series) {
+  /* Диагностическая матрица: DF без лагов разностей + KPSS + показатель Хёрста.
+     opts.fitted — ряд является остатком спреда с β, подобранным по тем же данным: тогда берётся
+     порог Энгла — Грейнджера (egCrit), а не порог обычного DF. Матрица — диагностика, а не доказательство. */
+  function stationarityMatrix(series, opts) {
+    const fitted = !!(opts && opts.fitted);
     const df = dfTest(series);
     const kp = kpssTest(series);
-    const crit = dfCrit(series.length);
-    const adfPass = df && df.tau !== null ? df.tau <= crit : false;
+    const crit = fitted ? egCrit(series.length) : dfCrit(series.length);
+    const adfPass = df && df.tau !== null ? df.tau <= crit : null;
     const kpssPass = kp.pass;
     const hurst = hurstExp(series);
-    let verdict = 'random_walk';
-    if (adfPass && kpssPass) verdict = 'confirmed';
-    else if (!adfPass && kpssPass) verdict = 'low_power';
-    else if (adfPass && !kpssPass) verdict = 'structural_break';
+    let verdict = 'not_evaluated';
+    if (adfPass !== null && kpssPass !== null) {
+      verdict = 'random_walk';
+      if (adfPass && kpssPass) verdict = 'confirmed';
+      else if (!adfPass && kpssPass) verdict = 'low_power';
+      else if (adfPass && !kpssPass) verdict = 'structural_break';
+    }
     return {
-      adfTau: df ? df.tau : 0, adfCrit: crit, adfPass,
+      adfTau: df ? df.tau : null, adfCrit: crit, adfPass, fitted,
       kpssStat: kp.stat, kpssCrit: kp.crit5, kpssPass,
       hurst, verdict
     };
@@ -2163,26 +2169,29 @@
     return { pos, neg, score, status, hWarn: o.hWarn, hBreak: o.hBreak };
   }
 
-  /* Empirical Reversion Time (ERT) — среднее число баров между фактическими пересечениями медианы с фильтром минимального разброса σ_min. */
+  /* Empirical Reversion Time (ERT) — средний интервал между сменами стороны относительно медианы.
+     Смена стороны: ряд был строго выше медианы и оказался строго ниже (или наоборот).
+     Касание медианы и плато на ней сторону не меняют. При менее чем двух сменах ert = null («не оценено»).
+     Это описание прошлого ряда, а не прогноз времени возврата из текущей точки и не тест коинтеграции. */
   function calcERT(series, opts) {
     const o = Object.assign({ sigmaMin: 0.8 }, opts || {});
     const n = series.length;
-    if (!n) return { ert: 0, crossings: 0, sigma: 0, median: 0, valid: false };
+    if (!n) return { ert: null, crossings: 0, sigma: 0, median: 0, valid: false };
     const med = median(series);
     let m = 0; for (let i = 0; i < n; i++) m += series[i]; m /= n;
     let v = 0; for (let i = 0; i < n; i++) v += (series[i] - m) * (series[i] - m);
     const sigma = Math.sqrt(v / n);
     const crossIdx = [];
-    for (let i = 1; i < n; i++) {
-      if ((series[i - 1] - med) * (series[i] - med) <= 0 && (series[i - 1] !== med || series[i] !== med)) crossIdx.push(i);
+    let side = 0;
+    for (let i = 0; i < n; i++) {
+      const s = Math.sign(series[i] - med);
+      if (!s) continue;
+      if (side && s !== side) crossIdx.push(i);
+      side = s;
     }
-    let ert = n;
-    if (crossIdx.length >= 2) {
-      let gapSum = 0;
-      for (let k = 1; k < crossIdx.length; k++) gapSum += crossIdx[k] - crossIdx[k - 1];
-      ert = gapSum / (crossIdx.length - 1);
-    }
-    return { ert: round2(ert), crossings: crossIdx.length, sigma: round2(sigma), median: round2(med), valid: sigma >= o.sigmaMin };
+    let ert = null;
+    if (crossIdx.length >= 2) ert = round2((crossIdx[crossIdx.length - 1] - crossIdx[0]) / (crossIdx.length - 1));
+    return { ert, crossings: crossIdx.length, sigma: round2(sigma), median: round2(med), valid: sigma >= o.sigmaMin };
   }
 
   /* Скользящий ERT(t) (#85): ERT по последним window барам, заканчивающимся на t включительно.
@@ -2331,7 +2340,7 @@
             const kp = kpssTest(innovTail);
             const h = hurstExp(innovTail);
             const stM = dfTest(innovTail);
-            const adfOk = stM && stM.tau !== null && stM.tau <= dfCrit(innovTail.length);
+            const adfOk = stM && stM.tau !== null && stM.tau <= egCrit(innovTail.length);
             const nonRev = (!adfOk && !kp.pass) || h > 0.48;
             if ((cs.status[t] === 'broken' && (!kp.pass || h > 0.42)) || nonRev) health[t] = 'broken';
             else if (cs.status[t] !== 'ok' || !adfOk || !kp.pass || h > 0.43) health[t] = 'warn';
@@ -2434,7 +2443,7 @@
     const kf = bt.kalman;
     const checkLen = Math.min(t + 1, 70);
     const innovTail = kf.innov.slice(t - checkLen + 1, t + 1);
-    const stMat = stationarityMatrix(innovTail);
+    const stMat = stationarityMatrix(innovTail, { fitted: true });
     const ertInfo = calcERT(innovTail);
     return {
       t, a: dg.a[t], b: dg.b[t], trueBeta: dg.trueBeta[t], isGlitch: dg.isGlitch[t],
@@ -3629,7 +3638,8 @@
     };
   }
 
-  /* Комбинаторная пурдж-кросс-валидация CPCV на 6 блоках (C(6,3) = 20 разбиений) и расчёт PBO. */
+  /* CSCV (Бэйли и др.) на 6 блоках: C(6,3) = 20 пересекающихся разбиений и расчёт PBO.
+     Это не CPCV Лопеса де Прадо: пути не восстанавливаются. Имя runCPCV сохранено ради совместимости. */
   const CPCV_SPLITS_6_3 = (function () {
     const out = [];
     for (let a = 0; a < 6; a++) {
@@ -3643,6 +3653,13 @@
     }
     return out; // ровно 20 комбинаций
   })();
+
+  /* Для CPCV с N блоками и k тестовыми: C(N, k) разбиений и C(N, k)·k/N восстановленных путей. */
+  function cpcvPaths(N, k) {
+    let c = 1;
+    for (let i = 1; i <= k; i++) c = (c * (N - k + i)) / i;
+    return { splits: Math.round(c), paths: Math.round((c * k) / N) };
+  }
 
   function runCPCV(series, opts) {
     const o = Object.assign({
@@ -4251,7 +4268,7 @@
     },
     {
       id: 'vol_storm_kelly',
-      name: 'Взрыв волатильности и обрыв полного Келли',
+      name: 'Взрыв волатильности и перебор полного Келли',
       note: 'Во второй половине истории дневной разброс спредов утраивается на 6 недель: полный 1× Келли без учёта корреляции проваливается на хвостовых ударах, а связка vol-targeting + 0,35× Kelly сжимает объём и сберегает счёт.'
     },
     {
@@ -4875,6 +4892,22 @@
   }
 
   // Split-конформный доверительный интервал с гарантией покрытия и downweighting скора
+  /* Требуемый ранг промаха ⌈(n + 1)·(1 − ψ)⌉; вычитаем 1e-9, чтобы шум двоичной арифметики не поднял ранг. */
+  const conformalRank = (n, alpha) => Math.ceil((n + 1) * (1 - alpha) - 1e-9);
+
+  /* Фактическое покрытие на последовательной проверке: для каждой точки интервал строится только по
+     calib предыдущим промахам. Возвращает долю точек, попавших в интервал, и число проверок. */
+  function conformalCoverage(truth, pred, opts) {
+    const o = Object.assign({ alpha: 0.10, calib: 40 }, opts || {});
+    let hit = 0, total = 0;
+    for (let t = o.calib; t < truth.length; t++) {
+      const c = conformalInterval(truth.slice(t - o.calib, t), pred.slice(t - o.calib, t), pred[t], { alpha: o.alpha });
+      total++;
+      if (truth[t] >= c.lo - 1e-12 && truth[t] <= c.hi + 1e-12) hit++;
+    }
+    return { coverage: total ? hit / total : null, total };
+  }
+
   function conformalInterval(calibTruth, calibPred, pointPred, opts) {
     const o = opts || {};
     const alpha = o.alpha !== undefined ? Math.max(0.01, Math.min(0.40, +o.alpha)) : 0.10;
@@ -4886,15 +4919,18 @@
     const residuals = [];
     for (let i = 0; i < n; i++) residuals.push(Math.abs(calibTruth[i] - calibPred[i]));
     residuals.sort((a, b) => a - b);
-    const kIdx = Math.min(n - 1, Math.max(0, Math.ceil((n + 1) * (1 - alpha)) - 1));
-    const qHat = residuals[kIdx];
-    const lo = Math.max(0, pointPred - qHat);
-    const hi = Math.min(1, pointPred + qHat);
+    const rank = conformalRank(n, alpha);
+    const trivial = rank > n; // калибровочных точек не хватает: честный интервал — весь диапазон [0, 1]
+    const qHat = trivial ? null : residuals[rank - 1];
+    const lo = trivial ? 0 : Math.max(0, pointPred - qHat);
+    const hi = trivial ? 1 : Math.min(1, pointPred + qHat);
     const width = hi - lo;
     const downweightFactor = Math.max(0.25, 1 - penaltyGamma * width);
     return {
       point: pointPred,
       qHat,
+      rank,
+      trivial,
       lo,
       hi,
       halfWidth: qHat,
@@ -6269,7 +6305,7 @@
     return { approaches, trainEnd, feats, model, modelAll, trainEps, calEps, pBase, ou, ouHold, bertramStop, qHat, N: o.N };
   }
 
-  const api = { generate, ols, roundK, hedgeStats, explainHedge, backtestHedge, HEDGE_SCENARIOS, genHedge, dfCrit, egCrit, dfTest, cointTest, rollingCoint, explainCoint, genPair, COINT_SCENARIOS, genCoint, COINT_POOL_SPECS, genCointPool, backtestCoint, carryFair, CAL_SERIES_NAMES, CAL_SCENARIOS, genCalendar, genCalScenario, backtestCalendar, explainCalendar, genTactics, TACTIC_SCENARIOS, genTacticScenario, volRegime, backtestTactics, explainTactics, fxParity, FX_SCENARIOS, genFxSpread, genFxScenario, backtestFx, explainFx, olsMulti, basketCrit, roundBasketLots, BASKET_SCENARIOS, genBasket, genBasketScenario, backtestBasket, explainBasket, calcVM, matchContractLots, decomposeCosts, calcRoM, replayL2OrderBook, calcCrossBrokerTax, MOEX_SCENARIOS, genMoex, genMoexScenario, backtestMoex, explainMoex, tls, theilSen, kalmanHedge, kpssTest, hurstExp, stationarityMatrix, halfLifeDist, cusumBreak, calcERT, DIAG_SCENARIOS, genDiag, genDiagScenario, backtestDiag, explainDiag, normCdf, ouFit, ouCycleMetrics, bertramBands, volAdaptiveBands, carryOverlayBands, BAND_SCENARIOS, genBand, genBandScenario, backtestBands, explainBands, normInv, t2Inv, t3Cdf, hmmEntropy, hmmStep, regimeGate, hmmFilter, copulaParamFromTau, copulaH, copulaTailDep, copulaSample2D, fastWindowTau, mispricingIndex, REGIME_SCENARIOS, genRegime, genRegimeScenario, prepareRegimeFeatures, backtestRegimeCopula, explainRegimeCopula, returnStats, riskAdjustedMetrics, SCREENER_POOL_SAMPLE, evalHardGates, calcCompositeScore, evalPreTradeChecklist, calcPSR, expectedMaxSR, calcDSR, quickSpreadRun, VALID_N_GRID, VALID_Z_GRID, paramSurface, CPCV_SPLITS_6_3, runCPCV, blockBootstrapCI, costStressTest, evalPromotionGate, VALID_SCENARIOS, genValidScenario, backtestValidApproaches, kellyCurve, capacityCurve, integerHedgeResiduals, sizePosition, BOOK_PAIR_SPECS, BOOK_SCENARIOS, genBookUniverse, pairCorrGraph, bookMetrics, greedySubmodularSelect, backtestBookApproaches, tripleBarrierLabel, kaplanMeierSurvival, fitMetaLabeler, predictMetaProb, conformalInterval, evalRlSafeguards, ML_SCENARIOS, genMlScenario, mlBarFeatures, backtestMlApproaches, rolling, ewma, robust, explainRobust, median, MAD_SCALE, explainEwma, alphaOf, halfLife, weightShare, explainBar, decide, backtest, sweep, tune, spiky, tailTwoSided, DEFAULTS, mulberry32, round2, HORIZON_GRID, HORIZON_SCENARIOS, genHorizonScenario, causalMoveScale, empiricalQuantile, horizonObservations, horizonEnvelope, fitHorizonReference, empiricalRank, horizonScanAt, calibrateScanThreshold, backtestHorizonSignals };
+  const api = { generate, ols, roundK, hedgeStats, explainHedge, backtestHedge, HEDGE_SCENARIOS, genHedge, dfCrit, egCrit, dfTest, cointTest, rollingCoint, explainCoint, genPair, COINT_SCENARIOS, genCoint, COINT_POOL_SPECS, genCointPool, backtestCoint, carryFair, CAL_SERIES_NAMES, CAL_SCENARIOS, genCalendar, genCalScenario, backtestCalendar, explainCalendar, genTactics, TACTIC_SCENARIOS, genTacticScenario, volRegime, backtestTactics, explainTactics, fxParity, FX_SCENARIOS, genFxSpread, genFxScenario, backtestFx, explainFx, olsMulti, basketCrit, roundBasketLots, BASKET_SCENARIOS, genBasket, genBasketScenario, backtestBasket, explainBasket, calcVM, matchContractLots, decomposeCosts, calcRoM, replayL2OrderBook, calcCrossBrokerTax, MOEX_SCENARIOS, genMoex, genMoexScenario, backtestMoex, explainMoex, tls, theilSen, kalmanHedge, kpssTest, hurstExp, stationarityMatrix, halfLifeDist, cusumBreak, calcERT, DIAG_SCENARIOS, genDiag, genDiagScenario, backtestDiag, explainDiag, normCdf, conformalRank, conformalCoverage, cpcvPaths, ouFit, ouCycleMetrics, bertramBands, volAdaptiveBands, carryOverlayBands, BAND_SCENARIOS, genBand, genBandScenario, backtestBands, explainBands, normInv, t2Inv, t3Cdf, hmmEntropy, hmmStep, regimeGate, hmmFilter, copulaParamFromTau, copulaH, copulaTailDep, copulaSample2D, fastWindowTau, mispricingIndex, REGIME_SCENARIOS, genRegime, genRegimeScenario, prepareRegimeFeatures, backtestRegimeCopula, explainRegimeCopula, returnStats, riskAdjustedMetrics, SCREENER_POOL_SAMPLE, evalHardGates, calcCompositeScore, evalPreTradeChecklist, calcPSR, expectedMaxSR, calcDSR, quickSpreadRun, VALID_N_GRID, VALID_Z_GRID, paramSurface, CPCV_SPLITS_6_3, runCPCV, blockBootstrapCI, costStressTest, evalPromotionGate, VALID_SCENARIOS, genValidScenario, backtestValidApproaches, kellyCurve, capacityCurve, integerHedgeResiduals, sizePosition, BOOK_PAIR_SPECS, BOOK_SCENARIOS, genBookUniverse, pairCorrGraph, bookMetrics, greedySubmodularSelect, backtestBookApproaches, tripleBarrierLabel, kaplanMeierSurvival, fitMetaLabeler, predictMetaProb, conformalInterval, evalRlSafeguards, ML_SCENARIOS, genMlScenario, mlBarFeatures, backtestMlApproaches, rolling, ewma, robust, explainRobust, median, MAD_SCALE, explainEwma, alphaOf, halfLife, weightShare, explainBar, decide, backtest, sweep, tune, spiky, tailTwoSided, DEFAULTS, mulberry32, round2, HORIZON_GRID, HORIZON_SCENARIOS, genHorizonScenario, causalMoveScale, empiricalQuantile, horizonObservations, horizonEnvelope, fitHorizonReference, empiricalRank, horizonScanAt, calibrateScanThreshold, backtestHorizonSignals };
   Object.assign(api, { smoothingSnapshot, quadraticFive, confirmedLows });
   Object.assign(api, { rollingERT, segMean, smoothHalves, smoothThreeHalves, efficiencyRatio, stepSigma, moveFeatures, eventEpisodes, kmCurve, empiricalHazard, conditionalKm, conditionalKmByFeatures, HAZARD_KEYS, hazardFeatureAt, personPeriodRows, fitHazard, predictHazard, hazardCurve, discreteHazard, competingRisksCif, intradayProfile, simulateMinuteBars, aggregateMinuteBars, costScaleByTimeframe, MOVE_SCENARIOS, genMoveScenario, reliabilityBins, brierScore, MOVE_APPROACHES, backtestMoveApproaches });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -320,11 +320,11 @@
           '<div style="margin:6px 0 12px;display:flex;align-items:center;gap:10px">' + badgeHtml(ex.health) + '<span style="color:var(--muted)">Итоговый z-score сигнала: <b>' + U.sgn(ex.z) + 'σ</b></span></div>' +
           '<table class="t">' +
             '<tr><th>Датчик диагностики</th><th>Текущее число</th><th>Вердикт датчика</th></tr>' +
-            '<tr><td>Тест Дики — Фуллера (ADF t_DF)</td><td>' + f(sm.adfTau) + ' (порог ' + f(sm.adfCrit) + ')</td><td>' + (sm.adfPass ? '<span class="pos">✓ есть возврат</span>' : '<span class="neg">✗ слабый возврат</span>') + '</td></tr>' +
-            '<tr><td>Зеркальный тест KPSS</td><td>' + f(sm.kpssStat, 3) + ' (порог 0,463)</td><td>' + (sm.kpssPass ? '<span class="pos">✓ уровень стабилен</span>' : '<span class="neg">✗ дрейф уровня.</span>') + '</td></tr>' +
+            '<tr><td>Дики — Фуллер без лагов, t_DF (порог для подобранного β̂)</td><td>' + f(sm.adfTau) + ' (порог ' + f(sm.adfCrit) + ')</td><td>' + (sm.adfPass === null ? 'не оценено' : sm.adfPass ? '<span class="pos">✓ есть возврат</span>' : '<span class="neg">✗ слабый возврат</span>') + '</td></tr>' +
+            '<tr><td>Зеркальный тест KPSS</td><td>' + f(sm.kpssStat, 3) + ' (порог 0,463)</td><td>' + (sm.kpssPass === null ? 'не оценено' : sm.kpssPass ? '<span class="pos">✓ уровень стабилен</span>' : '<span class="neg">✗ дрейф уровня.</span>') + '</td></tr>' +
             '<tr><td>Показатель Хёрста H</td><td><b>' + f(sm.hurst, 2) + '</b></td><td>' + (sm.hurst < 0.46 ? '<span class="pos">✓ возвратный ряд (&lt; 0,5)</span>' : '<span class="neg">✗ память тренда / RW</span>') + '</td></tr>' +
             '<tr><td>Счётчик разрыва CUSUM</td><td><b>' + f(ex.cusumScore) + '</b> (пороги 4,0 / 6,5)</td><td>' + (ex.cusumScore >= 6.5 ? '<span class="neg">✗ пробой разрыва.</span>' : ex.cusumScore >= 4.0 ? '<span style="color:' + GOLD + '">⚠ накоплен увод</span>' : '<span class="pos">✓ в норме</span>') + '</td></tr>' +
-            '<tr><td>Время возврата ERT и разброс σ</td><td><b>' + f(ex.ertInfo.ert, 1) + ' дн.</b> · σ = ' + f(ex.ertInfo.sigma) + ' п.</td><td>' + (ex.ertInfo.valid ? '<span class="pos">✓ торгуемый размах</span>' : '<span class="neg">✗ микрошум</span>') + '</td></tr>' +
+            '<tr><td>Интервал смен стороны ERT и разброс σ</td><td><b>' + (ex.ertInfo.ert === null ? 'не оценено' : f(ex.ertInfo.ert, 1) + ' дн.') + '</b> · σ = ' + f(ex.ertInfo.sigma) + ' п.</td><td>' + (ex.ertInfo.valid ? '<span class="pos">✓ торгуемый размах</span>' : '<span class="neg">✗ микрошум</span>') + '</td></tr>' +
           '</table>';
       }
       draw7();
@@ -372,7 +372,7 @@
         <div class="cards">
           <div class="card"><h4>1. Плывёт β(t) — берите Калмана</h4><p>Когда чувствительность ног медленно меняется во времени, любое фиксированное окно W отстаёт, а пошаговый фильтр Калмана ведёт β(t) без рывков.</p></div>
           <div class="card"><h4>2. Грязная лента — TLS + Theil–Sen / Хьюбер</h4><p>При постоянном β и шумных принтах в обеих ногах симметричный TLS и медианный наклон Тейла — Сена дают самый чистый и несмещённый коэффициент.</p></div>
-          <div class="card"><h4>3. Один ADF слеп к сдвигам</h4><p>Всегда ставьте рядом зеркальный тест KPSS и показатель Хёрста H &lt; 0,5: расхождение ADF и KPSS сразу выдаёт скрытую ступеньку уровня.</p></div>
+          <div class="card"><h4>3. Один тест DF плохо видит сдвиги</h4><p>Всегда ставьте рядом зеркальный тест KPSS и показатель Хёрста H &lt; 0,5: расхождение ADF и KPSS сразу выдаёт скрытую ступеньку уровня.</p></div>
           <div class="card"><h4>4. Смотрите на весь купол t½</h4><p>Не верьте одному «среднему полураспаду 7 дней» — проверяйте 75-й перцентиль и долю застрявших окон, чтобы знать худший срок заморозки ГО.</p></div>
           <div class="card"><h4>5. Держите бейдж здоровья на виду</h4><p>Детектор CUSUM ловит одностороннее расползание пары задолго до дальнего стоп-лосса и выключает торговлю на сломавшейся связке.</p></div>
           <div class="card"><h4>6. ERT работает только с σ ≥ σ_min</h4><p>Поиск самого быстрого возврата ERT без нижнего ограничения на волатильность спреда неизбежно вырождается в неторгуемый микрошум.</p></div>
