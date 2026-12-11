@@ -446,6 +446,7 @@ html[data-theme="claude"] .screen .lead {
 .cols.halves { grid-template-columns: 1fr 1fr; gap: 24px; }
 
 .text p { margin: 0 0 14px; }
+.text.full-text { max-width: 980px; margin-bottom: 24px; }
 html[data-theme="claude"] .text {
   color: var(--text);
   font-family: var(--font-prose);

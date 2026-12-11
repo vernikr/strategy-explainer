@@ -169,11 +169,18 @@
 
     const cur = sc[stepIdx];
     const prev = sc[stepIdx - 1], next = sc[stepIdx + 1];
+    /* края главы не должны быть тупиком: с первого экрана можно вернуться в предыдущую главу, с последнего — перейти в следующую */
+    const chapters = strategies().filter((x) => x.ready);
+    const ci = chapters.findIndex((x) => x.id === s.id);
+    const prevCh = !prev && ci > 0 ? chapters[ci - 1] : null;
+    const nextCh = !next && ci >= 0 && ci < chapters.length - 1 ? chapters[ci + 1] : null;
     const navHtml = '<div class="nav-bottom">' +
-      (prev ? '<button class="b" id="prev">← ' + prev.title + '</button>' : '<span></span>') +
-      (next ? '<button class="b primary" id="next">' + next.title + ' →</button>' : '<span></span>') + '</div>';
+      (prev ? '<button class="b" id="prev">← ' + prev.title + '</button>' : prevCh ? '<button class="b" id="prev-ch">← Предыдущая глава: ' + prevCh.name + '</button>' : '<span></span>') +
+      (next ? '<button class="b primary" id="next">' + next.title + ' →</button>' : nextCh ? '<button class="b primary" id="next-ch">Следующая глава: ' + nextCh.name + ' →</button>' : '<span></span>') + '</div>';
     if (cur.full) {
-      root.innerHTML = '<h1>' + cur.title + '</h1><p class="lead">' + cur.lead + '</p><div id="full"></div>' + navHtml;
+      /* пояснение к экрану на всю ширину раньше не выводилось (поле text у full-экранов) */
+      const fullText = typeof cur.text === 'function' ? cur.text() : cur.text;
+      root.innerHTML = '<h1>' + cur.title + '</h1><p class="lead">' + cur.lead + '</p>' + (fullText ? '<div class="text full-text">' + fullText + '</div>' : '') + '<div id="full"></div>' + navHtml;
       cur.mount(document.getElementById('full'));
     } else {
       root.innerHTML = '<h1>' + cur.title + '</h1><p class="lead">' + cur.lead + '</p>' +
@@ -184,6 +191,9 @@
     const p = document.getElementById('prev'), n = document.getElementById('next');
     if (p) p.addEventListener('click', () => go(s.id, stepIdx - 1));
     if (n) n.addEventListener('click', () => go(s.id, stepIdx + 1));
+    const pc = document.getElementById('prev-ch'), nc = document.getElementById('next-ch');
+    if (pc) pc.addEventListener('click', () => go(prevCh.id, screensOf(prevCh.id).length - 1));
+    if (nc) nc.addEventListener('click', () => go(nextCh.id, 0));
     window.scrollTo(0, prevScrollY);
   }
 
