@@ -27,6 +27,31 @@
     ml: { need: ['valid', 'move'], goal: 'использовать модель как фильтр базового сигнала', gain: 'оценивать пользу и пределы такой надстройки', sym: ['h', 'ψ', 'D(h)'] },
     spreads: { need: ['zscore', 'hedge', 'coint'], goal: 'увидеть, как связаны разобранные методы', gain: 'выбирать метод по задаче', sym: ['S', 'β̂', 't_DF'] }
   };
+  /* Сквозная нить (#104): одна учебная сделка и одна учебная пара. Числа считает ядро. */
+  const PAIR = { seed: 21, n: 30, entryZ: 2, exitZ: 0.5, stopZ: 3.5, maxHold: 0, cost: 0.5, delay: 1 };
+  window.THREAD = (E) => {
+    const d = E.generate({ seed: PAIR.seed });
+    const run = (over) => E.backtest(d.spread, Object.assign({}, PAIR, over)).metrics;
+    const cut = Math.round(d.spread.length * 0.6);
+    const ideal = run({ delay: 0, cost: 0 }), late = run({ cost: 0 }), net = run();
+    const train = E.backtest(d.spread.slice(0, cut), PAIR).metrics, test = run({ startAt: cut });
+    const link = E.cointTest(d.a, d.b);
+    const num = (v, k) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(k === undefined ? 1 : k).replace('.', ',');
+    const pts = (v) => (v > 0 ? '+' : '') + num(v) + ' п.';
+    return {
+      data: { ideal, late, net, train, test, link, cut },
+      moex: '<b>Сквозная сделка.</b> Купили дальний контракт по 1062, продали ближний по 1000; закрыли по 1070 и 1018. ' +
+        'Спред изменился с 62 до 52. Пункт стоит 10 ₽: ноги дают +80 ₽ и −180 ₽, вместе −100 ₽. Затраты 20 ₽, итог <b>−120 ₽</b>.',
+      zscore: '<b>Сквозная пара: правила, задержка, издержки.</b> Учебные ряды, ' + d.spread.length + ' дней; окно ' + PAIR.n + ', вход ' + PAIR.entryZ +
+        'σ, выход ' + num(PAIR.exitZ) + 'σ, стоп ' + num(PAIR.stopZ) + 'σ, сделок: ' + net.count + '. Исполнение в тот же день без затрат: ' + pts(ideal.total) +
+        ' На следующий день: ' + pts(late.total) + ' Ещё минус ' + num(PAIR.cost) + ' п. на сделку: <b>' + pts(net.total) + '</b>',
+      coint: '<b>Сквозная пара: есть ли связь.</b> Та же пара: β̂ ≈ ' + num(link.k, 2) + ', t_DF ≈ ' + num(link.tau, 2) + ' при пороге 5% ' + num(link.crit5, 2) +
+        (link.passed ? ': тест пройден' : ': тест не пройден') + ', полувозврат около ' + num(link.halfLife) + ' дн. Правила из Z-score торгуют разность с β = 1: это упрощение. ' +
+        'Тест взят по всем дням сразу и в начале истории ещё не был известен.',
+      valid: '<b>Сквозная пара: проверка.</b> Те же правила: дни 1–' + cut + ' дают ' + pts(train.total) + ' (сделок: ' + train.count + '), дни ' + (cut + 1) + '–' + d.spread.length +
+        ' дают ' + pts(test.total) + ' (сделок: ' + test.count + '). Так мало сделок не доказывает преимущества. Настройки взяты по умолчанию: это учебный показ, а не чистая отложенная проверка.'
+    };
+  };
   if (typeof document === 'undefined') return;
   const root = document.getElementById('screen');
   const find = (id) => window.STRATEGIES.find((s) => s.id === id);
@@ -37,17 +62,23 @@
     const items = (c.sym || []).map((k) => { const r = rows.find((x) => x[0] === k); return r ? '<li><b>' + r[0] + '</b> — ' + r[1] + '</li>' : ''; }).join('');
     return items ? '<div class="chapter-sym"><b>Обозначения этой главы:</b><ul>' + items + '</ul><p><a href="#intro/6">Полная таблица обозначений</a></p></div>' : '';
   }
+  let thread = null;
   function frame() {
     const [id, n] = (location.hash.slice(1) || 'intro/1').split('/');
     const c = C[id], h = root.querySelector('h1');
     if (!c || !h) return;
     const i = (+n || 1) - 1, total = document.querySelectorAll('#steps .step').length;
+    thread = thread || window.THREAD(window.Engine);
     if (i === 0 && !root.querySelector('.chapter-open')) {
       const after = h.nextElementSibling && h.nextElementSibling.matches('.lead') ? h.nextElementSibling : h;
       const all = window.STRATEGIES.filter((s) => s.ready);
       const prev = all[all.findIndex((s) => s.id === id) - 1];
       after.after(box('chapter-open', (prev && C[prev.id] ? '<p><b>Откуда пришли:</b> ' + link(prev.id) + ' — чтобы ' + C[prev.id].goal + '.</p>' : '') + '<p><b>Цель главы:</b> ' + c.goal + '.</p>' +
         (c.need.length ? '<p><b>Что нужно знать:</b> ' + c.need.map(link).join(', ') + '.</p>' : '') + symbols(c)));
+    }
+    if (i === 0 && thread[id] && !root.querySelector('.chapter-thread')) {
+      const open = root.querySelector('.chapter-open');
+      if (open) open.after(box('chapter-thread', '<p>' + thread[id] + '</p>'));
     }
     if (i === total - 1 && !root.querySelector('.chapter-close')) {
       const ready = window.STRATEGIES.filter((s) => s.ready);

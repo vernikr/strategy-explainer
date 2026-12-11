@@ -741,6 +741,21 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.strictEqual(hits, 1);
 }
 
+// 104а. Сквозная нить: числа остановок считает ядро (#104).
+{
+  const win = {};
+  require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/chapters.js'), 'utf8'), { window: win });
+  const t = win.THREAD(E);
+  const { ideal, late, net, train, test, link, cut } = t.data;
+  assert.strictEqual((62 - 52) * -10, -100);
+  assert.ok(ideal.total > late.total && late.total > net.total);
+  assert.ok(Math.abs(late.total - net.total - net.count * 0.5) < 1e-9);
+  assert.ok(link.passed && cut === 192 && train.count + test.count > 0);
+  assert.ok(t.zscore.includes('+31,8 п.') && t.zscore.includes('+26,0 п.'));
+  assert.ok(t.coint.includes('−4,32') && t.valid.includes('+21,9 п.') && t.valid.includes('+4,2 п.'));
+  Object.keys(t).filter((k) => k !== 'data').forEach((k) => assert.ok(!/NaN|undefined|!/.test(t[k]), k));
+}
+
 // 45и. Инструмент ML: логистическая вероятность пульта и оценка Брайера (#103).
 {
   const w = [-1.05, -1.15, -1.20, -1.10, -0.95, 0.35], model = { bias: 1.15, weights: w };
