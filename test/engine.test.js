@@ -1482,3 +1482,13 @@ console.log('OK: все проверки пройдены');
   assert.strictEqual(E.quickSpreadRun(saw, 10, 1.5, 0.3, 0).netTot, q1.netTot, 'по умолчанию задержка включена');
   console.log('схема исполнения: delay 0 → ' + q0.netTot.toFixed(2) + ', delay 1 → ' + q1.netTot.toFixed(2));
 }
+
+// 48. Реестр констант учебного протокола (#98): у каждой константы есть статус, а HMM, Бертрам и «наивный RL» названы честно.
+{
+  assert(E.PROTOCOL_PARAMS.length >= 14);
+  E.PROTOCOL_PARAMS.forEach((p) => {
+    assert(['protocol', 'convention', 'heuristic'].includes(p.status), p.id);
+    assert(p.label && p.value && p.where, p.id);
+  });
+  assert.strictEqual(new Set(E.PROTOCOL_PARAMS.map((p) => p.id)).size, E.PROTOCOL_PARAMS.length);
+}
