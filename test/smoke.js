@@ -35,6 +35,14 @@ const allSrc = fs.readdirSync(path.join(root, 'js')).filter((f) => f !== 'glossa
 const orphans = Object.keys(gl).filter((k) => !new RegExp("\\bT\\(\\s*['\"`]" + k + "['\"`]").test(allSrc) && !allSrc.includes('data-t="' + k + '"'));
 if (orphans.length) fail('словарь: термины без ссылок: ' + orphans.join(', '));
 
+/* редакционные дефекты (#94): ссылки «§X.Y» на несуществующие параграфы, сырая LaTeX-разметка и Markdown в тексте экранов */
+fs.readdirSync(path.join(root, 'js')).filter((f) => /\.js$/.test(f)).forEach((f) => {
+  const src = fs.readFileSync(path.join(root, 'js', f), 'utf8');
+  if (src.includes('§')) fail(f + ': остались ссылки «§» на несуществующие параграфы');
+  if (/\$[A-Za-z][A-Za-z_\\{}0-9^]*\$/.test(src.replace(/\$\{[^}]*\}/g, ''))) fail(f + ': сырая LaTeX-разметка $…$ в тексте');
+  if (/\*\*[^*\n]+\*\*/.test(src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\*\*\//g, ''))) fail(f + ': Markdown-разметка **…** в тексте экрана');
+});
+
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');

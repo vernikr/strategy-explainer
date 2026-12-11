@@ -4025,7 +4025,7 @@
    * Дробный Келли, vol-targeting, вместимость стакана и жадный субмодулярный отбор
    * ========================================================================= */
 
-  // Кривая геометрического роста счёта по доле m ∈ [0 .. 2.2] от наивного сольного Келли (§4.10)
+  // Кривая геометрического роста счёта по доле m ∈ [0 .. 2.2] от наивного сольного Келли
   function kellyCurve(opts) {
     const o = opts || {};
     const srEst = Math.max(0.2, +o.srEst || 1.25);   // бумажный годовой Sharpe одного слота
@@ -4095,7 +4095,7 @@
     };
   }
 
-  // Кривая вместимости стакана (capacity): как рост лотов съедает край из-за проскальзывания (§6.5)
+  // Кривая вместимости стакана (capacity): как рост лотов съедает край из-за проскальзывания
   function capacityCurve(opts) {
     const o = opts || {};
     const grossEdgeRub = Math.max(50, +o.grossEdgeRub || 960);     // валовый край на 1 связку (₽)
@@ -4130,7 +4130,7 @@
     };
   }
 
-  // Округление до целых контрактов и остаточная экспозиция хеджа (§6.5 и гейт 4 из §7.1)
+  // Округление до целых контрактов и остаточная экспозиция хеджа (гейт 4: исполнимый целочисленный хедж)
   function integerHedgeResiduals(opts) {
     const o = opts || {};
     const beta = Math.max(0.05, +o.beta || 0.37);
@@ -4172,7 +4172,7 @@
     };
   }
 
-  // Единый конвейер расчёта размера позиции из 4 ограничителей (§4.10 + §6.5)
+  // Единый конвейер расчёта размера позиции из 4 ограничителей
   function sizePosition(opts) {
     const o = opts || {};
     const capitalRub = Math.max(100000, +o.capitalRub || 5000000);
@@ -4649,7 +4649,7 @@
             q = Math.max(1, Math.floor(Math.min(qVol, qKelly, qMargin, qCap)));
           }
           avgLots[m] += q / oosLen;
-          // Штраф за проедание глубины стакана (market impact из §6.5)
+          // Штраф за проедание глубины стакана (market impact)
           const ratioD = q / Math.max(4, p.depth);
           const impactPenalty = ratioD > 0.55
             ? 0.145 * q * Math.pow(ratioD - 0.35, 1.35)
@@ -4703,7 +4703,7 @@
    * Тройной барьер, meta-labeling, survival P(T ≤ H), конформный интервал и рамки RL
    * ========================================================================= */
 
-  // Честная разметка сделки методом тройного барьера (triple-barrier, §5.3) без подглядывания за maxKnownIdx
+  // Честная разметка сделки методом тройного барьера (triple-barrier) без подглядывания за maxKnownIdx
   function tripleBarrierLabel(spread, entryIdx, dir, opts) {
     const o = opts || {};
     const sigma = Math.max(0.15, +o.sigmaBar || 1.0);
@@ -4762,7 +4762,7 @@
     };
   }
 
-  // Непараметрическая кривая выживаемости Каплана — Мейера и вероятность схождения P(T_conv ≤ H) (§4.8)
+  // Непараметрическая кривая выживаемости Каплана — Мейера и вероятность схождения P(T_conv ≤ H)
   function kaplanMeierSurvival(episodes, opts) {
     const o = opts || {};
     const maxH = Math.max(5, Math.round(+o.maxH || 40));
@@ -4827,7 +4827,7 @@
     };
   }
 
-  // Двуслойная мета-маркировка (§4.8): L2-регуляризованный логистический фильтр поверх сигнала базовой модели
+  // Двуслойная мета-маркировка: L2-регуляризованный логистический фильтр поверх сигнала базовой модели
   function fitMetaLabeler(samples) {
     if (!samples || samples.length < 5) {
       return { bias: 0.75, weights: [-1.10, -1.15, -1.25, -1.10], trainedOn: samples ? samples.length : 0 };
@@ -4874,7 +4874,7 @@
     return { prob, logit: z, contrib, action, sizeMult };
   }
 
-  // Split-конформный доверительный интервал с гарантией покрытия и downweighting скора (§7.6)
+  // Split-конформный доверительный интервал с гарантией покрытия и downweighting скора
   function conformalInterval(calibTruth, calibPred, pointPred, opts) {
     const o = opts || {};
     const alpha = o.alpha !== undefined ? Math.max(0.01, Math.min(0.40, +o.alpha)) : 0.10;
@@ -4905,7 +4905,7 @@
     };
   }
 
-  // Пять жёстких предохранителей для research-only RL (§4.9)
+  // Пять жёстких предохранителей для research-only RL
   function evalRlSafeguards(cfg) {
     const c = cfg || {};
     const checks = [
@@ -5197,7 +5197,7 @@
   }
 
   /* =========================================================================
-   * Метрики риска/доходности (§5.8), воронка конвейера и предторговый чек-лист (§7.1–7.5, §8.5)
+   * Метрики риска/доходности, воронка конвейера и предторговый чек-лист
    * ========================================================================= */
   function riskAdjustedMetrics(dailyRetPct, rfAnnualPct) {
     const n = dailyRetPct.length;
@@ -5239,7 +5239,7 @@
 
   const SCREENER_POOL_SAMPLE = [
     {
-      code: 'P17 · GD / SV', name: 'Золото против серебра (эталон §7.5)',
+      code: 'P17 · GD / SV', name: 'Золото против серебра (эталон)',
       histDays: 980, depthLots: 22, expDays: 42, hedgeResidPct: 0.8, netEdgeBps: 35,
       comp: [0.85, 0.90, 0.60, 0.88, 0.82], verdict: 'PASS', worstRegimeSR: 0.94,
       badges: ['Tradable', 'Robust'], failWhy: ''
@@ -5325,7 +5325,7 @@
   }
 
   /* =========================================================================
-   * Трёхсценарный L2-реплей книги заявок (§6.2–6.3) и межконтурный налог (#77)
+   * Трёхсценарный L2-реплей книги заявок и межконтурный налог (#77)
    * ========================================================================= */
   function replayL2OrderBook(opts) {
     const o = Object.assign({
