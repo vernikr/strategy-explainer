@@ -3,6 +3,7 @@
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, S = window.SPECS;
   const C = U.COLORS;
+  const X = window.Experiments;
   const Z = window.RBSCREENS;
   const SIM = '#f5a65b', RB = '#7ee0b5', EW = '#5aa9ff';
   const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
@@ -214,36 +215,40 @@
 
   /* ---------- 8. Когда помогает и когда вредит ---------- */
   const MODES = [['sma', 'Простое окно', SIM], ['ewma', 'EWMA', EW], ['robust', 'Робастный', RB]];
+  const VSCEN = SCEN.concat([{ name: X.MISSPEC_NAME, gen: (s) => E.generate(Object.assign({ seed: s }, X.MISSPEC_OPTS)).spread, note: X.MISSPEC_NOTE }]);
   const verdict = { cur: 0 };
 
   Z.push({
     id: 'verdict',
     title: 'Когда помогает и когда вредит',
-    lead: 'Какая из трёх стратегий лучше? Честный ответ зависит от данных. Вместо слов — эксперимент: три сценария, 11 наборов данных в каждом, три стратегии, ваши настройки.',
+    lead: 'Какая из трёх стратегий лучше? Ответ зависит от данных. Вместо слов — проверка на учебных данных: четыре сценария (один из них не в духе метода), 11 наборов данных в каждом, три стратегии, ваши настройки.',
     full: true,
     mount(el) {
       el.innerHTML = `
         <div class="note warn"><b>Как читать.</b> Сценарии придуманы на синтетических данных и показывают механику, а не доказывают превосходство. Итог зависит от настроек: подвигайте порог входа и W. Помните: у трёх стратегий разные шкалы z, поэтому одинаковый порог — не одинаковые условия.</div>
-        <div class="viz" style="margin-top:16px"><div class="btns" id="tabs" style="margin:0 0 12px"></div><p id="snote" style="margin:0 0 10px;color:var(--muted)"></p><div id="ctl"></div><div id="sum" class="note" style="margin-top:10px"></div><div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div></div>
+        <div class="viz" style="margin-top:16px"><div class="btns" id="tabs" style="margin:0 0 12px"></div><p id="snote" style="margin:0 0 10px;color:var(--muted)"></p><div id="ctl"></div><div id="sum" class="note" style="margin-top:10px"></div><div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div><h4 style="margin:16px 0 6px">Разброс между наборами и разница с базовой линией</h4><div id="spr"></div></div>
+        ${X.protocolBlock({ scenarios: ['Обычные данные: базовый генератор', 'Смена уровня: с 200-го дня к отклонению добавляется дрейф 0,6 п./день', 'Редкие выбросы: в ≈ 3 % дней одиночный всплеск 25–40 п.', 'Не в духе метода: возврата к среднему нет (reversion = 0)'], same: 'пороги входа, выхода, стоп и издержки задаёт панель выше; окно N одно и то же, исполнение по следующему бару', baseline: 'простое скользящее окно (z-score с теми же издержками и исполнением)', split: 'настройки выставляются вручную до просмотра таблицы и не подбираются по этим наборам; это сравнение трёх способов расчёта центра и σ, а не отбор параметров' })}
         <h3 style="margin:30px 0 14px">Итоги простыми словами</h3>
         <div class="cards" id="cards"></div>`;
       const tabs = el.querySelector('#tabs');
-      tabs.innerHTML = SCEN.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
+      tabs.innerHTML = VSCEN.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
       tabs.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { verdict.cur = +b.dataset.i; draw(); } });
       function draw() {
         tabs.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === verdict.cur));
-        const sc = SCEN[verdict.cur];
+        const sc = VSCEN[verdict.cur];
         el.querySelector('#snote').textContent = sc.note;
+        const vals = { sma: [], ewma: [], robust: [] };
         const tot = { sma: 0, ewma: 0, robust: 0 }, dd = { sma: 0, ewma: 0, robust: 0 }, cn = { sma: 0, ewma: 0, robust: 0 }, wins = { ewma: 0, robust: 0 };
         const rows = SEEDS.map((s) => {
           const x = sc.gen(s), m = {};
-          MODES.forEach(([k]) => { m[k] = run(x, k).metrics; tot[k] += m[k].total; dd[k] += m[k].maxDD; cn[k] += m[k].count; });
+          MODES.forEach(([k]) => { m[k] = run(x, k).metrics; vals[k].push(m[k].total); tot[k] += m[k].total; dd[k] += m[k].maxDD; cn[k] += m[k].count; });
           if (m.ewma.total > m.sma.total) wins.ewma++;
           if (m.robust.total > m.sma.total) wins.robust++;
           return '<tr><td>Набор ' + s + '</td>' + MODES.map(([k]) => '<td>' + m[k].count + '</td><td>' + col(m[k].total) + '</td><td>' + U.fmt(-m[k].maxDD, 1) + '</td>').join('') + '</tr>';
         });
         el.querySelector('#tab').innerHTML = '<tr><th rowspan="2"></th>' + MODES.map(([, name]) => '<th colspan="3" style="text-align:center">' + name + '</th>').join('') + '</tr><tr>' + MODES.map(() => '<th>сделок</th><th>итог</th><th>макс. просадка</th>').join('') + '</tr>' + rows.join('') +
           '<tr><td><b>Сумма</b></td>' + MODES.map(([k]) => '<td><b>' + cn[k] + '</b></td><td><b>' + col(tot[k]) + '</b></td><td><b>' + U.fmt(-dd[k], 1) + '</b></td>').join('') + '</tr>';
+        el.querySelector('#spr').innerHTML = X.spreadTable(MODES.map(([k, name]) => ({ id: k, name, vals: vals[k] })), 'sma');
         const rank = MODES.slice().sort((a, b) => tot[b[0]] - tot[a[0]]);
         el.querySelector('#sum').innerHTML = 'Сценарий «<b>' + sc.name + '</b>»: по сумме итогов впереди <b>' + rank[0][1] + '</b> (' + col(tot[rank[0][0]], 0) + '), затем ' + rank[1][1] + ' (' + col(tot[rank[1][0]], 0) + '), затем ' + rank[2][1] + ' (' + col(tot[rank[2][0]], 0) + '). Относительно простого окна лучше в <b>' + wins.robust + ' из ' + SEEDS.length + '</b> наборов робастный вариант и в <b>' + wins.ewma + ' из ' + SEEDS.length + '</b> EWMA. Сделок: ' + cn.sma + ' / ' + cn.ewma + ' / ' + cn.robust + ' (простое / EWMA / робастный). Суммы максимальных просадок: ' + U.fmt(dd.sma, 0) + ' / ' + U.fmt(dd.ewma, 0) + ' / ' + U.fmt(dd.robust, 0) + '.';
       }

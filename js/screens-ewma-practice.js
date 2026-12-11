@@ -3,6 +3,7 @@
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, S = window.SPECS;
   const C = U.COLORS;
+  const X = window.Experiments;
   const Z = window.EWSCREENS;
   const WIN = '#f5a65b', EW = '#5aa9ff';
   const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
@@ -184,18 +185,20 @@
   const SCEN = [
     { name: 'Обычные данные', gen: (s) => E.generate({ seed: s }).spread, note: 'Спред всё время колеблется возле одного уровня, никаких сюрпризов.' },
     { name: 'Смена уровня', gen: (s) => E.generate({ seed: s, breakAt: 200 }).spread, note: 'С 200-го дня связь меняется: спред начинает устойчиво уходить вверх и не возвращается. Это самый неприятный для стратегии сценарий.' },
-    { name: 'Редкие выбросы', gen: (s) => E.spiky(E.generate({ seed: s }).spread, s), note: 'Примерно в 3% дней случается одиночный всплеск спреда на 25–40 пунктов в случайную сторону.' }
+    { name: 'Редкие выбросы', gen: (s) => E.spiky(E.generate({ seed: s }).spread, s), note: 'Примерно в 3% дней случается одиночный всплеск спреда на 25–40 пунктов в случайную сторону.' },
+    { name: X.MISSPEC_NAME, gen: (s) => E.generate(Object.assign({ seed: s }, X.MISSPEC_OPTS)).spread, note: X.MISSPEC_NOTE }
   ];
 
   Z.push({
     id: 'verdict',
     title: 'Когда помогает и когда вредит',
-    lead: 'Какая из двух стратегий лучше? Честный ответ зависит от данных. Вместо слов — эксперимент: три сценария, 11 наборов данных в каждом, ваши настройки.',
+    lead: 'Какая из двух стратегий лучше? Ответ зависит от данных. Вместо слов — проверка на учебных данных: четыре сценария (один из них не в духе метода), 11 наборов данных в каждом, ваши настройки.',
     full: true,
     mount(el) {
       el.innerHTML = `
         <div class="note warn"><b>Как читать.</b> Сценарии придуманы мной на синтетических данных и показывают механику, а не доказывают превосходство. Итог зависит от настроек: подвигайте порог входа и W и посмотрите, как меняется картина.</div>
-        <div class="viz" style="margin-top:16px"><div class="btns" id="tabs" style="margin:0 0 12px"></div><p id="snote" style="margin:0 0 10px;color:var(--muted)"></p><div id="ctl"></div><div id="sum" class="note" style="margin-top:10px"></div><div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div></div>
+        <div class="viz" style="margin-top:16px"><div class="btns" id="tabs" style="margin:0 0 12px"></div><p id="snote" style="margin:0 0 10px;color:var(--muted)"></p><div id="ctl"></div><div id="sum" class="note" style="margin-top:10px"></div><div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div><h4 style="margin:16px 0 6px">Разброс между наборами и разница с базовой линией</h4><div id="spr"></div></div>
+        ${X.protocolBlock({ scenarios: ['Обычные данные: базовый генератор', 'Смена уровня: с 200-го дня к отклонению добавляется дрейф 0,6 п./день', 'Редкие выбросы: в ≈ 3 % дней одиночный всплеск 25–40 п.', 'Не в духе метода: возврата к среднему нет (reversion = 0)'], same: 'пороги входа, выхода, стоп и издержки задаёт панель выше; окно W одно и то же, исполнение по следующему бару', baseline: 'простое скользящее окно (z-score с теми же издержками и исполнением)', split: 'настройки выставляются вручную до просмотра таблицы и не подбираются по этим наборам; отдельного отложенного отрезка здесь нет — это сравнение двух способов расчёта σ, а не отбор параметров' })}
         <p class="note">EWMA быстрее реагирует на новые бары, но не использует их для пересчёта прошлого. Что получится, если уточнять старую точку по новым данным? Следующая глава: <a href="#smoothing/1" style="color:var(--accent)">«Два времени одной средней»</a>.</p>
         <h3 style="margin:30px 0 14px">Итоги простыми словами</h3>
         <div class="cards" id="cards"></div>`;
@@ -208,14 +211,17 @@
         el.querySelector('#snote').textContent = SCEN[cur].note;
         const sc = SCEN[cur];
         let wins = 0, tw = 0, te = 0, dw = 0, de = 0, nw = 0, ne = 0;
+        const vw = [], ve = [];
         const rows = SEEDS.map((s) => {
           const x = sc.gen(s), a = run(x, 'sma').metrics, b = run(x, 'ewma').metrics;
           if (b.total > a.total) wins++;
+          vw.push(a.total); ve.push(b.total);
           tw += a.total; te += b.total; dw += a.maxDD; de += b.maxDD; nw += a.count; ne += b.count;
           return '<tr><td>Набор ' + s + '</td><td>' + a.count + '</td><td>' + col(a.total) + '</td><td>' + U.fmt(-a.maxDD, 1) + '</td><td>' + b.count + '</td><td>' + col(b.total) + '</td><td>' + U.fmt(-b.maxDD, 1) + '</td></tr>';
         });
         el.querySelector('#tab').innerHTML = '<tr><th rowspan="2"></th><th colspan="3" style="text-align:center">Простое окно</th><th colspan="3" style="text-align:center">EWMA</th></tr><tr><th>сделок</th><th>итог</th><th>макс. просадка</th><th>сделок</th><th>итог</th><th>макс. просадка</th></tr>' + rows.join('') +
           '<tr><td><b>Сумма</b></td><td><b>' + nw + '</b></td><td><b>' + col(tw) + '</b></td><td><b>' + U.fmt(-dw, 1) + '</b></td><td><b>' + ne + '</b></td><td><b>' + col(te) + '</b></td><td><b>' + U.fmt(-de, 1) + '</b></td></tr>';
+        el.querySelector('#spr').innerHTML = X.spreadTable([{ id: 'sma', name: 'Простое окно', vals: vw }, { id: 'ewma', name: 'EWMA', vals: ve }], 'sma');
         const better = te > tw ? 'EWMA' : te < tw ? 'простое окно' : 'обе одинаково';
         el.querySelector('#sum').innerHTML = 'Сценарий «<b>' + sc.name + '</b>»: по сумме итогов впереди <b>' + better + '</b> (' + col(tw, 0) + ' у окна против ' + col(te, 0) + ' у EWMA). EWMA лучше окна в <b>' + wins + ' из ' + SEEDS.length + '</b> наборов. Сумма максимальных просадок: ' + U.fmt(dw, 0) + ' у окна против ' + U.fmt(de, 0) + ' у EWMA. Сделок: ' + nw + ' против ' + ne + '.';
       }
