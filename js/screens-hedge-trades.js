@@ -20,7 +20,7 @@
     lead: 'Правила входа и выхода те же, что у простого z-score. Новое одно: в момент входа мы фиксируем коэффициент β̂ и держим его неизменным до конца сделки. Разберём, зачем, и как выглядит одна сделка по каждой ноге отдельно.',
     text: () => `
       <h3>Те же пять правил</h3>
-      <p>z ≥ +порог входа → ${T('short_spread', 'шорт спреда')} (продать A, купить B); z ≤ −порог → ${T('long_spread', 'лонг спреда')} (купить A, продать B); z вернулся к порогу выхода → закрыть позицию по цели; z ушёл за стоп → закрыть с убытком; одна позиция за раз. Подробности каждого правила: <a href="#zscore/5" style="color:var(--accent)">экран «Правила» простого z-score</a>. Меняется только то, из чего считается спред: теперь это A − β̂·B, а не A − B.</p>
+      <p>z ≥ +порог входа → ${T('short_spread', 'шорт спреда')} (продать A, купить B); z ≤ −порог → ${T('long_spread', 'лонг спреда')} (купить A, продать B); z вернулся к порогу выхода → закрыть позицию по цели; z ушёл за стоп → закрыть с убытком; одна позиция за раз. Подробности каждого правила: <a href="#zscore/5" style="color:var(--accent)">экран «Правила» простого z-score</a>. Меняется только то, из чего считается спред: теперь это P₁ − β̂·P₂, а не P₁ − P₂.</p>
       <h3>Что значит «заморозить β̂»</h3>
       <p>Регрессия пересчитывается каждый день, и β̂ каждый день немного другой. Но в открытой сделке у нас уже есть реальные контракты: например, 5 контрактов A и 7 контрактов B. Если подгонять позицию под новый β̂, придётся каждый день докупать и продавать, и за каждую такую операцию платить. Это называется ${T('rebalance', 'ребалансировкой')}. Поэтому в нашей модели:</p>
       <ol>
@@ -31,7 +31,7 @@
       </ol>
       <h3>Как считается результат по ногам</h3>
       <p>У сделки две ${T('leg', 'ноги')}, и каждая приносит свой результат:</p>
-      <span class="formula">нога A = (±1) × (цена A на выходе − цена A на входе)<br>нога B = (∓β̂) × (цена B на выходе − цена B на входе)<br>итого = нога A + нога B − издержки<small>Верхний знак — лонг спреда (A купили, B продали), нижний — шорт. Если мы продали B, то рост цены B даёт убыток, поэтому у ноги B знак противоположный.</small></span>
+      <span class="formula">нога A = (±1) × (цена P₁ на выходе − цена P₁ на входе)<br>нога B = (∓β̂) × (цена P₂ на выходе − цена P₂ на входе)<br>итого = нога A + нога B − издержки<small>Верхний знак — лонг спреда (A купили, B продали), нижний — шорт. Если мы продали B, то рост цены P₂ даёт убыток, поэтому у ноги B знак противоположный.</small></span>
       <p><b>Пример.</b> Лонг спреда при β̂ = 1,5. A выросла с 100 до 110 (+10), B выросла с 50 до 56 (+6). Нога A: +10. Нога B: −1,5 × 6 = −9. Итого +1 пункт до издержек. Видно главную идею: обе ноги вместе почти гасят общий рост рынка, остаётся небольшая разница. Если бы мы брали β̂ = 1, нога B дала бы −6, и итог был бы +4: он выше, но только потому, что рынок вырос; при падении рынка тот же «лишний» ход обернулся бы убытком.</p>
       <h3>Что осталось не идеальным</h3>
       <ul>
@@ -47,7 +47,7 @@
           <div id="c1"></div></div>
         <div class="viz"><h4>Коэффициент β̂: ежедневный и замороженный в сделках</h4>
           <div class="legend"><span><i style="background:${GREY}"></i>настоящее β (в реальности неизвестно)</span><span><i style="background:#7ee0b566"></i>β̂ из регрессии каждый день</span><span><i style="background:${GOLD}"></i>β̂, замороженный в сделке</span></div><div id="c2"></div></div>
-        <div class="viz"><h4>Накопленный результат, пунктов</h4><div class="legend"><span><i style="background:${SIM}"></i>простой спред A − B</span><span><i style="background:${ME}"></i>динамический хедж</span></div><div id="c3"></div><div id="kp" style="margin-top:10px"></div></div>
+        <div class="viz"><h4>Накопленный результат, пунктов</h4><div class="legend"><span><i style="background:${SIM}"></i>простой спред P₁ − P₂</span><span><i style="background:${ME}"></i>динамический хедж</span></div><div id="c3"></div><div id="kp" style="margin-top:10px"></div></div>
         <div class="viz"><h4>Разбор одной сделки по ногам</h4><div class="btns" id="pick" style="margin:0 0 10px"></div><div id="leg"></div></div>`;
       const tabs = el.querySelector('#tabs');
       tabs.innerHTML = SC.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
@@ -78,7 +78,7 @@
           '<tr><td colspan="4"><b>Итого до издержек</b> (нога A + нога B)</td><td><b>' + col(legA + legB, 2) + '</b></td></tr>' +
           '<tr><td colspan="4">Издержки</td><td>' + col(-t.cost, 2) + '</td></tr>' +
           '<tr><td colspan="4"><b>Итого после издержек</b></td><td><b>' + col(t.net, 2) + '</b></td></tr></table>' +
-          '<div class="note" style="margin-top:10px">Те же дни при простом спреде A − B (β̂ = 1) дали бы <b>' + col(one, 2) + '</b> до издержек. Настоящее β (в учебных данных известно): на входе <b>' + f(d.beta[t.entryIdx]) + '</b>, на выходе <b>' + f(d.beta[t.exitIdx]) + '</b>; β̂ на входе <b>' + f(t.k) + '</b>, β̂ из регрессии в день выхода <b>' + f(r.hedge.k[t.exitIdx]) + '</b>. ' +
+          '<div class="note" style="margin-top:10px">Те же дни при простом спреде P₁ − P₂ (β̂ = 1) дали бы <b>' + col(one, 2) + '</b> до издержек. Настоящее β (в учебных данных известно): на входе <b>' + f(d.beta[t.entryIdx]) + '</b>, на выходе <b>' + f(d.beta[t.exitIdx]) + '</b>; β̂ на входе <b>' + f(t.k) + '</b>, β̂ из регрессии в день выхода <b>' + f(r.hedge.k[t.exitIdx]) + '</b>. ' +
           (Math.abs(d.beta[t.exitIdx] - t.k) > 0.25 ? 'За время сделки связь заметно ушла от замороженного β̂: позиция уже хуже защищена от рынка, чем в момент входа.' : 'Замороженный β̂ остался близок к настоящему β: защита от рынка сохранилась.') + '</div>';
       }
       el.querySelector('#pick').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s6.sel = +b.dataset.i; drawLegs(); } });
@@ -93,7 +93,7 @@
         c1.render({ n, series: [{ data: r.z, color: C.z }], hlines: A.zLines(p), spans: A.positionSpans(r), markers: A.tradeMarkers(r, (i) => r.z[i]), yMin: -lim, yMax: lim });
         c2.render({ n, series: [{ data: d.beta, color: GREY, width: 1.6, dash: [6, 5] }, { data: r.hedge.k, color: '#7ee0b566', width: 1.2 }, { data: frozen, color: GOLD, width: 3 }], yMin: 0, yMax: 3 });
         c3.render({ n, series: [{ data: sm.equity, color: SIM, width: 2 }, { data: r.equity, color: ME, width: 2.4 }], hlines: [{ y: 0, color: '#ffffff44', dash: [] }] });
-        el.querySelector('#kp').innerHTML = '<table class="t"><tr><th></th><th>Простой A − B</th><th>Динамический хедж</th></tr>' +
+        el.querySelector('#kp').innerHTML = '<table class="t"><tr><th></th><th>Простой P₁ − P₂</th><th>Динамический хедж</th></tr>' +
           '<tr><td>Сделок</td><td>' + sm.metrics.count + '</td><td>' + r.metrics.count + '</td></tr>' +
           '<tr><td>Итог, пунктов</td><td>' + col(sm.metrics.total) + '</td><td>' + col(r.metrics.total) + '</td></tr>' +
           '<tr><td>Макс. просадка</td><td>' + f(-sm.metrics.maxDD, 1) + '</td><td>' + f(-r.metrics.maxDD, 1) + '</td></tr></table>';

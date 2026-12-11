@@ -37,7 +37,7 @@
       el.innerHTML = `
         <div class="viz"><h4>Цены двух инструментов</h4><p class="cap">Каждая точка — один торговый день. Наведите курсор на график.</p>
           <div class="legend"><span><i style="background:${C.a}"></i>Инструмент A</span><span><i style="background:${C.b}"></i>Инструмент B</span></div><div id="c1"></div></div>
-        <div class="viz"><h4>Спред = цена A − цена B</h4><p class="cap">Та же история, но показана только разница.</p><div id="c2"></div>
+        <div class="viz"><h4>Спред = цена A − цена P₂</h4><p class="cap">Та же история, но показана только разница.</p><div id="c2"></div>
           <div class="note" id="facts"></div>
           <div class="btns"><button class="b" id="newdata">Показать другие учебные данные</button></div></div>`;
       const c1 = A.mkChart(el.querySelector('#c1'), 230, { tip: (i) => { const d = A.data(); return '<b>День ' + (i + 1) + '</b><br>A: ' + U.fmt(d.a[i]) + '<br>B: ' + U.fmt(d.b[i]); } });
@@ -48,7 +48,7 @@
         const avg = d.spread.reduce((s, x) => s + x, 0) / n;
         c2.render({ n, series: [{ data: d.spread, color: C.spread }], hlines: [{ y: avg, color: C.mean, label: 'среднее ' + U.fmt(avg, 1) }] });
         const rng = (a) => Math.max.apply(null, a) - Math.min.apply(null, a);
-        el.querySelector('#facts').innerHTML = 'Цена B за эти дни прошла путь шириной <b>' + U.fmt(rng(d.b), 0) + '</b> пунктов, а спред колебался в коридоре шириной всего <b>' + U.fmt(rng(d.spread), 0) + '</b>. Именно эта «привязанность» разницы к своему уровню и есть то, что использует стратегия.';
+        el.querySelector('#facts').innerHTML = 'Цена P₂ за эти дни прошла путь шириной <b>' + U.fmt(rng(d.b), 0) + '</b> пунктов, а спред колебался в коридоре шириной всего <b>' + U.fmt(rng(d.spread), 0) + '</b>. Именно эта «привязанность» разницы к своему уровню и есть то, что использует стратегия.';
       }
       el.querySelector('#newdata').addEventListener('click', () => { const s = A.state; s.seed = SEEDS[(SEEDS.indexOf(s.seed) + 1) % SEEDS.length]; draw(); });
       draw();
@@ -62,7 +62,7 @@
     lead: 'Главное, что нужно понять на этом экране: прибыль по спреду зависит только от изменения разницы цен, а не от того, куда пошёл рынок целиком.',
     text: () => `
       <h3>Формула</h3>
-      <span class="formula">спред = цена A − цена B<small>результат в ${T('point', 'пунктах')} — единицах цены</small></span>
+      <span class="formula">спред = цена A − цена P₂<small>результат в ${T('point', 'пунктах')} — единицах цены</small></span>
       <p>Пример: A стоит 1 062, B стоит 1 000. Спред = 1 062 − 1 000 = 62 пункта.</p>
       <h3>Два способа торговать спред</h3>
       <ul>
@@ -78,10 +78,10 @@
       el.innerHTML = `
         <div class="viz"><h4>Калькулятор спреда</h4><p class="cap">Меняйте любые числа — результат пересчитывается сразу.</p>
           <div class="calc-grid">
-            <div><label>Цена A при входе</label><input type="number" id="ain" value="1062" step="1"></div>
-            <div><label>Цена B при входе</label><input type="number" id="bin" value="1000" step="1"></div>
-            <div><label>Цена A при выходе</label><input type="number" id="aout" value="1070" step="1"></div>
-            <div><label>Цена B при выходе</label><input type="number" id="bout" value="1018" step="1"></div>
+            <div><label>Цена P₁ при входе</label><input type="number" id="ain" value="1062" step="1"></div>
+            <div><label>Цена P₂ при входе</label><input type="number" id="bin" value="1000" step="1"></div>
+            <div><label>Цена P₁ при выходе</label><input type="number" id="aout" value="1070" step="1"></div>
+            <div><label>Цена P₂ при выходе</label><input type="number" id="bout" value="1018" step="1"></div>
             <div><label>Позиция</label><select id="dir"><option value="1">Лонг спреда: купить A, продать B</option><option value="-1">Шорт спреда: продать A, купить B</option></select></div>
             <div><label>Рынок целиком сдвинулся на: <b id="shv">0</b> пунктов (добавляется к обеим ценам выхода)</label><input type="range" id="shift" min="-60" max="60" step="1" value="0"></div>
           </div>
@@ -99,7 +99,7 @@
           '<table class="t"><tr><th></th><th>Вход</th><th>Выход</th><th>Результат</th></tr>' +
           '<tr><td>Нога A (' + (dir === 1 ? 'купили' : 'продали') + ')</td><td>' + U.fmt(ain, 1) + '</td><td>' + U.fmt(aout, 1) + '</td><td>' + col(legA) + '</td></tr>' +
           '<tr><td>Нога B (' + (dir === 1 ? 'продали' : 'купили') + ')</td><td>' + U.fmt(bin, 1) + '</td><td>' + U.fmt(bout, 1) + '</td><td>' + col(legB) + '</td></tr>' +
-          '<tr><td>Спред A − B</td><td>' + U.fmt(sin, 1) + '</td><td>' + U.fmt(sout, 1) + '</td><td></td></tr></table>' +
+          '<tr><td>Спред P₁ − P₂</td><td>' + U.fmt(sin, 1) + '</td><td>' + U.fmt(sout, 1) + '</td><td></td></tr></table>' +
           '<p style="margin:10px 0 4px">Сумма двух ног: <span class="big">' + col(legA + legB) + '</span> пунктов</p>' +
           '<p style="margin:0;color:var(--muted);font-size:14px">Проверка по формуле: ' + (dir === 1 ? '+1' : '−1') + ' × (' + U.fmt(sout, 1) + ' − ' + U.fmt(sin, 1) + ') = ' + U.sgn(dir * (sout - sin), 1) + '. Совпадает с суммой ног.</p>';
       }

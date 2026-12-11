@@ -55,6 +55,13 @@ fs.readdirSync(path.join(root, 'js')).filter((f) => /\.js$/.test(f)).forEach((f)
   });
 }
 
+/* обозначения (#110): разность цен двух ног пишется через P₁ и P₂ (корзины не проверяются) */
+fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-(?!basket).*\.js$/.test(f)).forEach((f) => {
+  fs.readFileSync(path.join(root, 'js', f), 'utf8').split('\n').forEach((l, i) => {
+    if (!/\bC\b/.test(l) && /\bA\s*−\s*(?:(?:β̂|β|k)\s*[·×]\s*)?B\b(?!\s*[−+])/.test(l)) fail(f + ':' + (i + 1) + ': разность цен через A и B вместо P₁ и P₂');
+  });
+});
+
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');

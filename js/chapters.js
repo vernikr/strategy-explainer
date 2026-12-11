@@ -39,7 +39,9 @@
     const i = (+n || 1) - 1, total = document.querySelectorAll('#steps .step').length;
     if (i === 0 && !root.querySelector('.chapter-open')) {
       const after = h.nextElementSibling && h.nextElementSibling.matches('.lead') ? h.nextElementSibling : h;
-      after.after(box('chapter-open', '<p><b>Цель главы:</b> ' + c.goal + '.</p>' +
+      const all = window.STRATEGIES.filter((s) => s.ready);
+      const prev = all[all.findIndex((s) => s.id === id) - 1];
+      after.after(box('chapter-open', (prev && C[prev.id] ? '<p><b>Откуда пришли:</b> ' + link(prev.id) + ' — чтобы ' + C[prev.id].goal + '.</p>' : '') + '<p><b>Цель главы:</b> ' + c.goal + '.</p>' +
         (c.need.length ? '<p><b>Что нужно знать:</b> ' + c.need.map(link).join(', ') + '.</p>' : '')));
     }
     if (i === total - 1 && !root.querySelector('.chapter-close')) {

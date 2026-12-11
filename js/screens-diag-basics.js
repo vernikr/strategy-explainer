@@ -174,8 +174,8 @@
 
         scat.render({
           points: x.map((xv, i) => ({ x: xv, y: y[i], hot: i === 26 && s2.glitchAmp > 0 })),
-          xLabel: s2.swapAxes ? 'Цена A (поменяли оси)' : 'Цена B',
-          yLabel: s2.swapAxes ? 'Цена B' : 'Цена A',
+          xLabel: s2.swapAxes ? 'Цена P₁ (поменяли оси)' : 'Цена P₂',
+          yLabel: s2.swapAxes ? 'Цена P₂' : 'Цена P₁',
           lines: [
             { k: fOls.k, alpha: fOls.alpha, color: BAD, width: 2 },
             { k: fTls.k, alpha: fTls.alpha, color: PRE, width: 2, dash: [6, 4] },

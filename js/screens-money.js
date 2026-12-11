@@ -66,9 +66,9 @@
         return '<tr><td>' + (t + 1) + '</td><td>' + U.fmt(d.a[t], 2) + '</td><td>' + U.fmt(d.b[t], 2) + '</td><td>' + U.fmt(d.spread[t], 2) + '</td><td>' + U.sgn(ch, 2) + '</td><td>' + U.sgn(ch / d.a[t - 1] * 100, 2) + ' %</td></tr>';
       }).join('');
       el.innerHTML = `<div class="viz"><h4>Первые дни ряда</h4>
-        <table class="t"><tr><th>День</th><th>A</th><th>B</th><th>A − B</th><th>Изменение A</th><th>Доходность A</th></tr>${rows}</table></div>
+        <table class="t"><tr><th>День</th><th>A</th><th>B</th><th>P₁ − P₂</th><th>Изменение A</th><th>Доходность A</th></tr>${rows}</table></div>
         <div class="viz"><h4>Настройки генератора</h4><table class="t">
-          <tr><td>Дней</td><td>${o.n}</td></tr><tr><td>Начальная цена B</td><td>${o.base}</td></tr><tr><td>Размер шага B</td><td>${o.walkStep}</td></tr>
+          <tr><td>Дней</td><td>${o.n}</td></tr><tr><td>Начальная цена P₂</td><td>${o.base}</td></tr><tr><td>Размер шага B</td><td>${o.walkStep}</td></tr>
           <tr><td>Надбавка A над B</td><td>${o.level}</td></tr><tr><td>Доля отклонения, уходящая за день</td><td>${U.fmt(o.reversion * 100, 0)} %</td></tr>
           <tr><td>Размер толчка</td><td>${U.fmt(o.noise, 1)}</td></tr></table></div>`;
     }
