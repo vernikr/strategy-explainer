@@ -17,7 +17,7 @@ vm.runInNewContext(read('js/strategies.js'), { window: win });
 const gl = win.GLOSSARY;
 
 /* переменная массива экранов → id главы (как в router.js) */
-const VAR2CH = { INSCREENS: 'intro', SPSCREENS: 'spreads', CSSCREENS: 'costs', DTSCREENS: 'data', ESSCREENS: 'estimate', ZSCREENS: 'zscore', EWSCREENS: 'ewma', SMSCREENS: 'smoothing', RBSCREENS: 'robust', HSCREENS: 'hedge', CSCREENS: 'coint', CALSCREENS: 'calendar', TSCREENS: 'tactics', FXSCREENS: 'fx', BSCREENS: 'baskets', MXSCREENS: 'moex', MXDAYSCREENS: 'moexday', DGSCREENS: 'diag', BDSCREENS: 'bands', MVSCREENS: 'move', FLSCREENS: 'flow', TFSCREENS: 'timeframe', HZSCREENS: 'horizons', RGSCREENS: 'regime', VLSCREENS: 'valid', EVSCREENS: 'eval', BKSCREENS: 'book', MLSCREENS: 'ml' };
+const VAR2CH = { INSCREENS: 'intro', SPSCREENS: 'spreads', CSSCREENS: 'costs', DTSCREENS: 'data', ESSCREENS: 'estimate', CASESCREENS: 'cases', ZSCREENS: 'zscore', EWSCREENS: 'ewma', SMSCREENS: 'smoothing', RBSCREENS: 'robust', HSCREENS: 'hedge', CSCREENS: 'coint', CALSCREENS: 'calendar', TSCREENS: 'tactics', FXSCREENS: 'fx', BSCREENS: 'baskets', MXSCREENS: 'moex', MXDAYSCREENS: 'moexday', DGSCREENS: 'diag', BDSCREENS: 'bands', MVSCREENS: 'move', FLSCREENS: 'flow', TFSCREENS: 'timeframe', HZSCREENS: 'horizons', RGSCREENS: 'regime', VLSCREENS: 'valid', EVSCREENS: 'eval', BKSCREENS: 'book', MLSCREENS: 'ml' };
 
 const chapterTerms = {};
 fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-.*\.js$/.test(f)).forEach((f) => {
