@@ -963,3 +963,7 @@ html[data-theme="claude"] .calc-steps .n {
   .nav-bottom .b { width: 100%; padding: 12px 14px; font-size: 15px; line-height: 1.3; text-align: center; }
   .stub { margin-top: 18px; }
 }
+
+/* каркас главы (#95) */
+.chapter-frame { margin: 12px 0; }
+.chapter-frame p { margin: 4px 0; }

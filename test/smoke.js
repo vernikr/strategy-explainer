@@ -43,6 +43,18 @@ fs.readdirSync(path.join(root, 'js')).filter((f) => /\.js$/.test(f)).forEach((f)
   if (/\*\*[^*\n]+\*\*/.test(src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\*\*\//g, ''))) fail(f + ': Markdown-разметка **…** в тексте экрана');
 });
 
+/* каркас главы (#95): есть у каждой готовой главы, предпосылки только назад */
+{
+  const w = {};
+  ['strategies', 'chapters'].forEach((n) => vm.runInNewContext(fs.readFileSync(path.join(root, 'js/' + n + '.js'), 'utf8'), { window: w }));
+  const ids = w.STRATEGIES.filter((s) => s.ready).map((s) => s.id);
+  ids.forEach((id, i) => {
+    const c = w.CHAPTERS[id];
+    if (!c || !c.goal || !c.gain) fail('каркас: нет цели или итога у главы ' + id);
+    else c.need.forEach((n) => { if (ids.indexOf(n) < 0 || ids.indexOf(n) >= i) fail('каркас: ' + id + ' опирается на не предыдущую главу ' + n); });
+  });
+}
+
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');

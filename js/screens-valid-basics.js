@@ -23,7 +23,7 @@
       <ul>
         <li><b>Поправка на ставку ЦБ (<code>r_безр</code>):</b> заработать <code>+14%</code> на счёте, когда фонд денежного рынка или ОФЗ под ГО дают <code>16–19%</code> без риска, — значит сработать в <i>отрицательный</i> честный Sharpe!</li>
         <li><b>${T('sortino_calmar', 'Sortino и Calmar')}:</b> обычный Шарп одинаково штрафует и за обвал вниз, и за резкий всплеск прибыли вверх. <b>Sortino</b> оставляет в знаменателе только минусовые дни, а <b>Calmar</b> делит годовой избыточный доход на максимальную просадку <code>MaxDD</code>.</li>
-        <li><b>${T('skew_kurt', 'Скошенность и избыточный эксцесс κ')}:</b> у возвратных стратегий часты мелкие плюсы и редкие обрывы (<i>отрицательная скошенность</i> и <i>толстые хвосты</i> <code>κ &gt; 0</code>) — на коротком отрезке их «сырой Шарп» обманчиво высок до первого срыва!</li>
+        <li><b>${T('skew_kurt', 'Скошенность и избыточный эксцесс κ')}:</b> у возвратных стратегий часты мелкие плюсы и редкие обрывы (<i>отрицательная скошенность</i> и <i>толстые хвосты</i> <code>κ &gt; 0</code>) — на коротком отрезке их «сырой Шарп» обманчиво высок до первого срыва.</li>
       </ul>`,
     mount(el) {
       el.innerHTML = `
@@ -82,7 +82,7 @@
         el.querySelector('#kpi0').innerHTML =
           '<div class="kpis">' +
             '<div class="kpi"><div class="v">' + f(mB.srRaw) + ' → <span style="color:' + (mB.srExcess > 0.5 ? ME : BAD) + '">' + U.sgn(mB.srExcess) + '</span></div><div class="l">Sharpe Б (сырой → сверх ЦБ)</div><div class="e">после вычета ' + s0.rfRate + '% год.</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + BAD + '">' + U.sgn(mA.skew, 1) + ' / +' + f(Math.max(0, mA.exKurt), 1) + '</div><div class="l">скошенность / эксцесс κ у А</div><div class="e">ловушка редких обрывов!</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + BAD + '">' + U.sgn(mA.skew, 1) + ' / +' + f(Math.max(0, mA.exKurt), 1) + '</div><div class="l">скошенность / эксцесс κ у А</div><div class="e">ловушка редких обрывов.</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + ME + '">' + f(mB.calmar, 1) + ' vs ' + f(mA.calmar, 1) + '</div><div class="l">Calmar (Б против А)</div><div class="e">учёт глубины ямы MaxDD</div></div>' +
           '</div>';
 
@@ -121,7 +121,7 @@
         <li><b>${T('wfo_opt', 'Walk-Forward («шаг вперёд»)')}:</b> калибруем параметры на прошлом окне, а проверяем строго на следующем, ещё не виденном отрезке.</li>
         <li><b>${T('purging_embargo', 'Purging и Embargo (очистка и карантин стыка)')}:</b> Убираем обучающие примеры, чьи интервалы метки пересекаются с проверочным отрезком. <i>Embargo</i> создаёт дополнительный отступ после проверочного блока там, где более поздние наблюдения снова используются для обучения. Обычный расчёт признака на прошлых котировках из обучающего периода при старте теста сам по себе не утечка.</li>
         <li><b>${T('double_oos', 'Двойной OOS (неприкосновенный holdout)')}:</b> финальный кусок истории (дни 361–500) запирается в «сейф» с первой минуты исследования и проверяется ровно один раз в самом конце.</li>
-        <li><b>${T('point_in_time', 'Point-in-Time (as-of) и слепок воспроизводимости')}:</b> дивиденды, рекомендации советов директоров и макроотчёты попадают в модель строго в минуту фактического раскрытия (а не из отредактированных задним числом баз!), а за каждым бэктестом закрепляются неизменяемый срез котировок (<i>data pinning</i>) и криптографический хеш конфига <code>SHA-256</code>.</li>
+        <li><b>${T('point_in_time', 'Point-in-Time (as-of) и слепок воспроизводимости')}:</b> дивиденды, рекомендации советов директоров и макроотчёты попадают в модель строго в минуту фактического раскрытия (а не из отредактированных задним числом баз), а за каждым бэктестом закрепляются неизменяемый срез котировок (<i>data pinning</i>) и криптографический хеш конфига <code>SHA-256</code>.</li>
       </ol>
       <p>Есть два уровня зависимости: перекрывающиеся горизонты внутри одного скана требуют совместной калибровки частоты, а перебор правил требует журнала попыток и отдельного OOS-аудита. Для скана см. <a href="#horizons/6" style="color:var(--accent)">«Один момент — несколько горизонтов»</a>; в стыках WFO проверяйте, когда созревает каждая метка, включая самый длинный горизонт, использованный в правиле.</p>
       <p>Перед разрезами сначала проверьте сами признаки: совпадает ли расчёт на полном массиве со значением при повторном запуске на истории, обрезанной в момент решения? Используйте одинаковый прогрев и фактические времена публикации. <a href="#smoothing/4" style="color:var(--accent)">Воспроизведение по одному бару</a> обнаруживает подстановку будущего, которую не исправят ни holdout, ни защитный зазор.</p>`,
@@ -141,7 +141,7 @@
 
       HV.slider(el.querySelector('#sl1'), {
         label: 'Ширина санитарной зоны Purging + Embargo вокруг стыка (день #220)', min: 0, max: 35, step: 5, value: s1.peBars,
-        fmt: (v) => v === 0 ? '0 дн. (стык протекает!)' : 'по ' + v + ' дн. до и после стыка',
+        fmt: (v) => v === 0 ? '0 дн. (стык протекает)' : 'по ' + v + ' дн. до и после стыка',
         onInput: (v) => { s1.peBars = v; draw1(); }
       });
 
@@ -201,8 +201,8 @@
 
         el.querySelector('#kpi1').innerHTML =
           '<div class="kpis">' +
-            '<div class="kpi"><div class="v">N=' + cfgU.n + ', z=' + f(cfgU.entryZ) + 'σ</div><div class="l">выбранная настройка</div><div class="e">' + (cfgU.entryZ < 1.05 ? 'попалась на утечку стыка!' : 'здоровая настройка') + '</div></div>' +
-            '<div class="kpi"><div class="v">' + col(totU, 1) + ' п.</div><div class="l">итог на святом Holdout</div><div class="e">дни 361–500 (не трогали!)</div></div>' +
+            '<div class="kpi"><div class="v">N=' + cfgU.n + ', z=' + f(cfgU.entryZ) + 'σ</div><div class="l">выбранная настройка</div><div class="e">' + (cfgU.entryZ < 1.05 ? 'попалась на утечку стыка.' : 'здоровая настройка') + '</div></div>' +
+            '<div class="kpi"><div class="v">' + col(totU, 1) + ' п.</div><div class="l">итог на святом Holdout</div><div class="e">дни 361–500 (не трогали)</div></div>' +
             '<div class="kpi"><div class="v">' + f(surfU.wfc) + '</div><div class="l">корреляция карт WFC</div><div class="e">после очистки стыка</div></div>' +
           '</div>';
 
@@ -232,13 +232,13 @@
       <ul>
         <li><b style="color:${BAD}">Одинокий пик:</b> в одной клетке блестит <code>Sharpe = 3,2</code>, но стоит сдвинуть окно на 10 дней или порог на <code>0,3σ</code> — и результат обрывается ниже <code>50%</code> от вершины. На живом рынке такая игла рассыплется мгновенно.</li>
         <li><b style="color:${ME}">Широкое плато (правило ≥ 70%):</b> все соседние клетки сохраняют не менее <code>70%</code> результата центра. Даже если рынок слегка изменит темп, стратегия останется на твёрдой земле.</li>
-        <li><b>WFC (Walk-Forward Correlation):</b> корреляция между левой картой (обучение IS) и правой картой (проверка OOS) по всем 36 клеткам. При <code>WFC &gt; +0,50</code> рельеф реально воспроизводится в будущем; при <code>WFC ≈ 0</code> карта обучения — лотерейный билет!</li>
+        <li><b>WFC (Walk-Forward Correlation):</b> корреляция между левой картой (обучение IS) и правой картой (проверка OOS) по всем 36 клеткам. При <code>WFC &gt; +0,50</code> рельеф реально воспроизводится в будущем; при <code>WFC ≈ 0</code> карта обучения — лотерейный билет.</li>
       </ul>`,
     mount(el) {
       const scList = [E.VALID_SCENARIOS[0], E.VALID_SCENARIOS[3], E.VALID_SCENARIOS[1]];
       el.innerHTML = `
         <div class="viz">
-          <h4>Двумерные карты Sharpe (6 × 6 = 36 настроек): кликните любую клетку!</h4>
+          <h4>Двумерные карты Sharpe (6 × 6 = 36 настроек): кликните любую клетку.</h4>
           <div class="btns" id="b2" style="margin:0 0 10px"></div>
           <div id="kpi2" style="margin-bottom:10px"></div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px">
@@ -303,7 +303,7 @@
 
         el.querySelector('#kpi2').innerHTML =
           '<div class="kpis">' +
-            '<div class="kpi"><div class="v" style="color:' + (curSurf.wfc >= 0.45 ? ME : BAD) + '">' + U.sgn(curSurf.wfc) + '</div><div class="l">корреляция карт WFC</div><div class="e">' + (curSurf.wfc >= 0.45 ? 'рельеф устойчив!' : 'карта не переносится!') + '</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + (curSurf.wfc >= 0.45 ? ME : BAD) + '">' + U.sgn(curSurf.wfc) + '</div><div class="l">корреляция карт WFC</div><div class="e">' + (curSurf.wfc >= 0.45 ? 'рельеф устойчив.' : 'карта не переносится.') + '</div></div>' +
             '<div class="kpi"><div class="v">★ ' + f(curSurf.peak.isSR, 1) + ' → ' + f(curSurf.peak.oosSR, 1) + '</div><div class="l">пик IS → результат OOS</div><div class="e">плато соседей ' + pct(curSurf.peak.plateauRatio, 0) + '</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + ME + '">◉ ' + f(curSurf.plateau.isSR, 1) + ' → ' + f(curSurf.plateau.oosSR, 1) + '</div><div class="l">центр плато → OOS</div><div class="e">плато соседей ' + pct(curSurf.plateau.plateauRatio, 0) + '</div></div>' +
           '</div>';
@@ -333,10 +333,10 @@
     text: () => `
       <h3>Как устроены ${T('cpcv_method', 'CPCV')} и ${T('pbo_metric', 'PBO')} без высшей математики</h3>
       <p>Разделим историю исследования на <b>6 равных блоков</b> <code>[1, 2, 3, 4, 5, 6]</code>. Сколько существует способов выбрать 3 блока для обучения, а оставшиеся 3 отдать под честный экзамен (с <i>purging</i> и <i>embargo</i> на всех разрезах)?</p>
-      <p>По школьной формуле сочетаний: <code>C(6, 3) = (6 × 5 × 4) ÷ (3 × 2 × 1) = 20</code> независимых экзаменов!</p>
+      <p>По школьной формуле сочетаний: <code>C(6, 3) = (6 × 5 × 4) ÷ (3 × 2 × 1) = 20</code> независимых экзаменов.</p>
       <ul>
         <li>В каждом из 20 экзаменов находим «отличника обучения» среди 16 настроек и смотрим, какое место <code>ω</code> (от <code>0%</code> до <code>100%</code>) он занял на тестовых блоках.</li>
-        <li>Если <code>ω ≤ 50%</code>, значит «лучший на обучении» на деле выступил <b>хуже медианы</b> (середнячка)!</li>
+        <li>Если <code>ω ≤ 50%</code>, значит «лучший на обучении» на деле выступил <b>хуже медианы</b> (середнячка).</li>
         <li>Доля таких конфузов из 20 попыток и есть <b>PBO (Probability of Backtest Overfitting)</b>. Для допуска в работу нужно <code>PBO ≤ 0,50</code> (а у хороших пар <code>PBO ≤ 0,25</code>).</li>
       </ul>`,
     mount(el) {
@@ -367,7 +367,7 @@
         const avgOmega = cp.splits.reduce((s, x) => s + x.omega, 0) / cp.splits.length;
         el.querySelector('#kpi3').innerHTML =
           '<div class="kpis">' +
-            '<div class="kpi"><div class="v" style="color:' + (cp.pbo <= 0.50 ? ME : BAD) + '">' + f(cp.pbo) + ' (' + cp.overfitCount + '/20)</div><div class="l">вероятность переобучения PBO</div><div class="e">' + (cp.pbo <= 0.50 ? 'норма ≤ 0,50 пройдена ✓' : 'тревога > 0,50: отбор ловит шум!') + '</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + (cp.pbo <= 0.50 ? ME : BAD) + '">' + f(cp.pbo) + ' (' + cp.overfitCount + '/20)</div><div class="l">вероятность переобучения PBO</div><div class="e">' + (cp.pbo <= 0.50 ? 'норма ≤ 0,50 пройдена ✓' : 'тревога > 0,50: отбор ловит шум.') + '</div></div>' +
             '<div class="kpi"><div class="v">' + pct(avgOmega, 0) + '</div><div class="l">средний ранг чемпиона на тесте</div><div class="e">100% — лучший и вне выборки</div></div>' +
             '<div class="kpi"><div class="v">20 путей</div><div class="l">сочетаний C(6, 3)</div><div class="e">по ' + cp.configsCount + ' кандидатов в каждом</div></div>' +
           '</div>';

@@ -75,7 +75,7 @@
         el.querySelector('#k5').innerHTML =
           '<div class="kpis">' +
             '<div class="kpi"><div class="v" style="color:' + ME + '">' + f(romC.calmGo, 1) + ' п.</div><div class="l">Залог в спокойном примере</div><div class="e">после скидки ' + Math.round(s5.calmDisc * 100) + '%</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + BAD + '">' + f(romC.stressGo, 1) + ' п.</div><div class="l">Залог при ухудшении условий</div><div class="e">рост в ' + f(romC.stressGo / romC.calmGo, 1) + ' раза!</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + BAD + '">' + f(romC.stressGo, 1) + ' п.</div><div class="l">Залог при ухудшении условий</div><div class="e">рост в ' + f(romC.stressGo / romC.calmGo, 1) + ' раза.</div></div>' +
             '<div class="kpi"><div class="v">' + col(romC.romCalmPct, 1) + '%</div><div class="l">Итог к обычному залогу</div><div class="e">итог ÷ залог</div></div>' +
             '<div class="kpi"><div class="v">' + col(romS.romStressPct, 1) + '%</div><div class="l">Итог к повышенному залогу</div><div class="e">итог ÷ залог в этом сценарии</div></div>' +
           '</div>';

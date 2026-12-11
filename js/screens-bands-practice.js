@@ -16,8 +16,8 @@
   ];
 
   const labelPill = (lb) => {
-    if (lb === 'drift_against_long') return '<span class="pill stop">Дрейф против лонга — покупка закрыта!</span>';
-    if (lb === 'drift_against_short') return '<span class="pill stop">Дрейф против шорта — продажа закрыта!</span>';
+    if (lb === 'drift_against_long') return '<span class="pill stop">Дрейф против лонга — покупка закрыта.</span>';
+    if (lb === 'drift_against_short') return '<span class="pill stop">Дрейф против шорта — продажа закрыта.</span>';
     if (lb === 'short_favored') return '<span class="pill ok">Попутный перенос для шорта</span>';
     if (lb === 'long_favored') return '<span class="pill ok">Попутный перенос для лонга</span>';
     return '<span class="pill">Нейтральный перенос (симметрия)</span>';
@@ -87,7 +87,7 @@
         el.querySelector('#out5').innerHTML =
           '<b>Шаги 3–4 (итоговые ворота в терминале):</b> множитель погоды <code>×' + f(vMult) + '</code> и перенос <code>' + U.sgn(pr.carry) + ' п./дн.</code> дают:<br>' +
           '• Короткий вход: <b>' + (ov.blockShort ? 'ЗАБЛОКИРОВАН' : '+' + f(ov.shortEntry) + 'σ') + '</b> &nbsp;·&nbsp; ' +
-          'Длинный вход: <b>' + (ov.blockLong ? 'ЗАБЛОКИРОВАН (дрейф!)' : '−' + f(ov.longEntry) + 'σ') + '</b> &nbsp;·&nbsp; ' +
+          'Длинный вход: <b>' + (ov.blockLong ? 'ЗАБЛОКИРОВАН (дрейф)' : '−' + f(ov.longEntry) + 'σ') + '</b> &nbsp;·&nbsp; ' +
           'Выход у среднего: <b>±' + f(ov.exitZ) + 'σ</b>.';
       }
       draw5();
@@ -309,13 +309,13 @@
     }
   });
 
-  /* ---------- 8. Честный эксперимент 4 сценария × 11 историй ---------- */
+  /* ---------- 8. Проверка на учебных данных 4 сценария × 11 историй ---------- */
   const SEEDS8 = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
   const s8 = { scen: 0 };
 
   Z.push({
     id: 'bands-verdict',
-    title: 'Честный эксперимент: 4 режима × 11 историй и памятка по полосам',
+    title: 'Проверка на учебных данных: 4 режима × 11 историй и памятка по полосам',
     lead: 'Проверим все четыре схемы порогов на 44 независимых историях без подгонки под будущее и подведём честный итог: когда оправдана каждая ступень сложности.',
     full: true,
     mount(el) {
