@@ -5413,7 +5413,7 @@
     }, st || {});
     const ttlOk = s.inSignalZone && s.signalAgeMin <= s.ttlMin;
     const items = [
-      { id: 'ttl', label: '1. Спред в сигнальной зоне и TTL не истёк (' + s.signalAgeMin + ' ≤ ' + s.ttlMin + ' мин)', ok: ttlOk },
+      { id: 'ttl', label: '1. Спред в сигнальной зоне, срок сигнала не истёк (' + s.signalAgeMin + ' ≤ ' + s.ttlMin + ' мин)', ok: ttlOk },
       { id: 'liq', label: '2. Глубина и синхронность обеих ног ≥ порога', ok: !!s.depthOk },
       { id: 'cost', label: '3. Ожидаемый край перекрывает издержки и полуспред', ok: !!s.edgeBeatsStressCost },
       { id: 'health', label: '4. Индикатор здоровья без флага разрыва связи', ok: !!s.noBreakFlag },

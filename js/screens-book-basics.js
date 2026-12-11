@@ -10,7 +10,7 @@
   const pct = (v, d) => U.fmt(v * 100, d === undefined ? 0 : d) + '%';
   const col = (x, d) => '<span class="' + (x >= 0 ? 'pos' : 'neg') + '">' + U.sgn(x, d === undefined ? 1 : d) + '</span>';
 
-  /* ---------- 0. Конвейер скринера: 5 жёстких гейтов, композитный скор и бейджи досье ---------- */
+  /* ---------- 0. Воронка отбора: 5 входных условий, взвешенный балл и метки состояния связи ---------- */
   const s0 = { candIdx: 0 };
   const COMP_NAMES = [
     ['1. Торгуемость (вес 25%)', 'глубина стакана, узкий спред, 4 слоя издержек'],
@@ -20,28 +20,32 @@
     ['5. Риск и маржа (вес 15%)', 'доходность на ГО (RoM), просадка, стресс 2× cost']
   ];
 
+  // Ключи меток — из ядра; на экране русские названия.
+  const STATE_NAMES = { Tradable: 'торгуема', Thin: 'тонкий стакан', 'Cost-heavy': 'дорогие издержки', 'Break-risk': 'риск разрыва', 'Expiry-risk': 'близкая экспирация', Robust: 'устойчива', Fragile: 'хрупкая' };
+
   Z.push({
     id: 'screener-pipeline',
-    title: 'Конвейер скринера: 5 входных гейтов, композитный скор и бейджи досье',
-    lead: 'Прежде чем собирать книгу позиций, посмотрим на весь путь пары сверху вниз: почему скринер устроен как конвейер с жёсткими шлюзами, из каких пяти осей складывается скор 0,83 и чем бейджи состояния отличаются от вердикта PASS.',
+    title: 'Воронка отбора: 5 входных условий, взвешенный балл и метки состояния связи',
+    lead: 'Прежде чем собирать книгу позиций, посмотрим на весь путь пары сверху вниз: почему отбор идёт ступенями с жёсткими условиями на входе, из каких пяти осей складывается балл и чем метки состояния связи отличаются от вердикта допуска.',
     text: () => `
-      <h3>Пять ступеней конвейера: сначала сузить, потом понять, потом действовать</h3>
-      <p>Продукт — это не бесконечная таблица с сортировкой по одному столбцу, а строгая цепочка <b>POOL → SHORTLIST → VALIDATE → BOOK → MONITOR</b>:</p>
+      <h3>Воронка отбора: сначала сузить, потом понять, потом действовать</h3>
+      <p>Отбор связок — это не длинная таблица с сортировкой по одному столбцу, а цепочка ступеней: все кандидаты → прошедшие входные условия → проверенные на устойчивость → вошедшие в книгу → под наблюдением. На первых ступенях правила такие:</p>
       <ol>
-        <li><b>${T('hard_gates', 'Пять жёстких гейтов до скоринга')}:</b> минимум истории, живой стакан, запас дней до экспирации, исполнимый целый хедж и положительный чистый край после издержек. Провал любого пункта = <b>отсев без расчёта рейтинга</b> (нельзя «отыграть» пустой стакан красивой статистикой).</li>
-        <li><b>${T('composite_score', 'Композитный скор из 5 осей')}:</b> выжившие пары оцениваются взвешенной суммой <code>0,25·Торгуемость + 0,25·Структура + 0,15·Возможность + 0,20·Робастность + 0,15·Риск</code>. <b>Важно:</b> веса задаются продуктово и прозрачно — «подбирать веса на истории» запрещено, чтобы не устроить второе переобучение.</li>
-        <li><b>Два разных семейства меток:</b> ${T('takeaway_badges', 'takeaway-бейджи')} (<i>Tradable, Thin, Break-risk, Cost-heavy, Expiry-risk</i>) диагностируют текущее состояние пары, а промоушн-гейт <b>PASS / BORDERLINE / REJECT</b> решает допуск конфигурации в работу.</li>
-      </ol>`,
+        <li><b>${T('hard_gates', 'Пять входных условий до расчёта балла')}:</b> минимум истории, живой стакан, запас дней до экспирации, исполнимый целый хедж и положительный чистый край после издержек. Провал любого пункта = <b>отсев без расчёта рейтинга</b> (нельзя «отыграть» пустой стакан красивой статистикой).</li>
+        <li><b>${T('composite_score', 'Взвешенный балл из 5 осей')}:</b> прошедшие пары оцениваются взвешенной суммой <code>0,25·Торгуемость + 0,25·Структура + 0,15·Возможность + 0,20·Робастность + 0,15·Риск</code>. <b>Важно:</b> веса заданы заранее и открыты — подбирать их на той же истории нельзя, это было бы второе переобучение.</li>
+        <li><b>Два разных семейства меток:</b> ${T('takeaway_badges', 'метки состояния связи')} (<i>торгуема, тонкий стакан, риск разрыва, дорогие издержки, близкая экспирация</i>) описывают пару сейчас, а вердикт допуска <b>PASS / BORDERLINE / REJECT</b> решает, брать ли настройку в работу.</li>
+      </ol>
+      <p style="color:var(--muted);font-size:13px">Как те же идеи называются в программе-скринере, собрано отдельно: приложение I, <code>docs/appendix-i-screener-language.md</code>.</p>`,
     mount(el) {
       const cands = E.SCREENER_POOL_SAMPLE;
       el.innerHTML = `
         <div class="viz">
-          <h4>Воронка конвейера и досье пары (кликните любого из 6 кандидатов пула)</h4>
+          <h4>Воронка отбора и карточка пары (кликните любого из 6 кандидатов)</h4>
           <div style="display:flex;gap:4px;margin:0 0 10px;font-size:11.5px;font-weight:700;text-align:center">
-            <div style="flex:1;padding:6px 4px;background:var(--surface-inset);border:1px solid var(--line);border-radius:6px">1. POOL (6)</div>
-            <div style="flex:1;padding:6px 4px;background:var(--surface-inset);border:1px solid var(--line);border-radius:6px;color:${PRE}">2. SHORTLIST (4)</div>
-            <div style="flex:1;padding:6px 4px;background:var(--surface-inset);border:1px solid var(--line);border-radius:6px;color:${GOLD}">3. VALIDATE (2 PASS)</div>
-            <div style="flex:1;padding:6px 4px;background:var(--surface-inset);border:1px solid var(--line);border-radius:6px;color:${ME}">4. BOOK → 5. MONITOR</div>
+            <div style="flex:1;padding:6px 4px;background:var(--surface-inset);border:1px solid var(--line);border-radius:6px">1. Кандидаты (6)</div>
+            <div style="flex:1;padding:6px 4px;background:var(--surface-inset);border:1px solid var(--line);border-radius:6px;color:${PRE}">2. Прошли вход (4)</div>
+            <div style="flex:1;padding:6px 4px;background:var(--surface-inset);border:1px solid var(--line);border-radius:6px;color:${GOLD}">3. Проверку прошли (2 PASS)</div>
+            <div style="flex:1;padding:6px 4px;background:var(--surface-inset);border:1px solid var(--line);border-radius:6px;color:${ME}">4. Книга → 5. Наблюдение</div>
           </div>
           <div class="btns" id="b0" style="margin:0 0 10px"></div>
           <div id="dossier0"></div>
@@ -58,10 +62,10 @@
         const cs = E.calcCompositeScore(c.comp);
 
         const vCol = c.verdict === 'PASS' ? ME : (c.verdict === 'BORDERLINE' ? GOLD : BAD);
-        const vText = c.verdict === 'GATE_FAIL' ? 'НЕ ПРОШЛА ВХОДНОЙ ГЕЙТ (не скорится)' : ('ВЕРДИКТ ВАЛИДАЦИИ: ' + c.verdict);
+        const vText = c.verdict === 'GATE_FAIL' ? 'НЕ ПРОШЛА ВХОДНОЕ УСЛОВИЕ (балл не считается)' : ('ВЕРДИКТ ВАЛИДАЦИИ: ' + c.verdict);
         const badgePills = c.badges.map((b) => {
           const good = b === 'Tradable' || b === 'Robust';
-          return '<span class="pill ' + (good ? 'go' : 'stop') + '">' + b + '</span>';
+          return '<span class="pill ' + (good ? 'go' : 'stop') + '">' + STATE_NAMES[b] + '</span>';
         }).join('');
 
         const gateRows = gt.checks.map((g) =>
@@ -79,7 +83,7 @@
                 '<div style="height:7px;background:var(--surface-inset);border-radius:4px;overflow:hidden;margin-top:2px"><div style="width:' + (p.raw * 100).toFixed(0) + '%;height:100%;background:' + (p.raw >= 0.7 ? ME : (p.raw >= 0.5 ? GOLD : BAD)) + '"></div></div>' +
               '</div>';
             }).join('')
-          : '<div class="note bad" style="margin-top:8px"><b>Скоринг заблокирован жёстким гейтом:</b> ' + c.failWhy + '. Пары с неисполнимой торговой механикой никогда не попадают в рейтинг шорт-листа.</div>';
+          : '<div class="note bad" style="margin-top:8px"><b>Балл не считается — не выполнено входное условие:</b> ' + c.failWhy + '. Пары с неисполнимой торговой механикой не попадают в рейтинг.</div>';
 
         el.querySelector('#dossier0').innerHTML =
           '<div style="background:var(--surface-inset);border:1px solid var(--line);border-radius:10px;padding:12px">' +
@@ -87,10 +91,10 @@
               '<div><b style="font-size:15px">' + c.code + '</b> <span style="color:var(--muted)">· ' + c.name + '</span></div>' +
               '<div style="color:' + vCol + ';font-weight:700;font-size:13.5px">' + vText + '</div>' +
             '</div>' +
-            '<div style="margin-bottom:8px"><span style="font-size:12.5px;color:var(--muted)">Takeaway-бейджи состояния: </span>' + badgePills +
-              (gt.passed ? '<span style="float:right;font-size:14px">Композитный скор: <b style="color:' + ME + '">' + f(cs.score) + '</b></span>' : '') +
+            '<div style="margin-bottom:8px"><span style="font-size:12.5px;color:var(--muted)">Метки состояния связи: </span>' + badgePills +
+              (gt.passed ? '<span style="float:right;font-size:14px">Взвешенный балл: <b style="color:' + ME + '">' + f(cs.score) + '</b></span>' : '') +
             '</div>' +
-            '<div style="margin-bottom:8px"><b style="font-size:12.5px;color:var(--muted)">Этап 1 (POOL → SHORTLIST): 5 пороговых гейтов</b>' + gateRows + '</div>' +
+            '<div style="margin-bottom:8px"><b style="font-size:12.5px;color:var(--muted)">Ступень 1: 5 входных условий</b>' + gateRows + '</div>' +
             compBars +
             (c.failWhy && gt.passed ? '<div class="note ' + (c.verdict === 'BORDERLINE' ? 'warn' : 'bad') + '" style="margin:10px 0 0">' + c.failWhy + '</div>' : '') +
           '</div>';
@@ -296,7 +300,7 @@
   Z.push({
     id: 'clone-trap',
     title: 'Ловушка скрытой концентрации: «много пар — а ставка одна»',
-    lead: 'Отсортировать витрину по сольному скору и набрать топ-4 кажется естественным шагом. Но если все четыре лидера живут одним рыночным потоком, вы просто учетверили одну и ту же ставку.',
+    lead: 'Отсортировать список пар по баллу каждой в отдельности и набрать топ-4 кажется естественным шагом. Но если все четыре лидера живут одним рыночным потоком, вы просто учетверили одну и ту же ставку.',
     text: () => `
       <h3>Диверсификация считается по сути, а не по ярлыкам</h3>
       <p>Посмотрите на восемь реальных пар-кандидатов MOEX: первые четыре строчки сольного рейтинга (<code>0,84–0,91</code>) занимают <code>SBER/VTBR</code>, фьючерсный дубль <code>SR/VB</code>, <code>SBER/SBERP</code> и банковско-финансовая пара <code>TCSG/SBER</code>.</p>
@@ -392,7 +396,7 @@
   Z.push({
     id: 'submodular-greedy',
     title: 'Жадный отбор корзины и сравнение с полным перебором',
-    lead: 'Вместо вопроса «какая пара лучшая сама по себе?» правильный скринер на каждом шаге спрашивает: «какая пара сильнее всего улучшит уже собранную книгу?»',
+    lead: 'Вместо вопроса «какая пара лучшая сама по себе?» правильный отбор на каждом шаге спрашивает: «какая пара сильнее всего улучшит уже собранную книгу?»',
     text: () => `
       <h3>Убывающая отдача и жадная сборка</h3>
       <p>Когда вы кладёте в пустую корзину сильную банковскую пару <code>SBER/VTBR</code> (сольный скор <code>0,91</code>), она приносит огромную пользу. Но если следом попытаться положить её фьючерсный клон <code>SR/VB</code> (скор <code>0,89</code>), ${T('marginal_contribution', 'маржинальный вклад')} окажется крошечным — эта рыночная поляна уже прикрыта.</p>
@@ -400,7 +404,7 @@
       <ul>
         <li>Начинаем с пустой книги и по одному берём кандидата с <b>максимальным приростом <code>ΔF</code></b>, пересчитывая полезность оставшихся после каждого шага.</li>
         <li>Если все оставшиеся пары лишь копируют уже взятые, срабатывает ${T('redundancy_short', 'закорочка на избыточность')} — алгоритм останавливается и называет, кого именно дублирует отклонённый кандидат.</li>
-        <li>Гарантия «не менее <code>1 − 1/e ≈ 63,2%</code> оптимума» (Немхаузер, Уолси, Фишер) доказана только для монотонной субмодулярной функции при ограничении на число элементов. Наша целевая функция (Sharpe, CVaR, штрафы) этими свойствами не обладает и на них не проверялась, поэтому гарантии здесь нет. На малой витрине качество жадного выбора проверяют прямым перебором.</li>
+        <li>Гарантия «не менее <code>1 − 1/e ≈ 63,2%</code> оптимума» (Немхаузер, Уолси, Фишер) доказана только для монотонной субмодулярной функции при ограничении на число элементов. Наша целевая функция (Sharpe, CVaR, штрафы) этими свойствами не обладает и на них не проверялась, поэтому гарантии здесь нет. На малом наборе пар качество жадного выбора проверяют прямым перебором.</li>
       </ul>`,
     mount(el) {
       const univ = E.genBookUniverse(7, E.BOOK_SCENARIOS[0]);
