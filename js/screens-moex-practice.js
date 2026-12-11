@@ -351,15 +351,18 @@
   });
 
   const SEEDS8 = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
+  const X = window.Experiments;
+  // Пятый сценарий «не в духе метода»: ставка и залог спокойны, но остаток спреда не возвращается (reversion = 0).
+  const NOREV = { id: 'norev', name: X.MISSPEC_NAME, opts: { rate0: 0.10, rateEnd: 0.10, swapExtra: 0.02, reversion: 0 }, note: X.MISSPEC_NOTE };
   const s8 = { scen: 0 };
 
   Z.push({
     id: 'moex-verdict',
     title: 'Сравниваем результаты и проверяем допущения',
-    lead: 'Одна история может случайно оказаться удачной. Сравним варианты на 11 вымышленных историях каждого из четырёх сценариев.',
+    lead: 'Одна история может случайно оказаться удачной. Сравним варианты на 11 вымышленных историях каждого из пяти сценариев и посмотрим, насколько различаются итоги.',
     full: true,
     mount(el) {
-      const summary = E.MOEX_SCENARIOS.map((sc, i) => {
+      const summary = E.MOEX_SCENARIOS.concat([NOREV]).map((sc, i) => {
         const byMode = {};
         MODES.forEach((m) => { byMode[m.id] = { tot: 0, trades: 0, mc: 0, ddSum: 0, seeds: [] }; });
         SEEDS8.forEach((sd) => {
@@ -373,7 +376,7 @@
             byMode[m.id].seeds.push(bt.metrics.total);
           });
         });
-        return { scenario: SCENARIOS[i], byMode };
+        return { scenario: SCENARIOS[i] || NOREV, byMode };
       });
 
       el.innerHTML = `
@@ -392,7 +395,10 @@
           <h4>Итог каждой истории в выбранном сценарии</h4>
           <div class="btns" id="b8" style="margin:0 0 10px"></div>
           <table class="t" id="tab8det"></table>
+          <h4 style="margin:16px 0 6px">Разброс между историями и разница с базовой линией «По расчётным ценам»</h4>
+          <div id="spr8"></div>
         </div>
+        ${X.protocolBlock({ generator: 'вечный и квартальный контракт: общий уровень цены с блужданием, поправка на ставку и дивиденды и возвратный остаток (reversion = 0,28, noise = 1,55); в части историй добавляются отклонения последних сделок и период повышенного залога (genMoex в js/engine.js)', scenarios: SCENARIOS.map((x) => x.name).concat(['Не в духе метода: остаток спреда не возвращается (reversion = 0)']), same: 'одни и те же истории, окно 30 дней, вход на расстоянии 2, выход 0,4, стоп 3,6, срок до 30 дней, лимит средств 80 п. Модель исполнения и расходов у вариантов с двумя заявками и с биржевым спредом разная, это часть сравнения', baseline: '«По расчётным ценам»: обычный z-score по разнице расчётных цен, без вычитания переноса и дивидендов', split: 'пороги заданы заранее и не подбираются по этим историям; z-score на каждом дне использует только уже известные значения', extra: ['<b>Что не покрыто.</b> Сигнал и цена исполнения в этой модели относятся к одному дню расчёта (без задержки в один бар), поэтому итоги оптимистичнее, чем при общей схеме исполнения учебника.'] })}
         <h3 style="margin:24px 0 12px">Что проверить перед переходом к реальным данным</h3>
         <div class="cards">
           <div class="card"><h4>1. Что за контракты?</h4><p>Сверьте стоимость шага, количество, дату и тип исполнения по обеим позициям.</p></div>
@@ -415,12 +421,13 @@
         ).join('');
 
       const bEl = el.querySelector('#b8');
-      bEl.innerHTML = scenarioButtons();
+      bEl.innerHTML = scenarioButtons() + '<button class="b" data-i="' + SCENARIOS.length + '">' + NOREV.name + '</button>';
       bEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s8.scen = +b.dataset.i; drawDet8(); } });
 
       function drawDet8() {
         bEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === s8.scen));
         const row = summary[s8.scen];
+        el.querySelector('#spr8').innerHTML = X.spreadTable(MODES.map((m) => ({ id: m.id, name: m.name, vals: row.byMode[m.id].seeds })), 'raw_sp');
         el.querySelector('#tab8det').innerHTML =
           '<tr><th>Вариант</th>' + SEEDS8.map((sd) => '<th>#' + sd + '</th>').join('') + '<th>Сумма за 11 историй</th></tr>' +
           MODES.map((m) => {
