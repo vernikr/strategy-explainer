@@ -276,7 +276,7 @@
           <div style="overflow:auto"><table class="t" id="tab8"></table></div>
           <h4 style="margin:14px 0 6px">Порядок подключения методов</h4>
           <table class="t">
-            <tr><th>Эшелон</th><th>Инструменты учебника</th><th>Главный предохранитель</th></tr>
+            <tr><th>Шаг</th><th>Инструменты учебника</th><th>Главный предохранитель</th></tr>
             <tr><td style="color:${ME};font-weight:700">1. Сначала</td><td>Z-score, робастные медианы/EWMA, коинтеграция, календари и carry, издержки MOEX, Book и дробный Келли</td><td>Гейты ликвидности, целых лотов и 2× cost</td></tr>
             <tr><td style="color:${PRE};font-weight:700">2. Потом</td><td>Полосы OU/Бертрама, фильтр HMM, Meta-labeling и кривая выживаемости P(T ≤ H)</td><td>WFO с purging/embargo, плато ≥ 70%, DSR ≥ 0,95</td></tr>
             <tr><td style="color:${GOLD};font-weight:700">3. В последнюю очередь</td><td>Копулы Клейтона/Гамбеля/t, Mispricing Index, конформные интервалы скора</td><td>Минимум истории MinBTL и штраф downweighting</td></tr>
