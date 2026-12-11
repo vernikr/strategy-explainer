@@ -1506,6 +1506,148 @@ for (const sc of E.MOEX_SCENARIOS) {
   has('js/screens-diag-basics.js', 'между сменами стороны относительно медианы'); has('js/screens-diag-basics.js', 'Если смен меньше двух, значение не оценено');
 }
 
+// Формулы для воспроизведения (#101): каждая выписанная в главах формула пересчитана независимо и сверена с ядром.
+{
+  const fs = require('fs');
+  const src = (f) => fs.readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  const has = (f, str) => assert.ok(src(f).includes(str), f + ': нет «' + str + '»');
+  const rnd = E.mulberry32(11), gauss = () => { let a = 0; for (let i = 0; i < 12; i++) a += rnd(); return a - 6; };
+
+  // Калман: четыре строки цикла, выписанные матрично, совпадают с kalmanHedge на всей серии (g_a, g_β, ошибка, S_t).
+  {
+    const n = 40, x = [], y = [];
+    for (let t = 0; t < n; t++) { x.push(100 + 3 * Math.sin(t / 4) + gauss()); y.push(5 + 1.2 * x[t] + 0.8 * gauss()); }
+    const o = { qAlpha: 0.0001, qBeta: 0.0000035, obsVar: 3.2 };
+    const k = E.kalmanHedge(x, y, o);
+    let th = [y[0] - x[0], 1], P = [[16, 0], [0, 0.02]];
+    for (let t = 0; t < n; t++) {
+      P = [[P[0][0] + o.qAlpha, P[0][1]], [P[1][0], P[1][1] + o.qBeta]];            // 1. P_{t|t−1} = P + Q
+      const h = [1, x[t]];
+      const e = y[t] - th[0] - th[1] * x[t];                                          // 2. ошибка
+      const Ph = [P[0][0] * h[0] + P[0][1] * h[1], P[1][0] * h[0] + P[1][1] * h[1]];
+      const S = h[0] * Ph[0] + h[1] * Ph[1] + o.obsVar;                               //    S_t = h P hᵀ + r
+      const g = [Ph[0] / S, Ph[1] / S];                                               // 3. g_t = P hᵀ / S
+      th = [th[0] + g[0] * e, th[1] + g[1] * e];                                      // 4. θ ← θ + g e
+      P = [[P[0][0] - g[0] * Ph[0], P[0][1] - g[0] * Ph[1]], [P[1][0] - g[1] * Ph[0], P[1][1] - g[1] * Ph[1]]]; // (I − g h) P
+      close(k.innov[t], e, 1e-9); close(k.stdInnov[t], Math.sqrt(S), 1e-9);
+      close(k.gainA[t], g[0], 1e-9); close(k.gainB[t], g[1], 1e-9);
+      close(k.beta[t], th[1], 1e-9); close(k.alpha[t], th[0], 1e-9);
+    }
+  }
+
+  // ADF/DF: t_DF = b̂ / SE(b̂) из регрессии Δe на e_{t−1} с константой; φ = 1 + b.
+  {
+    const e = [0]; for (let t = 1; t < 120; t++) e.push(0.7 * e[t - 1] + gauss());
+    const d = E.dfTest(e);
+    const xs = e.slice(0, -1), ys = e.slice(1).map((v, i) => v - e[i]), m = xs.length;
+    const mx = xs.reduce((a, v) => a + v, 0) / m, my = ys.reduce((a, v) => a + v, 0) / m;
+    let sxx = 0, sxy = 0; xs.forEach((v, i) => { sxx += (v - mx) ** 2; sxy += (v - mx) * (ys[i] - my); });
+    const b = sxy / sxx, a = my - b * mx;
+    let rss = 0; xs.forEach((v, i) => { rss += (ys[i] - a - b * v) ** 2; });
+    const se = Math.sqrt(rss / (m - 2) / sxx);
+    close(d.b, b, 1e-9); close(d.tau, b / se, 1e-9);
+    close(d.halfLife, Math.log(0.5) / Math.log(1 + b), 1e-9);
+  }
+
+  // KPSS: η = Σ S_t² / (T² σ²_LR), окно Бартлетта L = ⌊4 (T/100)^¼⌋.
+  {
+    const z = []; let lvl = 0; for (let t = 0; t < 150; t++) { lvl += 0.05 * gauss(); z.push(lvl + gauss()); }
+    const T = z.length, mean = z.reduce((a, v) => a + v, 0) / T, eps = z.map((v) => v - mean);
+    let acc = 0, ss = 0; eps.forEach((v) => { acc += v; ss += acc * acc; });
+    const L = Math.max(1, Math.floor(4 * Math.pow(T / 100, 0.25)));
+    const gam = (l) => eps.reduce((a, v, t) => (t >= l ? a + v * eps[t - l] : a), 0) / T;
+    let lrv = gam(0); for (let l = 1; l <= L; l++) lrv += 2 * (1 - l / (L + 1)) * gam(l);
+    const kp = E.kpssTest(z);
+    assert.strictEqual(kp.bandwidth, L);
+    close(kp.stat, ss / (T * T) / lrv, 1e-12);
+    assert.strictEqual(E.kpssTest(z.slice(0, 11)).stat, null); // T < 12: «не оценено»
+  }
+
+  // Хёрст: наклон ln s(L) к ln L; у блуждания H ≈ 0,5, у шума около 0.
+  {
+    const w = [0]; for (let t = 1; t < 4000; t++) w.push(w[t - 1] + gauss());
+    const lags = [2, 4, 8, 16, 24], lx = lags.map(Math.log);
+    const ly = lags.map((L) => { let q = 0, c = 0; for (let i = L; i < w.length; i++) { q += (w[i] - w[i - L]) ** 2; c++; } return Math.log(Math.sqrt(q / c)); });
+    const mlx = lx.reduce((a, v) => a + v, 0) / 5, mly = ly.reduce((a, v) => a + v, 0) / 5;
+    const slope = lx.reduce((a, v, i) => a + (v - mlx) * (ly[i] - mly), 0) / lx.reduce((a, v) => a + (v - mlx) ** 2, 0);
+    close(E.hurstExp(w), slope, 1e-12);
+    assert.ok(Math.abs(E.hurstExp(w) - 0.5) < 0.08);
+    assert.strictEqual(E.hurstExp([1, 2, 3]), 0.5); // меньше двух лагов: 0,5
+  }
+
+  // PSR, SE(SR̂), SR₀(M), DSR: числа из главы «Валидация».
+  {
+    const p = E.calcPSR(1.5, 252, 0, 3, 0);
+    const sr = 1.5 / Math.sqrt(252), se = Math.sqrt((1 + sr * sr / 2) / 251);
+    close(se, 0.0633, 5e-5); close(p.z, sr / se, 1e-12); close(p.psr, E.normCdf(sr / se), 1e-12); close(p.psr, 0.93, 5e-3);
+    close(p.seAnn, se * Math.sqrt(252), 1e-12);
+    const p2 = E.calcPSR(1.2, 400, -0.4, 5.5, 0.5), sr2 = 1.2 / Math.sqrt(252), b2 = 0.5 / Math.sqrt(252);
+    close(p2.z, (sr2 - b2) / Math.sqrt((1 - -0.4 * sr2 + ((5.5 - 1) / 4) * sr2 * sr2) / 399), 1e-12); // со скошенностью и эксцессом
+    const gE = 0.5772156649015329, sr0 = (M, sd) => sd * ((1 - gE) * E.normInv(1 - 1 / M) + gE * E.normInv(1 - 1 / (M * Math.E)));
+    close(sr0(25, 0.55), E.expectedMaxSR(25, 0.55), 1e-12);
+    close(E.expectedMaxSR(25, 0.55), 1.10, 0.01); close(E.expectedMaxSR(80, 0.55), 1.35, 0.01);
+    assert.strictEqual(E.expectedMaxSR(1, 0.55), 0);
+    const d = E.calcDSR(1.5, 252, 0, 3, 25, 0.55);
+    close(d.dsr, E.calcPSR(1.5, 252, 0, 3, E.expectedMaxSR(25, 0.55)).psr, 1e-12); // DSR = PSR с планкой SR₀(M)
+    close(E.normCdf(1.645), 0.95, 1e-3);
+  }
+
+  // Каплан — Мейер: S(h) = Π (1 − d_j/n_j); пример из главы: 10 эпизодов → P(≤ 2) = 0,325; медиана «не оценена».
+  {
+    const eps = [{ holdBars: 1, converged: true }, { holdBars: 1, converged: false }, { holdBars: 2, converged: true }, { holdBars: 2, converged: true }];
+    for (let i = 0; i < 6; i++) eps.push({ holdBars: 30, converged: false });
+    const km = E.kaplanMeierSurvival(eps, { maxH: 5 });
+    close(km.convProb[0], 1 - 0.9, 1e-12); close(km.convProb[1], 1 - 0.9 * 0.75, 1e-12); close(km.convProb[1], 0.325, 1e-12);
+    assert.strictEqual(km.medianBars, null);
+    const half = E.kaplanMeierSurvival([{ holdBars: 1, converged: true }, { holdBars: 1, converged: true }, { holdBars: 3, converged: true }], { maxH: 5 });
+    assert.strictEqual(half.medianBars, 1);
+  }
+
+  // Копулы: ∂C/∂v — независимая запись формул, параметры из τ_K и хвосты.
+  {
+    const tau = 0.5, rho = Math.sin(Math.PI * tau / 2);
+    close(E.copulaParamFromTau('clayton', tau), 2, 1e-12); close(E.copulaParamFromTau('gumbel', tau), 2, 1e-12);
+    close(E.copulaParamFromTau('gaussian', tau), rho, 1e-12); close(E.copulaParamFromTau('student', tau), rho, 1e-12);
+    close(E.copulaParamFromTau('clayton', 0.99), E.copulaParamFromTau('clayton', 0.88), 1e-12); // τ_K ограничена [0,05; 0,88]
+    const u = 0.3, v = 0.6;
+    const th = 2, sumC = Math.pow(u, -th) + Math.pow(v, -th) - 1;
+    close(E.copulaH(u, v, 'clayton', th), Math.pow(v, -th - 1) * Math.pow(sumC, -1 - 1 / th), 1e-12);
+    close(E.copulaH(u, v, 'clayton', th), 0.100, 5e-4);
+    const w = Math.pow(-Math.log(u), th) + Math.pow(-Math.log(v), th), Cg = Math.exp(-Math.pow(w, 1 / th));
+    close(E.copulaH(u, v, 'gumbel', th), Cg * Math.pow(w, 1 / th - 1) * Math.pow(-Math.log(v), th - 1) / v, 1e-12);
+    close(E.copulaH(u, v, 'gaussian', rho), E.normCdf((E.normInv(u) - rho * E.normInv(v)) / Math.sqrt(1 - rho * rho)), 1e-12);
+    const tInv2 = (p) => 2 * (p - 0.5) / Math.sqrt(2 * p * (1 - p));                    // квантиль Стьюдента, ν = 2
+    const t3 = (x) => 0.5 + (1 / Math.PI) * (x / (Math.sqrt(3) * (1 + x * x / 3)) + Math.atan(x / Math.sqrt(3))); // ν = 3
+    close(E.copulaH(u, v, 'student', rho), t3((tInv2(u) - rho * tInv2(v)) / Math.sqrt((2 + tInv2(v) ** 2) * (1 - rho * rho) / 3)), 1e-12);
+    close(E.copulaTailDep('clayton', 2).lower, Math.pow(2, -0.5), 1e-12);
+    close(E.copulaTailDep('gumbel', 2).upper, 2 - Math.sqrt(2), 1e-12);
+    close(E.copulaTailDep('student', rho).lower, 2 * t3(-Math.sqrt(3 * (1 - rho) / (1 + rho))), 1e-12);
+    assert.strictEqual(E.copulaTailDep('gaussian', rho).lower, 0);
+  }
+
+  // Волю-адаптивные полосы: два EWMA — это GARCH с ω₀ = 0 и α + β = 1; множитель m = clip((σ_б/σ_д)^ω).
+  {
+    const sp = E.generate({ seed: 8 }).spread.slice(0, 120), vb = E.volAdaptiveBands(sp);
+    let vf = 1.5, vs = 1.5;
+    for (let t = 1; t < sp.length; t++) {
+      const r2 = (sp[t] - sp[t - 1]) ** 2; vf = 0.24 * r2 + 0.76 * vf; vs = 0.025 * r2 + 0.975 * vs;
+      const m = Math.max(0.65, Math.min(1.95, Math.pow(Math.sqrt(vf) / Math.sqrt(vs), 0.85)));
+      close(vb.mult[t], m, 1e-12); close(vb.entryBand[t], Math.round(1.75 * m * 100) / 100, 1e-12);
+      close(vb.exitBand[t], Math.round(0.30 * Math.min(1.25, m) * 100) / 100, 1e-12);
+    }
+  }
+
+  // Текст глав содержит те же формулы и числа.
+  has('js/screens-diag-basics.js', 'g_t = P_{t|t−1} · h_tᵀ ÷ S_t'); has('js/screens-diag-basics.js', 'Δe_t = a + b · e_{t−1} + Σᵢ₌₁ᵖ γᵢ · Δe_{t−i} + u_t');
+  has('js/screens-diag-basics.js', 'η = (Σₜ S_t²) ÷ (T² · σ̂²_LR)'); has('js/screens-diag-basics.js', 'ln s(L) = c + H · ln L');
+  has('js/screens-valid-basics.js', 'SE(SR̂)² = (1 − γ₃ · SR̂ + ((γ₄ − 1) ÷ 4) · SR̂²) ÷ (T − 1)'); has('js/screens-valid-basics.js', 'SR₀(M) = σ_SR · [(1 − γ_E)');
+  has('js/screens-valid-basics.js', 'PSR = Φ((SR̂ − SR*) ÷ SE(SR̂))'); has('js/screens-valid-basics.js', '1,645 стандартной ошибки');
+  has('js/screens-ml-basics.js', 'S(h) = Πⱼ₌₁ʰ (1 − d_j ÷ n_j)'); has('js/screens-ml-basics.js', 'S(2) = 0,675, P(схождение ≤ 2) = 0,325');
+  has('js/screens-regime-basics.js', '∂C(u, v) ÷ ∂v'); has('js/screens-regime-basics.js', 'λ_L = 2^(−1/θ)'); has('js/screens-regime-basics.js', '≈ 0,100');
+  has('js/screens-bands-basics.js', 'σ²_t = ω₀ + α · r²_{t−1} + β · σ²_{t−1}'); has('js/screens-bands-basics.js', 'В ядре GARCH не оценивается');
+  has('js/screens-notation.js', "['Φ, Φ⁻¹'"); has('js/screens-notation.js', "['γ₃, γ₄'"); has('js/screens-notation.js', "['γ_E'");
+}
+
 console.log('OK: все проверки пройдены');
 
 /* ============ Модуль «Паспорт и жизнь стратегии» (engine-eval) ============ */
