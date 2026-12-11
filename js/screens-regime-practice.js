@@ -1,9 +1,10 @@
 /* Режимы HMM и копулы, экраны 5–8: ручной шаг Байеса и условной копулы,
-   симулятор 4 схем, пошаговый инспектор дня и проверка на учебных данных 4×11 (#64, #49). */
+   симулятор 4 схем, пошаговый инспектор дня и проверка на учебных данных 5×11 по общему протоколу (#64, #49, #107). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, E = window.Engine, HV = window.HV;
   const Z = (window.RGSCREENS = window.RGSCREENS || []);
+  const X = window.Experiments;
   const ME = '#7ee0b5', SIM = '#f5a65b', BAD = '#ff6b6b', PRE = '#5aa9ff', GOLD = '#ffd166', PURP = '#c9b6ff';
   const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
   const pct = (v, d) => U.fmt(v * 100, d === undefined ? 0 : d) + '%';
@@ -370,15 +371,18 @@
 
   /* ---------- 8. Проверка на учебных данных 4 сценария × 11 историй ---------- */
   const SEEDS8 = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
+  // Пятый сценарий «не в духе метода»: спред — случайное блуждание, ни режимов, ни копульной связи, ни возврата.
+  const VSC = E.REGIME_SCENARIOS.concat([{ id: 'norev', name: X.MISSPEC_NAME, note: X.MISSPEC_NOTE + ' Режимов и хвостовой зависимости нет: сложные схемы тут могут лишь переторговать шум.', opts: { mode: 'no_reversion', cost: 0.45, copulaFamily: 'student', copulaWin: 60 } }]);
+  const BASE8 = 'naive_z';
   const s8 = { scen: 0 };
 
   Z.push({
     id: 'regime-verdict',
-    title: 'Проверка на учебных данных: 4 сценария × 11 историй и памятка границ',
-    lead: 'Проверим все четыре схемы на 44 учебных историях (4 сценария × 11 зёрен одного генератора — это не независимые наблюдения) — включая сценарий, где простая режимная модель заслуженно обыгрывает слишком тонкую копулу на короткой выборке.',
+    title: 'Проверка на учебных данных: 5 сценариев × 11 историй и памятка границ',
+    lead: 'Проверим все четыре схемы на 55 учебных историях (5 сценариев × 11 зёрен одного генератора — это не независимые наблюдения), с разбросом и сравнением с базовой линией «обычный Z-score», — включая сценарий, где простая режимная модель заслуженно обыгрывает слишком тонкую копулу на короткой выборке.',
     full: true,
     mount(el) {
-      const summary = E.REGIME_SCENARIOS.map((sc) => {
+      const summary = VSC.map((sc) => {
         const byMode = {};
         MODES.forEach((m) => { byMode[m.id] = { tot: 0, trades: 0, ddSum: 0, seeds: [] }; });
         SEEDS8.forEach((sd) => {
@@ -404,7 +408,10 @@
           <h4>Детализация по каждой из 11 историй выбранного сценария</h4>
           <div class="btns" id="b8" style="margin:0 0 10px"></div>
           <table class="t" id="tab8det"></table>
+          <h4 style="margin:16px 0 6px">Разброс между историями и разница с базовой линией «обычный Z-score»</h4>
+          <div id="tab8spr"></div>
         </div>
+        ${X.protocolBlock({ generator: 'две ноги: P₂ — случайное блуждание, спред P₁ − P₂ задаётся режимом: возврат AR(1) в спокойные дни, блуждание в шторм, дрейф при распаде; в сценарии с обвалами ноги связаны копулой Клейтона; параметры и издержки — в сценарии', scenarios: E.REGIME_SCENARIOS.map((x) => x.name).concat(['Не в духе метода: спред — случайное блуждание, режимов нет']), same: 'одни и те же ряды, окно признаков 45 дней, издержки сценария, стоп и исполнение по следующему бару', baseline: 'обычный z-score ±1,75σ по скользящему окну с теми же издержками и исполнением, без гейтов и копулы', split: 'параметры HMM и копулы (окно, семейство) заданы сценарием заранее и не подбираются по итогу; признаки на каждом баре используют только прошлое', extra: ['<b>Что не покрыто.</b> Генератор режимов — наш собственный: схемы HMM и копулы хорошо подходят к нему по построению. На реальных рядах режимы размыты, а копулу приходится оценивать по короткому окну.'] })}
         <h3 style="margin:24px 0 12px">Шесть выводов о режимах HMM и копулах</h3>
         <div class="cards">
           <div class="card"><h4>1. Распад бывает тихим</h4><p>Когда пара уходит в односторонний снос без роста шума, линейный Z-score теряет −703 п., а чистая копула — −645 п. Фильтр Гамильтона распознаёт снос и сохраняет +114 п.</p></div>
@@ -426,12 +433,13 @@
         ).join('');
 
       const bEl = el.querySelector('#b8');
-      bEl.innerHTML = E.REGIME_SCENARIOS.map((sc, i) => '<button class="b" data-i="' + i + '">' + sc.name + '</button>').join('');
+      bEl.innerHTML = VSC.map((sc, i) => '<button class="b" data-i="' + i + '">' + sc.name + '</button>').join('');
       bEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s8.scen = +b.dataset.i; drawDet8(); } });
 
       function drawDet8() {
         bEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === s8.scen));
         const row = summary[s8.scen];
+        el.querySelector('#tab8spr').innerHTML = X.spreadTable(MODES.map((m) => ({ id: m.id, name: m.name, vals: row.byMode[m.id].seeds })), BASE8);
         el.querySelector('#tab8det').innerHTML =
           '<tr><th>Схема</th>' + SEEDS8.map((sd) => '<th>#' + sd + '</th>').join('') + '<th>Сумма 11 ист.</th></tr>' +
           MODES.map((m) => {

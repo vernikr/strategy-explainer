@@ -3204,6 +3204,8 @@
         else st = 0;
       } else if (o.mode === 'clayton_tails') {
         st = t < 245 ? 0 : 2;
+      } else if (o.mode === 'no_reversion') {
+        st = 0;
       } else {
         st = ((t >= 105 && t <= 128) || (t >= 225 && t <= 248)) ? 1 : 0;
       }
@@ -3238,6 +3240,14 @@
         } else {
           sp = sp + (o.seed % 2 === 0 ? 0.66 : -0.66) + randn() * 1.0;
         }
+        execSpread[t] = sp;
+        spread[t] = sp;
+        legB[t] = b;
+        legA[t] = b + sp;
+      } else if (o.mode === 'no_reversion') {
+        // «Не в духе метода» (#107): спред — случайное блуждание, возвращаться не к чему; режимов и копульной зависимости нет.
+        b += randn();
+        sp = sp + randn() * 1.05;
         execSpread[t] = sp;
         spread[t] = sp;
         legB[t] = b;
