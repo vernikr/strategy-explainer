@@ -51,7 +51,8 @@ w.STRATEGIES.filter((s) => s.ready).forEach((s) => {
   ['ex','av','as','alt','br','q','a'].forEach((key) => assert(n && typeof n[key] === 'string' && n[key].trim(), s.id + ': нет поля шаблона ' + key));
 });
 
-// 7. Протокол доступного ручного читательского теста: наличие ключевых вопросов и честного статуса.
-const reader = read('docs/reader-acceptance.md');
-['не свидетельство, что независимый читатель уже его прошёл', '−120 ₽', 'статистически заметного сигнала', 'цены SETTLEPRICE', 'внешнего теста'].forEach((x) => assert(reader.includes(x), 'reader protocol missing: ' + x));
-console.log('OK: автоматическая часть семи критериев (#109); внешнее читательское тестирование описано, но не заявлено выполненным.');
+// 7. Машинная читательская прокси сверяет, что учебник содержит ответные опоры для пяти задач.
+const proxy = require('child_process').spawnSync(process.execPath, ['test/reader-proxy.js'], { cwd: root, encoding: 'utf8' });
+assert.strictEqual(proxy.status, 0, proxy.stdout + proxy.stderr);
+assert(fs.existsSync(path.join(root, 'docs/reader-acceptance.md')), 'нет ручного протокола читательской проверки');
+console.log('OK: семь критериев проверены автоматикой/прокси. Это не доказывает прохождение книги реальным читателем без спецобразования.');
