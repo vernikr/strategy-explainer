@@ -215,7 +215,7 @@
             '<div class="kpi"><div class="v" style="color:' + (Math.abs(remWind1) < 0.12 ? ME : SIM) + '">' + U.sgn(remWind1, 2) + '</div><div class="l">остаток Ветра 1</div><div class="e">цель: около 0,00</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + (Math.abs(remWind2) < 0.12 ? ME : BAD) + '">' + U.sgn(remWind2, 2) + '</div><div class="l">остаток Ветра 2</div><div class="e">цель: около 0,00</div></div>' +
             '<div class="kpi"><div class="v">' + f(sd, 2) + ' п.</div><div class="l">разброс σ корзины</div><div class="e">чем меньше, тем ровнее</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + (df && df.tau <= -3.74 ? ME : BAD) + '">' + (df ? f(df.tau, 2) : '—') + '</div><div class="l">τ-статистика</div><div class="e">порог 3 ног ≤ −3,74</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + (df && df.tau <= -3.74 ? ME : BAD) + '">' + (df ? f(df.tau, 2) : '—') + '</div><div class="l">t_DF-статистика</div><div class="e">порог 3 ног ≤ −3,74</div></div>' +
           '</div>';
 
         c2.render({

@@ -320,7 +320,7 @@
           '<div style="margin:6px 0 12px;display:flex;align-items:center;gap:10px">' + badgeHtml(ex.health) + '<span style="color:var(--muted)">Итоговый z-score сигнала: <b>' + U.sgn(ex.z) + 'σ</b></span></div>' +
           '<table class="t">' +
             '<tr><th>Датчик диагностики</th><th>Текущее число</th><th>Вердикт датчика</th></tr>' +
-            '<tr><td>Тест Дики — Фуллера (ADF τ)</td><td>' + f(sm.adfTau) + ' (порог ' + f(sm.adfCrit) + ')</td><td>' + (sm.adfPass ? '<span class="pos">✓ есть возврат</span>' : '<span class="neg">✗ слабый возврат</span>') + '</td></tr>' +
+            '<tr><td>Тест Дики — Фуллера (ADF t_DF)</td><td>' + f(sm.adfTau) + ' (порог ' + f(sm.adfCrit) + ')</td><td>' + (sm.adfPass ? '<span class="pos">✓ есть возврат</span>' : '<span class="neg">✗ слабый возврат</span>') + '</td></tr>' +
             '<tr><td>Зеркальный тест KPSS</td><td>' + f(sm.kpssStat, 3) + ' (порог 0,463)</td><td>' + (sm.kpssPass ? '<span class="pos">✓ уровень стабилен</span>' : '<span class="neg">✗ дрейф уровня.</span>') + '</td></tr>' +
             '<tr><td>Показатель Хёрста H</td><td><b>' + f(sm.hurst, 2) + '</b></td><td>' + (sm.hurst < 0.46 ? '<span class="pos">✓ возвратный ряд (&lt; 0,5)</span>' : '<span class="neg">✗ память тренда / RW</span>') + '</td></tr>' +
             '<tr><td>Счётчик разрыва CUSUM</td><td><b>' + f(ex.cusumScore) + '</b> (пороги 4,0 / 6,5)</td><td>' + (ex.cusumScore >= 6.5 ? '<span class="neg">✗ пробой разрыва.</span>' : ex.cusumScore >= 4.0 ? '<span style="color:' + GOLD + '">⚠ накоплен увод</span>' : '<span class="pos">✓ в норме</span>') + '</td></tr>' +

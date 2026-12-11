@@ -210,7 +210,7 @@
       <h3>Почему ${T('adf_kpss_matrix', 'ADF и KPSS работают в паре')}</h3>
       <p>Два теста смотрят на ряд с противоположных берегов:</p>
       <ul>
-        <li><b>ADF</b> (расширенный лагами тест Дики — Фуллера) по умолчанию считает ряд <i>случайным блужданием</i> и ищет улики в пользу возврата: для <b>заранее фиксированного ряда</b> нужно <code>τ ≤ −2,88</code>, а если наклон <code>β</code> подбирался регрессией на этом же куске истории — строгий порог Маккиннона <code>τ ≤ −3,34</code> (см. <a href="#coint/3" style="color:var(--accent)">главу «Коинтеграция»</a>).</li>
+        <li><b>ADF</b> (расширенный лагами тест Дики — Фуллера) по умолчанию считает ряд <i>случайным блужданием</i> и ищет улики в пользу возврата: для <b>заранее фиксированного ряда</b> нужно <code>t_DF ≤ −2,88</code>, а если наклон <code>β</code> подбирался регрессией на этом же куске истории — строгий порог Маккиннона <code>t_DF ≤ −3,34</code> (см. <a href="#coint/3" style="color:var(--accent)">главу «Коинтеграция»</a>).</li>
         <li><b>${T('kpss_test', 'Зеркальный тест KPSS')}</b> по умолчанию считает ряд <i>стационарным</i> и ищет улики развала или дрейфа (нужно <code>KPSS ≤ 0,463</code>).</li>
       </ul>
       <p>Третий независимый взгляд — ${T('hurst_exp', 'показатель Хёрста')} <code>H ∈ (0, 1)</code>: при <code>H &lt; 0,5</code> ряд тянется назад к среднему, при <code>H ≈ 0,5</code> блуждает наугад, а при <code>H &gt; 0,5</code> разгоняется по тренду (не путайте с буквой <code>H</code> в главе ML, где <code>H</code> обозначает горизонт удержания в днях).</p>
@@ -266,7 +266,7 @@
 
         el.querySelector('#k3').innerHTML =
           '<div class="kpis">' +
-            '<div class="kpi"><div class="v" style="color:' + (sm.adfPass ? ME : BAD) + '">' + f(sm.adfTau) + '</div><div class="l">ADF τ (порог ' + f(sm.adfCrit) + ')</div><div class="e">' + (sm.adfPass ? 'отверг блуждание' : 'не отверг блуждание') + '</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + (sm.adfPass ? ME : BAD) + '">' + f(sm.adfTau) + '</div><div class="l">ADF t_DF (порог ' + f(sm.adfCrit) + ')</div><div class="e">' + (sm.adfPass ? 'отверг блуждание' : 'не отверг блуждание') + '</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + (sm.kpssPass ? ME : BAD) + '">' + f(sm.kpssStat, 3) + '</div><div class="l">KPSS (порог 0,463)</div><div class="e">' + (sm.kpssPass ? 'уровень стабилен' : 'уровень уплыл.') + '</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + (sm.hurst < 0.46 ? ME : BAD) + '">' + f(sm.hurst, 2) + '</div><div class="l">Показатель Хёрста H</div><div class="e">' + (sm.hurst < 0.46 ? 'возвратный (< 0,5)' : 'блуждание / тренд') + '</div></div>' +
           '</div>';
@@ -274,10 +274,10 @@
         const cell = (vKey, title, desc) => '<td style="' + (sm.verdict === vKey ? 'background:var(--panel-2);outline:2px solid ' + (vKey === 'confirmed' ? ME : vKey === 'random_walk' ? BAD : GOLD) : 'opacity:0.65') + '"><b>' + title + '</b><br><span style="font-size:13px;color:var(--muted)">' + desc + '</span></td>';
         el.querySelector('#mat3').innerHTML =
           '<tr><th>Матрица решений</th><th>KPSS ≤ 0,463 (уровень ровный)</th><th>KPSS &gt; 0,463 (уровень уплывает)</th></tr>' +
-          '<tr><td><b>ADF τ ≤ порога</b><br><span style="font-size:13px;color:var(--muted)">есть возврат</span></td>' +
+          '<tr><td><b>ADF t_DF ≤ порога</b><br><span style="font-size:13px;color:var(--muted)">есть возврат</span></td>' +
             cell('confirmed', '✓ Подтверждённая стационарность', 'Оба теста за нас — зелёный свет для торговли') +
             cell('structural_break', '⚠ Скрытый сдвиг / ступенька', 'Локально дёргается назад, но средний уровень сполз.') + '</tr>' +
-          '<tr><td><b>ADF τ &gt; порога</b><br><span style="font-size:13px;color:var(--muted)">нет сил отвергнуть RW</span></td>' +
+          '<tr><td><b>ADF t_DF &gt; порога</b><br><span style="font-size:13px;color:var(--muted)">нет сил отвергнуть RW</span></td>' +
             cell('low_power', '◔ Мало данных / медленный возврат', 'KPSS спокоен, но выборка слишком коротка для ADF') +
             cell('random_walk', '✗ Чистое блуждание / тренд', 'Оба теста против — торговать возврат запрещено.') + '</tr>';
 

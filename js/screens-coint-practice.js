@@ -49,7 +49,7 @@
         <div class="cols"><div class="text">
           <p>Когда порог теста настроен на 5%, это значит: если дать ему <b>абсолютно несвязанную случайную пару</b>, он ошибётся в среднем 1 раз из 20 (${T('false_positive', 'ложное срабатывание')}). Пока вы проверяете одну осмысленную пару — скажем, две марки нефти — риск невелик.</p>
           <p>Но компьютер позволяет за секунду сравнить каждый инструмент с каждым. Из набора инструментов получается <b>K × (K − 1) ÷ 2</b> возможных пар. Уже у 30 фьючерсов это <b>435 пар</b>. Если связи нет ни у одной из них, порог 5% радостно найдёт около <b>22 «коинтегрированных» пар-призраков</b>!</p>
-          <div class="note warn"><b>Золотое правило отбора пар.</b> Статистический тест — это <i>второй</i> фильтр, а не первый. Сначала спрашиваем: «почему эти два актива обязаны сходиться экономически?» (одно сырьё, одна компания, связанная цепочка производства). И только для экономически понятных пар запускаем расчёт τ и ${T('reversion_half', 'полувозврата t½')}.</div>
+          <div class="note warn"><b>Золотое правило отбора пар.</b> Статистический тест — это <i>второй</i> фильтр, а не первый. Сначала спрашиваем: «почему эти два актива обязаны сходиться экономически?» (одно сырьё, одна компания, связанная цепочка производства). И только для экономически понятных пар запускаем расчёт t_DF и ${T('reversion_half', 'полувозврата t½')}.</div>
         </div><div>
           <div class="viz">
             <h4>Калькулятор «охотника за парами»</h4>
@@ -61,7 +61,7 @@
 
       const RULES = [
         ['Наивно: R² цен ≥ 0,80', (c) => c.r2 !== null && c.r2 >= 0.8],
-        ['Коинтеграция: τ ≤ порог 5%', (c) => c.passed],
+        ['Коинтеграция: t_DF ≤ порог 5%', (c) => c.passed],
         ['Коинтеграция + быстрый t½', (c) => c.passed && c.halfLife !== null && c.halfLife <= s5.maxHL]
       ];
       const rulesEl = el.querySelector('#rules'), baskEl = el.querySelector('#baskets');
@@ -95,7 +95,7 @@
         const cur = rowsData[s5.sel];
         if (!cur) return;
         el.querySelector('#ptitle').textContent = cur.p.name + ' (' + cur.p.kindLabel + ')';
-        el.querySelector('#pcap').innerHTML = 'На отборе (дни 1–' + SPLIT + '): β̂ = <b>' + f(cur.ct.k) + '</b>, R² = <b>' + f(cur.ct.r2) + '</b>, τ = <b>' + f(cur.ct.tau) + '</b> (порог ' + f(cur.ct.crit5) + '), t½ = <b>' + (cur.ct.halfLife === null ? '∞' : f(cur.ct.halfLife, 1) + ' дн.') + '</b>. Синяя полоса слева — участок отбора, справа — будущее.';
+        el.querySelector('#pcap').innerHTML = 'На отборе (дни 1–' + SPLIT + '): β̂ = <b>' + f(cur.ct.k) + '</b>, R² = <b>' + f(cur.ct.r2) + '</b>, t_DF = <b>' + f(cur.ct.tau) + '</b> (порог ' + f(cur.ct.crit5) + '), t½ = <b>' + (cur.ct.halfLife === null ? '∞' : f(cur.ct.halfLife, 1) + ' дн.') + '</b>. Синяя полоса слева — участок отбора, справа — будущее.';
         c1.render({
           n: 320,
           series: [{ data: cur.resAll, color: cur.picked ? ME : SIM, width: 1.7 }],
@@ -138,7 +138,7 @@
         el.querySelector('#sum').innerHTML = 'Правило «<b>' + RULES[s5.rule][0] + '</b>» отобрало <b>' + nPick + ' из 16</b> пар: среди них действительно с возвратом в будущем <b>' + nReal + '</b>, а ловушек (без поводка или со сломом после отбора) — <b>' + nFake + '</b>. Если торговать все отобранные пары равными долями на днях ' + (SPLIT + 1) + '–320: сделок <b>' + tr + '</b>, суммарный итог ' + col(tot, 1) + ' п., сумма макс. просадок <b>' + f(-dd, 1) + '</b> п. Нажмите на любую строку таблицы, чтобы увидеть график пары.';
 
         el.querySelector('#tab').innerHTML =
-          '<tr><th>Пара (истинная природа — скрыта в жизни)</th><th>R²</th><th>τ</th><th>t½</th><th>Сито</th><th>Будущее, п.</th></tr>' +
+          '<tr><th>Пара (истинная природа — скрыта в жизни)</th><th>R²</th><th>t_DF</th><th>t½</th><th>Сито</th><th>Будущее, п.</th></tr>' +
           rowsData.map((r, i) => '<tr class="click' + (i === s5.sel ? ' sel' : '') + '" data-i="' + i + '">' +
             '<td><b>' + r.p.name + '</b><br><span style="font-size:12px;color:var(--muted)">' + r.p.kindLabel + '</span></td>' +
             '<td>' + f(r.ct.r2, 2) + '</td>' +
@@ -166,7 +166,7 @@
         const K = s5.assets, pairs = (K * (K - 1)) / 2;
         const f10 = pairs * 0.10, f5 = pairs * 0.05, f1 = pairs * 0.01;
         el.querySelector('#mtab').innerHTML =
-          '<tr><th>Строгость порога</th><th>Примерный порог τ</th><th>Ожидаемо «пройдут» случайно из ' + pairs + ' пустых пар</th></tr>' +
+          '<tr><th>Строгость порога</th><th>Примерный порог t_DF</th><th>Ожидаемо «пройдут» случайно из ' + pairs + ' пустых пар</th></tr>' +
           '<tr><td>Мягкий (10%)</td><td>≈ −3,06</td><td><b>' + f(f10, 1) + '</b> пустых пар</td></tr>' +
           '<tr><td>Стандартный (5%)</td><td>≈ −3,36</td><td><b>' + f(f5, 1) + '</b> пустых пар</td></tr>' +
           '<tr><td>Строгий (1%)</td><td>≈ −3,94</td><td><b>' + f(f1, 1) + '</b> пустых пар</td></tr>';
@@ -188,8 +188,8 @@
     text: () => `
       <h3>Два способа встроить проверку</h3>
       <ol>
-        <li><b>Отбор на старте (один раз).</b> На первых Wсв днях считаем ${T('tau_stat', 'τ-статистику')}. Если τ левее порога — дальше торгуем пару обычным динамическим хеджем; если правее — вообще не трогаем её.</li>
-        <li><b>Скользящий светофор (каждый день).</b> Перед каждым новым входом проверяем коинтеграцию по последним Wсв дням. Если τ ≤ порога — горит <span class="pill go">зелёный свет</span>, сигнал z открывает сделку. Если τ поднялась правее порога — горит <span class="pill stop">красный свет</span>: спред может сколько угодно пробивать ±2σ, но <b>новые сделки не открываются</b> (серые кружки ○ на графике справа).</li>
+        <li><b>Отбор на старте (один раз).</b> На первых Wсв днях считаем ${T('tau_stat', 't_DF-статистику')}. Если t_DF левее порога — дальше торгуем пару обычным динамическим хеджем; если правее — вообще не трогаем её.</li>
+        <li><b>Скользящий светофор (каждый день).</b> Перед каждым новым входом проверяем коинтеграцию по последним Wсв дням. Если t_DF ≤ порога — горит <span class="pill go">зелёный свет</span>, сигнал z открывает сделку. Если t_DF поднялась правее порога — горит <span class="pill stop">красный свет</span>: спред может сколько угодно пробивать ±2σ, но <b>новые сделки не открываются</b> (серые кружки ○ на графике справа).</li>
       </ol>
       <h3>Важная деталь: выход никогда не блокируется.</h3>
       <p>Если позиция уже была открыта при зелёном свете, а затем светофор покраснел, правила закрытия (цель по возврату, ${T('stop', 'стоп-лосс')}, лимит времени) продолжают работать штатно. Блокировать выход было бы катастрофой: это оставило бы вас запертым в расходящейся позиции.</p>
@@ -220,7 +220,7 @@
           <div id="c1"></div>
         </div>
         <div class="viz">
-          <h4>τ-статистика по скользящему окну Wсв (зелёные зоны — вход разрешён)</h4>
+          <h4>t_DF-статистика по скользящему окну Wсв (зелёные зоны — вход разрешён)</h4>
           <div id="c2"></div>
         </div>
         <div class="viz">
@@ -247,7 +247,7 @@
         onInput: (v) => { s6.cointWin = v; draw(); }
       });
       HV.slider(cctl, {
-        label: 'Порог светофора для τ', min: -4.2, max: -2.4, step: 0.1, value: s6.tauMax,
+        label: 'Порог светофора для t_DF', min: -4.2, max: -2.4, step: 0.1, value: s6.tauMax,
         fmt: (v) => f(v, 2),
         hint: 'Левее (например, −3,8) — строже фильтр; правее (−2,8) — мягче, больше ложных входов.',
         onInput: (v) => { s6.tauMax = v; draw(); }
@@ -259,7 +259,7 @@
         tip: (i) => (rRoll.z[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>z-score: <b>' + f(rRoll.z[i]) + '</b>' + (rRoll.blocked[i] ? '<br><span style="color:#ffd166">вход заблокирован светофором</span>' : ''))
       });
       const c2 = A.mkChart(el.querySelector('#c2'), 165, {
-        tip: (i) => (rRoll.coint.tau[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>τ: <b>' + f(rRoll.coint.tau[i], 2) + '</b> (порог ' + f(s6.tauMax, 2) + ')<br>светофор: ' + (rRoll.coint.ok[i] ? '<span class="pos">зелёный</span>' : '<span class="neg">красный</span>'))
+        tip: (i) => (rRoll.coint.tau[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>t_DF: <b>' + f(rRoll.coint.tau[i], 2) + '</b> (порог ' + f(s6.tauMax, 2) + ')<br>светофор: ' + (rRoll.coint.ok[i] ? '<span class="pos">зелёный</span>' : '<span class="neg">красный</span>'))
       });
       const c3 = A.mkChart(el.querySelector('#c3'), 180, {
         tip: (i) => '<b>День ' + (i + 1) + '</b><br>без проверки: ' + f(rNo.equity[i]) + '<br>отбор на старте: ' + f(rPre.equity[i]) + '<br>скользящий: ' + f(rRoll.equity[i])
@@ -293,7 +293,7 @@
         c2.render({
           n,
           series: [{ data: rRoll.coint.tau, color: ME, width: 2 }],
-          hlines: [{ y: s6.tauMax, color: GOLD, label: 'порог τ = ' + f(s6.tauMax, 2), dash: [6, 4] }, { y: 0, color: '#ffffff33', dash: [] }],
+          hlines: [{ y: s6.tauMax, color: GOLD, label: 'порог t_DF = ' + f(s6.tauMax, 2), dash: [6, 4] }, { y: 0, color: '#ffffff33', dash: [] }],
           spans: greenSpans(rRoll.coint.ok),
           yMin: -6.5, yMax: 1
         });
@@ -309,7 +309,7 @@
         });
 
         const nBlocked = rRoll.blocked.filter(Boolean).length;
-        const preBadge = rPre.prescreen.filterOk ? '<span class="pos">прошла (τ = ' + f(rPre.prescreen.tau, 2) + ')</span>' : '<span class="neg">отсеяна (τ = ' + f(rPre.prescreen.tau, 2) + ')</span>';
+        const preBadge = rPre.prescreen.filterOk ? '<span class="pos">прошла (t_DF = ' + f(rPre.prescreen.tau, 2) + ')</span>' : '<span class="neg">отсеяна (t_DF = ' + f(rPre.prescreen.tau, 2) + ')</span>';
         el.querySelector('#tab').innerHTML =
           '<tr><th>Режим (дни ' + (M + 1) + '–' + n + ')</th><th>Сделок</th><th>Отклонено сигналов входа</th><th>Итог, п.</th><th>Макс. просадка</th><th>Примечание</th></tr>' +
           '<tr><td style="color:' + SIM + '">Хедж без проверки</td><td>' + rNo.metrics.count + '</td><td>0</td><td>' + col(rNo.metrics.total) + '</td><td>' + f(-rNo.metrics.maxDD, 1) + '</td><td>торгует любой сигнал z</td></tr>' +
@@ -347,7 +347,7 @@
           </div>
           <div>
             <div class="viz"><h4>Окно проверки Wсв: вчерашний остаток e<sub>t−1</sub> и шаг Δe<sub>t</sub></h4><p class="cap">Жёлтая точка — сегодняшний переход. Прямая показывает наклон возврата b.</p><div id="sc"></div></div>
-            <div class="viz"><h4>Светофор коинтеграции: τ-статистика и порог</h4><div id="c1"></div></div>
+            <div class="viz"><h4>Светофор коинтеграции: t_DF-статистика и порог</h4><div id="c1"></div></div>
             <div class="viz"><h4>Z-score на окне W (кружки ○ — заблокированные светофором входы)</h4><div id="c2"></div></div>
             <div class="viz"><h4>Последние переходы остатка в окне проверки Wсв</h4><div class="scroll" style="max-height:290px"><table class="t" id="win"></table></div></div>
           </div>
@@ -365,14 +365,14 @@
       const cctl = el.querySelector('#cctl');
       cctl.className = 'controls';
       HV.slider(cctl, { label: 'Окно проверки Wсв', min: 60, max: 150, step: 10, value: s7.cointWin, fmt: (v) => f(v, 0) + ' дн.', hint: 'Окно теста коинтеграции.', onInput: (v) => { s7.cointWin = v; draw(); } });
-      HV.slider(cctl, { label: 'Порог τ', min: -4.2, max: -2.4, step: 0.1, value: s7.tauMax, fmt: (v) => f(v, 2), hint: 'Граница зелёного света.', onInput: (v) => { s7.tauMax = v; draw(); } });
+      HV.slider(cctl, { label: 'Порог t_DF', min: -4.2, max: -2.4, step: 0.1, value: s7.tauMax, fmt: (v) => f(v, 2), hint: 'Граница зелёного света.', onInput: (v) => { s7.tauMax = v; draw(); } });
       A.controls(el.querySelector('#ctl'), [S.n, S.entryZ, S.exitZ, S.stopZ, S.stopOn, S.cost], draw);
 
       let d, r;
       const n = 320;
       const day = el.querySelector('#day');
       day.min = 1; day.max = n; day.step = 1;
-      const c1 = A.mkChart(el.querySelector('#c1'), 155, { onClick: (i) => { s7.day = i; draw(); }, tip: (i) => (r.coint.tau[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>τ: <b>' + f(r.coint.tau[i], 2) + '</b>') });
+      const c1 = A.mkChart(el.querySelector('#c1'), 155, { onClick: (i) => { s7.day = i; draw(); }, tip: (i) => (r.coint.tau[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>t_DF: <b>' + f(r.coint.tau[i], 2) + '</b>') });
       const c2 = A.mkChart(el.querySelector('#c2'), 175, { onClick: (i) => { s7.day = i; draw(); }, tip: (i) => (r.z[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>z-score: <b>' + f(r.z[i], 2) + '</b>') });
 
       const minBar = () => Math.max(s7.cointWin, A.state.params.n) - 1;
@@ -418,14 +418,14 @@
           const dirTxt = r.blocked[t].dir === 1 ? 'лонг спреда' : 'шорт спреда';
           dec = {
             cls: 'close',
-            html: '<p>z = <b>' + f(hg.z, 2) + '</b> пересёк порог входа (±' + f(p.entryZ) + ') для сделки «' + dirTxt + '».</p><p><b>Решение: ВХОД ЗАБЛОКИРОВАН</b> — светофор коинтеграции красный (τ = ' + f(ct.tau, 2) + ' правее порога ' + f(s7.tauMax, 2) + '). Остаёмся вне рынка.</p>'
+            html: '<p>z = <b>' + f(hg.z, 2) + '</b> пересёк порог входа (±' + f(p.entryZ) + ') для сделки «' + dirTxt + '».</p><p><b>Решение: ВХОД ЗАБЛОКИРОВАН</b> — светофор коинтеграции красный (t_DF = ' + f(ct.tau, 2) + ' правее порога ' + f(s7.tauMax, 2) + '). Остаёмся вне рынка.</p>'
           };
         }
 
         el.querySelector('#steps').innerHTML =
           row(1, 'Окно проверки связи Wсв', 'Дни с ' + (t - M + 2) + '-го по ' + (t + 1) + '-й (' + M + ' дн.). Проводим регрессию A ≈ c + β̂·P₂ и берём остатки e.', 'k(Wсв) = ' + f(ct.k, 3) + ',  c = ' + f(ct.alpha, 2) + ',  R² = ' + f(ct.r2, 2)) +
-          row(2, 'Регрессия возврата Δe на вчерашний остаток', 'По ' + ct.m + ' переходам: Σ(e<sub>вчера</sub> − ē)² = ' + f(ct.sxx, 1) + ', Σ произведений = ' + f(ct.sxy, 1) + '.', 'b = ' + f(ct.b, 3) + ',  se(b) = ' + f(ct.se, 3) + ',  t½ = ' + (ct.halfLife === null ? '∞' : f(ct.halfLife, 1) + ' дн.')) +
-          row(3, 'τ-статистика и светофор', 'Делим b на se(b) и сравниваем с порогом ' + f(s7.tauMax, 2) + '.', 'τ = ' + f(ct.b, 3) + ' ÷ ' + f(ct.se, 3) + ' = <b>' + f(ct.tau, 2) + '</b> → ' + (ex.ok ? '<span class="pos">ЗЕЛЁНЫЙ СВЕТ (связь подтверждена)</span>' : '<span class="neg">КРАСНЫЙ СВЕТ (новые входы закрыты)</span>')) +
+          row(2, 'Регрессия возврата Δe на вчерашний остаток', 'По ' + ct.m + ' переходам: Σ(e<sub>вчера</sub> − ē)² = ' + f(ct.sxx, 1) + ', Σ произведений = ' + f(ct.sxy, 1) + '.', 'b = ' + f(ct.b, 3) + ',  SE(b) = ' + f(ct.se, 3) + ',  t½ = ' + (ct.halfLife === null ? '∞' : f(ct.halfLife, 1) + ' дн.')) +
+          row(3, 't_DF-статистика и светофор', 'Делим b на SE(b) и сравниваем с порогом ' + f(s7.tauMax, 2) + '.', 't_DF = ' + f(ct.b, 3) + ' ÷ ' + f(ct.se, 3) + ' = <b>' + f(ct.tau, 2) + '</b> → ' + (ex.ok ? '<span class="pos">ЗЕЛЁНЫЙ СВЕТ (связь подтверждена)</span>' : '<span class="neg">КРАСНЫЙ СВЕТ (новые входы закрыты)</span>')) +
           row(4, 'Окно сигнала W и свежий спред', 'Последние W = ' + N + ' дн. (дни ' + (t - N + 2) + '–' + (t + 1) + '): свежий β̂ = ' + f(hg.k, 3) + ', сегодняшний спред P₁ − β̂·P₂ = ' + f(hg.value, 2) + '.', 'среднее = ' + f(hg.mean, 2) + ',  σ = ' + f(hg.std, 2) + ',  <b>z = ' + f(hg.z, 2) + '</b>') +
           '<div class="row"><div class="n">5</div><div><b>Итоговое решение</b><div class="decision ' + dec.cls + '">' + dec.html + '</div></div></div>';
 
@@ -525,7 +525,7 @@
         <div class="viz" style="margin-top:22px">
           <h4>Чек-лист: пять вопросов перед торговлей пары по коинтеграции</h4>
           <ol style="margin:8px 0 0;padding-left:22px;max-width:980px">
-            <li><b>Есть ли понятная экономическая связь?</b> Если два фьючерса никак не связаны в реальной экономике, красивый τ почти наверняка — результат ${T('multiple_testing', 'случайного перебора')}.</li>
+            <li><b>Есть ли понятная экономическая связь?</b> Если два фьючерса никак не связаны в реальной экономике, красивый t_DF почти наверняка — результат ${T('multiple_testing', 'случайного перебора')}.</li>
             <li><b>Хватает ли длины окна Wсв относительно полувозврата t½?</b> Окно проверки должно вмещать хотя бы 6–10 периодов ${T('reversion_half', 'полувозврата')}: пару с t½ = 15 дней бессмысленно проверять окном в 40 дней.</li>
             <li><b>Используете ли вы правильный порог?</b> Для остатков регрессии двух цен нужен порог ${T('engle_granger', 'Энгла — Грейнджера')} (около −3,34 для 5%, а при массовом отборе пар — −3,90 для 1%), а не обычные «−2 ошибки».</li>
             <li><b>Что защищает открытую сделку, если связь порвётся сегодня?</b> Тест смотрит только в прошлое и реагирует на слом с опозданием. Внутри открытой позиции защищают лишь ${T('stop', 'стоп-лосс')} и ограничение размера позиции.</li>
@@ -540,7 +540,7 @@
       const cctl = el.querySelector('#cctl');
       cctl.className = 'controls';
       HV.slider(cctl, { label: 'Окно проверки связи Wсв', min: 60, max: 160, step: 10, value: s8.cointWin, fmt: (v) => f(v, 0) + ' дн.', hint: 'Дни 1..M идут на стартовую проверку; торговля сравнивается на днях (Wсв+1)..320.', onInput: (v) => { s8.cointWin = v; drawTable(); } });
-      HV.slider(cctl, { label: 'Порог τ', min: -4.2, max: -2.4, step: 0.1, value: s8.tauMax, fmt: (v) => f(v, 2), hint: 'Порог Энгла — Грейнджера для 5% равен около −3,39.', onInput: (v) => { s8.tauMax = v; drawTable(); } });
+      HV.slider(cctl, { label: 'Порог t_DF', min: -4.2, max: -2.4, step: 0.1, value: s8.tauMax, fmt: (v) => f(v, 2), hint: 'Порог Энгла — Грейнджера для 5% равен около −3,39.', onInput: (v) => { s8.tauMax = v; drawTable(); } });
       A.controls(el.querySelector('#ctl'), [S.n, S.entryZ, S.exitZ, S.stopZ, S.stopOn, S.cost], drawTable);
 
       const MODES = [['n', 'Хедж без проверки', SIM], ['p', 'Отбор на старте', PRE], ['r', 'Скользящий светофор', ME]];

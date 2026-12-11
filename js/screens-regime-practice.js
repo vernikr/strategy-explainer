@@ -107,7 +107,7 @@
         const hC = E.copulaH(cs.u, cs.v, 'clayton', pClay);
 
         el.querySelector('#tab5cop').innerHTML =
-          '<tr><th>Семейство копулы (τ = ' + f(cs.tau) + ')</th><th>Параметр</th><th>Ранги дня (u; v)</th><th>Условная h₁ = P(U ≤ u | V = v)</th><th>Трактовка перекоса (h₁ − 50%)</th></tr>' +
+          '<tr><th>Семейство копулы (τ_K = ' + f(cs.tau) + ')</th><th>Параметр</th><th>Ранги дня (u; v)</th><th>Условная h₁ = P(U ≤ u | V = v)</th><th>Трактовка перекоса (h₁ − 50%)</th></tr>' +
           '<tr><td>Гауссова (без хвостов)</td><td>ρ = ' + f(pGauss) + '</td><td>(' + pct(cs.u, 0) + '; ' + pct(cs.v, 0) + ')</td><td><b>' + pct(hG, 1) + '</b></td><td>' + col((hG - 0.5) * 100, 1) + ' п.п.</td></tr>' +
           '<tr><td><b style="color:' + ME + '">Клейтона (нижний хвост)</b></td><td>θ = ' + f(pClay) + '</td><td>(' + pct(cs.u, 0) + '; ' + pct(cs.v, 0) + ')</td><td><b>' + pct(hC, 1) + '</b></td><td>' + col((hC - 0.5) * 100, 1) + ' п.п.</td></tr>';
 
@@ -357,7 +357,7 @@
           '<h4>Паспорт копулы и сигнала MI на вечер дня #' + (s7.day + 1) + '</h4>' +
           '<table class="t">' +
             '<tr><th>Величина</th><th>Значение</th><th>Пояснение</th></tr>' +
-            '<tr><td>Семейство и ранговая связь τ</td><td><b>' + ex.family + '</b> · τ = <b>' + f(ex.tau) + '</b></td><td>параметр = ' + f(ex.param) + '</td></tr>' +
+            '<tr><td>Семейство и ранговая связь τ_K</td><td><b>' + ex.family + '</b> · τ_K = <b>' + f(ex.tau) + '</b></td><td>параметр = ' + f(ex.param) + '</td></tr>' +
             '<tr><td>Хвостовая зависимость (λ_L / λ_U)</td><td><span style="color:' + BAD + '">λ_L = ' + pct(ex.tails.lower, 0) + '</span> · <span style="color:' + ME + '">λ_U = ' + pct(ex.tails.upper, 0) + '</span></td><td>сцепка в обвалах и ралли</td></tr>' +
             '<tr><td>Ранги шагов ног (u; v)</td><td>u = <b>' + pct(ex.u, 0) + '</b> · v = <b>' + pct(ex.v, 0) + '</b></td><td>условные h₁ = ' + pct(ex.h12, 0) + ', h₂ = ' + pct(ex.h21, 0) + '</td></tr>' +
             '<tr><td>Ранговый квантиль уровня спреда</td><td><b>' + pct(ex.rankSpread, 0) + '</b></td><td>не слепнет от прошлых шпилей</td></tr>' +

@@ -68,6 +68,12 @@ fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-.*\.js$/.test(f)).
   if (/T½|ln\(1 \+ φ\)|<(?:b|code)>s = /.test(src)) fail(f + ': старое обозначение силы возврата');
 });
 
+/* обозначения (#113): t_DF вместо τ у теста Дики — Фуллера (τ только с индексом K у Кендалла), η вместо σ_ш, SE вместо se */
+fs.readdirSync(path.join(root, 'js')).filter((f) => /\.js$/.test(f)).forEach((f) => {
+  const src = fs.readFileSync(path.join(root, 'js', f), 'utf8');
+  if (/τ(?!_K)/.test(src) || /σ_ш|σ<sub>ш|σ_ou|σ_eq|\bse\(b\)|«тау»/.test(src)) fail(f + ': старое обозначение статистик (τ, σ_ш, se)');
+});
+
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');
