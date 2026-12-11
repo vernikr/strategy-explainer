@@ -3,7 +3,10 @@
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, S = window.SPECS, HV = window.HV;
   const Z = (window.HSCREENS = window.HSCREENS || []);
+  const X = window.Experiments;
   const SC = E.HEDGE_SCENARIOS;
+  // Сценарий «не в духе метода» только для таблицы итогов: тот же β = 1,6, но возврата нет (графики ошибки β̂ работают с исходными четырьмя).
+  const VSC = SC.concat([{ id: 'norev', name: X.MISSPEC_NAME, note: X.MISSPEC_NOTE + ' Хедж по-прежнему оценивает наклон, но спред не возвращается.', opts: Object.assign({}, SC[1].opts, X.MISSPEC_OPTS) }]);
   const SIM = '#f5a65b', ME = '#7ee0b5', RD = '#5aa9ff', GREY = '#8b95a7';
   const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
   const NS = [10, 15, 20, 30, 45, 60, 90, 120];
@@ -29,15 +32,16 @@
   Z.push({
     id: 'verdict',
     title: 'Когда помогает и когда вредит',
-    lead: 'Хедж с коэффициентом β̂ не бесплатен: мы каждый день оцениваем β̂ по шумным данным и можем ошибиться. Проверим на эксперименте, где эта плата окупается, где нет, и от чего зависит, насколько β̂ «шатается».',
+    lead: 'Хедж с коэффициентом β̂ не бесплатен: мы каждый день оцениваем β̂ по шумным данным и можем ошибиться. Проверим на учебных данных, где эта плата окупается, где нет, и от чего зависит, насколько β̂ «шатается».',
     full: true,
     mount(el) {
       el.innerHTML = `
-        <div class="note warn"><b>Как читать.</b> Данные синтетические: мы сами задали, как A связана с B, поэтому знаем «правильный ответ» (настоящее β) и можем проверить, насколько программа к нему приблизилась. В реальности β никто не знает. Эксперимент показывает механику, а не обещает прибыль.</div>
+        <div class="note warn"><b>Как читать.</b> Данные синтетические: мы сами задали, как A связана с B, поэтому знаем «правильный ответ» (настоящее β) и можем проверить, насколько программа к нему приблизилась. В реальности β никто не знает. Проверка показывает механику, а не обещает прибыль.</div>
 
-        <h3 style="margin:28px 0 10px">1. Эксперимент: четыре сценария, 11 наборов данных, три способа</h3>
+        <h3 style="margin:28px 0 10px">1. Проверка на учебных данных: пять сценариев, 11 наборов данных, три способа</h3>
         <p style="max-width:1000px">Для каждого сценария генерируем 11 разных наборов цен (разные «случайные истории» с одними и теми же правилами) и торгуем каждый тремя способами: <b style="color:${SIM}">простой спред P₁ − P₂</b> (β̂ = 1 всегда), <b style="color:${ME}">хедж с дробным β̂</b> (как будто можно купить 1,43 контракта) и <b style="color:${RD}">хедж в целых контрактах</b> (число контрактов A задаётся ползунком). Правила входа и выхода одинаковые. Сравниваем три вещи: сколько было сделок, итог в пунктах и ${T('drawdown', 'максимальную просадку')} — самое глубокое падение счёта от предыдущего максимума.</p>
-        <div class="viz"><div class="btns" id="tabs" style="margin:0 0 12px"></div><p id="snote" style="margin:0 0 10px;color:var(--muted)"></p><div id="ctl"></div><div id="sum" class="note" style="margin-top:10px"></div><div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div></div>
+        <div class="viz"><div class="btns" id="tabs" style="margin:0 0 12px"></div><p id="snote" style="margin:0 0 10px;color:var(--muted)"></p><div id="ctl"></div><div id="sum" class="note" style="margin-top:10px"></div><div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div><h4 style="margin:16px 0 6px">Разброс между наборами и разница с базовой линией</h4><div id="spr"></div></div>
+        ${X.protocolBlock({ generator: 'две цены с общим блужданием и отклонением между ними (generate: level = 60, noise = 2,2, walkStep = 4, β задаётся сценарием)', scenarios: ['Равные движения: β = 1, reversion = 0,12', 'A размашистее в 1,6 раза: β = 1,6', 'Связь меняется со временем: β плавно дрейфует', 'A размашистее + слом связи: с 200-го дня добавляется дрейф', 'Не в духе метода: β = 1,6, но возврата нет (reversion = 0)'], same: 'пороги, стоп, издержки и исполнение по следующему бару одни для всех трёх способов; окно регрессии W то же', baseline: '«Простой P₁ − P₂» (β̂ = 1 всегда): z-score с теми же издержками, без оценки наклона', split: 'окно регрессии W и пороги заданы панелью и не подбираются по этим наборам; регрессия на каждом баре использует только прошлые дни' })}
 
         <h3 style="margin:30px 0 10px">2. Почему при β = 1 хедж проигрывает</h3>
         <div class="cols"><div class="text">
@@ -82,7 +86,7 @@
 
       /* ---------- 1. эксперимент ---------- */
       const tabs = el.querySelector('#tabs');
-      tabs.innerHTML = SC.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
+      tabs.innerHTML = VSC.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
       tabs.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s8.scn = +b.dataset.i; draw(); } });
       const MODES = [['s', 'Простой P₁ − P₂', SIM], ['h', 'Хедж, дробный β̂', ME], ['r', 'Хедж, целые контракты', RD]];
       function run(d) {
@@ -95,18 +99,20 @@
       }
       function drawTable() {
         tabs.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === s8.scn));
-        const sc = SC[s8.scn];
+        const sc = VSC[s8.scn];
         el.querySelector('#snote').textContent = sc.note;
+        const vals = { s: [], h: [], r: [] };
         const tot = { s: 0, h: 0, r: 0 }, dd = { s: 0, h: 0, r: 0 }, cn = { s: 0, h: 0, r: 0 };
         let winsH = 0;
         const rows = SEEDS.map((seed) => {
           const m = run(E.genHedge(seed, sc));
-          MODES.forEach(([k]) => { tot[k] += m[k].total; dd[k] += m[k].maxDD; cn[k] += m[k].count; });
+          MODES.forEach(([k]) => { vals[k].push(m[k].total); tot[k] += m[k].total; dd[k] += m[k].maxDD; cn[k] += m[k].count; });
           if (m.h.total > m.s.total) winsH++;
           return '<tr><td>Набор ' + seed + '</td>' + MODES.map(([k]) => '<td>' + m[k].count + '</td><td>' + col(m[k].total) + '</td><td>' + f(-m[k].maxDD, 1) + '</td>').join('') + '</tr>';
         });
         el.querySelector('#tab').innerHTML = '<tr><th rowspan="2"></th>' + MODES.map(([, name, c]) => '<th colspan="3" style="text-align:center;color:' + c + '">' + name + '</th>').join('') + '</tr><tr>' + MODES.map(() => '<th>сделок</th><th>итог</th><th>макс. просадка</th>').join('') + '</tr>' + rows.join('') +
           '<tr><td><b>Сумма</b></td>' + MODES.map(([k]) => '<td><b>' + cn[k] + '</b></td><td><b>' + col(tot[k]) + '</b></td><td><b>' + f(-dd[k], 1) + '</b></td>').join('') + '</tr>';
+        el.querySelector('#spr').innerHTML = X.spreadTable(MODES.map(([k, name]) => ({ id: k, name, vals: vals[k] })), 's');
         const better = tot.h > tot.s, safer = dd.h < dd.s;
         el.querySelector('#sum').innerHTML = 'Сценарий «<b>' + sc.name + '</b>». Сумма итогов: простой спред ' + col(tot.s, 0) + ', хедж с дробным β̂ ' + col(tot.h, 0) + ', хедж в целых контрактах (' + s8.lots + ' контр. A) ' + col(tot.r, 0) + '. ' +
           'Хедж ' + (better ? 'заработал больше' : 'заработал меньше') + ' простого спреда в сумме и обогнал его в <b>' + winsH + ' из ' + SEEDS.length + '</b> наборов; суммарная просадка у него ' + (safer ? '<b>меньше</b>' : '<b>больше</b>') + ' (' + f(dd.h, 0) + ' против ' + f(dd.s, 0) + '). Сделок: ' + cn.s + ' / ' + cn.h + ' / ' + cn.r + '.';

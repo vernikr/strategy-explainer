@@ -4,6 +4,7 @@
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, S = window.SPECS, HV = window.HV;
   const C = U.COLORS;
+  const X = window.Experiments;
   const Z = (window.CSCREENS = window.CSCREENS || []);
   const SC = E.COINT_SCENARIOS;
   const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
@@ -478,13 +479,13 @@
   Z.push({
     id: 'verdict',
     title: 'Когда помогает и когда вредит',
-    lead: 'Коинтеграция не предсказывает будущее — она лишь проверяет, вела ли себя пара как «резинка» на недавней истории. Посмотрим на честном эксперименте, где этот фильтр спасает счёт, а где мешает заработать.',
+    lead: 'Коинтеграция не предсказывает будущее — она лишь проверяет, вела ли себя пара как «резинка» на недавней истории. Посмотрим на проверке на учебных данных, где этот фильтр спасает счёт, а где мешает заработать.',
     full: true,
     mount(el) {
       el.innerHTML = `
-        <div class="note warn"><b>Честные равные условия.</b> Все три подхода проверяются строго на одних и тех же торговых днях (с дня Wсв + 1 по 320-й день) на 11 разных случайных наборах данных в каждом сценарии. Вся разница в цифрах возникает исключительно из-за фильтра коинтеграции.</div>
+        <div class="note warn"><b>Равные условия.</b> Все три подхода проверяются строго на одних и тех же торговых днях (с дня Wсв + 1 по 320-й день) на 11 разных случайных наборах данных в каждом сценарии. Вся разница в цифрах возникает исключительно из-за фильтра коинтеграции.</div>
 
-        <h3 style="margin:26px 0 10px">1. Эксперимент: четыре сценария, 11 наборов, три подхода</h3>
+        <h3 style="margin:26px 0 10px">1. Проверка на учебных данных: четыре сценария, 11 наборов, три подхода</h3>
         <div class="viz">
           <div class="btns" id="tabs" style="margin:0 0 10px"></div>
           <p id="snote" style="margin:0 0 10px;color:var(--muted)"></p>
@@ -492,7 +493,9 @@
           <div id="ctl"></div>
           <div class="note" id="sum" style="margin-top:10px"></div>
           <div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div>
+          <h4 style="margin:16px 0 6px">Разброс между наборами и разница с базовой линией</h4><div id="spr"></div>
         </div>
+        ${X.protocolBlock({ generator: 'две цены с общим блужданием и возвратным отклонением между ними (genPair: β = 1,6, level = 60, noise = 2,2, walkStep = 4; у разных сценариев меняется только скорость возврата reversion и момент разрыва связи)', scenarios: ['Устойчивая связь: reversion = 0,20', 'Не в духе метода — «Синхронные шаги без поводка»: reversion = 0, ноги движутся вместе, а возврата нет (высокая корреляция цен без коинтеграции)', 'Поводок рвётся на 150-м дне: до разрыва reversion = 0,20, потом дрейф 0,45 п./день', 'Медленная резинка: reversion = 0,045, возврат есть, но его трудно отличить от блуждания на коротком окне'], same: 'одни и те же дни торговли (с дня Wсв + 1 по 320-й), пороги и издержки из панели выше, исполнение по следующему бару', baseline: '«Хедж без проверки»: z-score по остаткам регрессии с теми же издержками, без фильтра коинтеграции', split: 'первые Wсв дней — только стартовая проверка (отбор на старте) и разогрев регрессии; деньги считаются на оставшихся днях, окно проверки Wсв и порог t_DF задаёт панель, по этим наборам они не подбираются' })}
 
         <h3 style="margin:30px 0 10px">2. Почему тест слепнет на коротком окне и вялых парах (${T('test_power', 'мощность теста')})</h3>
         <div class="cols"><div class="text">
@@ -550,6 +553,7 @@
         const sc = SC[s8.scn], M = s8.cointWin, base = A.btParams();
         el.querySelector('#snote').textContent = sc.note;
         const tot = { n: 0, p: 0, r: 0 }, dd = { n: 0, p: 0, r: 0 }, cn = { n: 0, p: 0, r: 0 };
+        const vals = { n: [], p: [], r: [] };
         let passedPre = 0;
         const rows = SEEDS.map((sd) => {
           const d = E.genCoint(sd, sc);
@@ -560,7 +564,7 @@
           };
           if (m.p.prescreen.filterOk) passedPre++;
           m.p = m.p.metrics;
-          MODES.forEach(([k]) => { tot[k] += m[k].total; dd[k] += m[k].maxDD; cn[k] += m[k].count; });
+          MODES.forEach(([k]) => { vals[k].push(m[k].total); tot[k] += m[k].total; dd[k] += m[k].maxDD; cn[k] += m[k].count; });
           return '<tr><td>Набор ' + sd + '</td>' + MODES.map(([k]) => '<td>' + m[k].count + '</td><td>' + col(m[k].total) + '</td><td>' + f(-m[k].maxDD, 1) + '</td>').join('') + '</tr>';
         });
         el.querySelector('#tab').innerHTML =
@@ -569,6 +573,7 @@
           rows.join('') +
           '<tr><td><b>Сумма</b></td>' + MODES.map(([k]) => '<td><b>' + cn[k] + '</b></td><td><b>' + col(tot[k]) + '</b></td><td><b>' + f(-dd[k], 1) + '</b></td>').join('') + '</tr>';
 
+        el.querySelector('#spr').innerHTML = X.spreadTable(MODES.map(([k, name]) => ({ id: k, name, vals: vals[k] })), 'n');
         el.querySelector('#sum').innerHTML = 'Сценарий «<b>' + sc.name + '</b>» (торговля на днях ' + (M + 1) + '–320). Отбор на старте пропустил <b>' + passedPre + ' из ' + SEEDS.length + '</b> наборов. ' +
           'Число сделок: без проверки <b>' + cn.n + '</b>, отбор на старте <b>' + cn.p + '</b>, скользящий светофор <b>' + cn.r + '</b>. ' +
           'Сумма итогов: ' + col(tot.n, 0) + ' / ' + col(tot.p, 0) + ' / ' + col(tot.r, 0) + '; сумма максимальных просадок: <b>' + f(-dd.n, 0) + '</b> / <b>' + f(-dd.p, 0) + '</b> / <b>' + f(-dd.r, 0) + '</b> п.';
