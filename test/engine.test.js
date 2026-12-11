@@ -1903,3 +1903,40 @@ console.log('OK: все проверки пройдены');
   });
   assert.strictEqual(new Set(E.PROTOCOL_PARAMS.map((p) => p.id)).size, E.PROTOCOL_PARAMS.length);
 }
+// 49. Проверка на учебных данных (#107): протокол воспроизводим вне приложения, интервалы и парная разница считаются верно.
+{
+  const X = require('../js/experiments.js');
+  // Генератор: значения набора 1 совпадают с независимой реализацией на Python (docs/experiment-protocol.md).
+  const g1 = E.generate({ seed: 1 }).spread, g0 = E.generate({ seed: 1, reversion: 0 }).spread;
+  assert.deepStrictEqual(g1.slice(0, 5), [60.04, 59.73, 60.31, 58.13, 58.27]);
+  assert.deepStrictEqual(g0.slice(0, 5), [60.04, 59.74, 60.29, 58.14, 58.05]);
+  assert.strictEqual(g1[319], 54.43);
+  assert.strictEqual(g0[319], 80.9);
+  // t-квантиль: табличные значения 97,5 %.
+  close(X.tQuantile(0.975, 10), 2.2281, 1e-3);
+  close(X.tQuantile(0.975, 1), 12.706, 2e-2);
+  close(X.tQuantile(0.975, 30), 2.0423, 1e-3);
+  // Ручной пример: [1,2,3,4,5] → среднее 3, SD √2,5, интервал 3 ± 2,7764·√2,5/√5.
+  const d = X.describe([1, 2, 3, 4, 5]);
+  close(d.mean, 3); close(d.sd, Math.sqrt(2.5));
+  close(d.hi - d.mean, 2.7764 * Math.sqrt(2.5) / Math.sqrt(5), 2e-3);
+  assert.strictEqual(d.positive, 5);
+  // Парная разница: постоянный сдвиг +2 даёт нулевой разброс и интервал в одну точку.
+  const pd = X.pairedDiff([3, 4, 5, 6], [1, 2, 3, 4]);
+  close(pd.mean, 2); close(pd.sd, 0); assert.strictEqual(pd.verdict, 'above'); assert.strictEqual(pd.wins, 4);
+  // Интервал, включающий 0, не даёт права говорить о различии.
+  assert.strictEqual(X.pairedDiff([1, -2, 3, -1, 2], [0, 0, 0, 0, 0]).verdict, 'unclear');
+  assert.strictEqual(X.pairedDiff([-5, -6, -4, -5], [0, 0, 0, 0]).verdict, 'below');
+  // Сценарий «не в духе метода»: у отклонения нет возврата, SD растёт с горизонтом (блуждание), а не стоит на месте.
+  const sdAt = (spr, a, b) => X.sd(spr.slice(a, b));
+  let rw = 0, mr = 0;
+  for (const sd of [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42]) {
+    rw += sdAt(E.generate({ seed: sd, reversion: 0 }).spread, 0, 320);
+    mr += sdAt(E.generate({ seed: sd }).spread, 0, 320);
+  }
+  assert(rw > 2 * mr, 'без возврата спред блуждает намного шире');
+  // Строки HTML содержат базовую линию, интервалы и протокол.
+  const html = X.spreadTable([{ id: 'a', name: 'База', vals: [1, 2, 3] }, { id: 'b', name: 'Метод', vals: [2, 3, 4] }], 'a');
+  assert(/базовая линия/.test(html) && /95 %-интервал/.test(html) && /выше базовой линии/.test(html));
+  assert(/Протокол проверки на учебных данных/.test(X.protocolBlock()) && /не в духе метода/i.test(X.protocolBlock()));
+}

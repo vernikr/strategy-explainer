@@ -80,6 +80,7 @@ node test/facts.js
 - `js/screens-regime-basics|practice.js`: режимы HMM и хвостовые копулы
 - `js/screens-valid-basics|practice.js`: walk-forward, CPCV/PBO, PSR/DSR и промоушн-гейт
 - `js/screens-book-basics|practice.js`: размер позиции и сборка книги спредов
+- `js/experiments.js`, `docs/experiment-protocol.md`: общий протокол проверки на учебных данных (разброс по зёрнам, 95 %-интервалы, парная разница с базовой линией, сценарий «не в духе метода», код генератора на Python для воспроизведения вне приложения)
 - `js/engine-eval.js`: журнал сделок в R, оборот/break-even, экспозиция/бенчмарки, атрибуция, бутстрап/перестановки, жизнь после запуска и паспорт
 - `js/screens-eval-basics|practice.js`: линейка на сделку, оборот, бенчмарки, атрибуция, значимость, дежурный пульт и паспорт зрелости
 - `js/screens-ml-basics|practice.js`: тройной барьер, meta-labeling, выживаемость, конформные интервалы и RL-ограничения; в meta-labeling добавлены ускорение и возраст эпизода, а кривая выживаемости получила второй режим — hazard по признакам эпизода
