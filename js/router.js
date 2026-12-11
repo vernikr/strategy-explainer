@@ -150,7 +150,7 @@
       if (x.tier && x.tier !== prevTier) {
         const tg = tierOf(x.tier);
         prevTier = x.tier;
-        if (tg) chip = '<span class="tier-chip" title="' + tg.title + '"><span class="tc-pre">Ступень </span>' + tg.code + '<span class="tc-short"> · ' + tg.short + '</span></span>';
+        if (tg) chip = '<span class="tier-chip" title="' + tg.title + ' — ' + tg.level + '"><span class="tc-pre">Часть </span>' + tg.code + '<span class="tc-short"> · ' + tg.short + ' · ' + tg.level + '</span></span>';
       }
       return chip + '<button data-s="' + x.id + '" class="' + (x.id === stratId ? 'on' : '') + '">' + x.name + (x.badge ? ' <span class="badge">' + x.badge + '</span>' : '') + '</button>';
     }).join('');
@@ -164,7 +164,7 @@
     const seen = (visited[s.id] = visited[s.id] || new Set());
     seen.add(stepIdx);
     const curTier = tierOf(s.tier);
-    steps.innerHTML = '<h4><span class="steps-tier">' + (curTier ? 'Ступень ' + curTier.code + ' · ' : '') + '</span><span class="steps-name">' + s.name + '</span><span class="steps-tail"> · экраны</span><span class="steps-pos">' + (stepIdx + 1) + ' / ' + sc.length + '</span></h4>' + sc.map((x, i) => '<button class="step ' + (i === stepIdx ? 'on' : seen.has(i) ? 'done' : '') + '" data-i="' + i + '"><span class="num">' + (i + 1) + '</span><span>' + x.title + '</span></button>').join('');
+    steps.innerHTML = '<h4><span class="steps-tier">' + (curTier ? 'Часть ' + curTier.code + ' · ' + curTier.level + ' · ' : '') + '</span><span class="steps-name">' + s.name + '</span><span class="steps-tail"> · экраны</span><span class="steps-pos">' + (stepIdx + 1) + ' / ' + sc.length + '</span></h4>' + sc.map((x, i) => '<button class="step ' + (i === stepIdx ? 'on' : seen.has(i) ? 'done' : '') + '" data-i="' + i + '"><span class="num">' + (i + 1) + '</span><span>' + x.title + '</span></button>').join('');
     steps.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => go(s.id, +b.dataset.i)));
 
     const cur = sc[stepIdx];

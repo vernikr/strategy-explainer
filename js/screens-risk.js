@@ -149,17 +149,17 @@
 
   Z.push({
     id: 'variants',
-    title: 'Маршрут учебника: четыре ступени',
-    lead: 'Простой z-score — отправная точка. Дальше материал ведёт от шкалы и построения спреда к моделям связи, проверке устойчивости и аккуратной сборке портфеля.',
+    title: 'Маршрут учебника: части по порядку',
+    lead: 'Порядок один — путь идеи: деньги, измерение, связь пары, правила, проверка, портфель. Пометка части: ядро — нужно дальше; углубление и факультатив — можно пропустить.',
     full: true,
     mount(el) {
       const tierList = window.STRATEGY_TIERS || [];
       const tierByRoute = Object.fromEntries((window.STRATEGIES || []).map((x) => [x.id, x.tier]));
       const groups = tierList.map((tier) => ({
-        title: tier.title,
+        title: tier.title + ' — ' + tier.level,
         cards: VARIANTS.filter((v) => {
           const route = (v[4] || '').split('/')[0];
-          return (tierByRoute[route] || 1) === tier.id;
+          return (tierByRoute[route] || 2) === tier.id;
         })
       })).filter((g) => g.cards.length);
       el.innerHTML = groups.map((g) =>
