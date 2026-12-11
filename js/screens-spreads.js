@@ -40,7 +40,7 @@
     mount(el) {
       el.innerHTML = `
         <div class="viz">
-          <h4>Конвейер: от цен ног к торговой сделке</h4>
+          <h4>Цепочка: от цен ног к торговой сделке</h4>
           <p class="cap">Нажмите на любой этап, чтобы увидеть, что происходит с одними и теми же ценами P₁ = 106,0 и P₂ = 100,0.</p>
           <div class="btns" id="layer-btns" style="margin-bottom:12px">
             <button class="b on" data-l="1">1. Координаты</button>

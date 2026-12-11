@@ -402,7 +402,7 @@
       <ul>
         <li><b>PSR (Probabilistic Sharpe Ratio):</b> проверяет одну стратегию — какова вероятность, что истинный Sharpe больше нуля с учётом длины ряда <code>T</code>, скошенности и толщины хвостов (избыточного эксцесса <code>κ = ${T('skew_kurt', 'γ₄')} − 3</code>, где у гауссова колокола <code>κ = 0</code>).</li>
         <li><b>Ожидаемый рекорд шума <code>SR₀(M)</code>:</b> чем больше независимых попыток <code>M</code> записано в <b>журнале экспериментов</b>, тем выше планка <code>SR₀(M)</code>, которую случайно пробьёт чистый шум.</li>
-        <li><b>DSR (Deflated Sharpe Ratio — «сдутый Шарп»):</b> вероятность того, что ваш результат выше случайного рекорда <code>SR₀(M)</code>. В промоушн-гейте требуется <code>DSR ≥ 0,95</code>!</li>
+        <li><b>DSR (Deflated Sharpe Ratio — «сдутый Шарп»):</b> вероятность того, что ваш результат выше случайного рекорда <code>SR₀(M)</code>. Для допуска требуется <code>DSR ≥ 0,95</code>!</li>
       </ul>
       <span class="formula">DSR = ${T('normal_cdf', 'Φ')}((SR̂ − SR₀(M)) ÷ SE(SR̂)) ≥ 0,95<small>пример: при M = 25 попытках чистый шум сам дарит лучший SR₀ ≈ 1,10; DSR ≥ 0,95 означает, что SR̂ выше планки не меньше чем на 1,645 стандартной ошибки</small></span>
       <details><summary>Формулы: SE(SR̂), PSR, SR₀(M), Φ и обозначения γ</summary>
@@ -428,7 +428,7 @@
           <div id="kpi4" style="margin:10px 0"></div>
           <div class="legend">
             <span><i style="background:${ME}"></i>вероятность подлинности DSR(M)</span>
-            <span><i style="background:${GOLD}"></i>порог промоушн-гейта 0,95 (95%)</span>
+            <span><i style="background:${GOLD}"></i>порог допуска 0,95 (95%)</span>
             <span><i style="background:${BAD}"></i>красная черта 0,50 (шум вероятнее сигнала)</span>
           </div>
           <div id="c4"></div>

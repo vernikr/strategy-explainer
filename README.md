@@ -78,7 +78,7 @@ node test/facts.js
 - `js/screens-timeframe-basics.js`: три линейки времени, издержки на время, внутридневная сезонность и фаза ролла
 - `js/screens-horizons-basics.js`, `js/screens-horizons-practice.js`: многогоризонтные изменения, масштабы, квантильный скан и учебный бэктест
 - `js/screens-regime-basics|practice.js`: режимы HMM и хвостовые копулы
-- `js/screens-valid-basics|practice.js`: walk-forward, CPCV/PBO, PSR/DSR и промоушн-гейт
+- `js/screens-valid-basics|practice.js`: walk-forward, CPCV/PBO, PSR/DSR и вердикт допуска
 - `js/screens-book-basics|practice.js`: размер позиции и сборка книги спредов
 - `js/experiments.js`, `docs/experiment-protocol.md`: общий протокол проверки на учебных данных (разброс по зёрнам, 95 %-интервалы, парная разница с базовой линией, сценарий «не в духе метода», код генератора на Python для воспроизведения вне приложения)
 - `js/engine-eval.js`: журнал сделок в R, оборот/break-even, экспозиция/бенчмарки, атрибуция, бутстрап/перестановки, жизнь после запуска и паспорт

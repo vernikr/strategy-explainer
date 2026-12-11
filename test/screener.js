@@ -65,4 +65,17 @@ assert(E.evalPreTradeChecklist({ liveSlipRatio: 1.35 }).canSend, 'сверка 1
 // словарь соответствия
 ['воронка отбора', 'входное условие', 'взвешенный балл', 'метка состояния связи', 'заявка-заготовка'].forEach((s) => has(s, 'строка словаря соответствия'));
 
+// главы не говорят языком продукта: он живёт только в приложении I
+const jsDir = path.join(__dirname, '..', 'js');
+const PRODUCT = /скринер(?!-)|тикет|бейдж|конвейер|SHORTLIST|POOL →|\bMonitor\b|Skeptical Mode|[Тt]akeaway-|ромоушн|досье/i;
+const leaks = [];
+fs.readdirSync(jsDir).filter((f) => /^(screens-.*|strategies|glossary|engine.*)\.js$/.test(f)).forEach((f) => {
+  fs.readFileSync(path.join(jsDir, f), 'utf8').split('\n').forEach((line, i) => {
+    // внутренние идентификаторы и ссылка на приложение — не текст для читателя
+    const text = line.replace(/appendix-i-screener-language\.md|программе-скринере|id: 'screener[a-z-]*'/g, '');
+    if (PRODUCT.test(text)) leaks.push(f + ':' + (i + 1));
+  });
+});
+assert.deepStrictEqual(leaks, [], 'язык скринера в главах: ' + leaks.join(', '));
+
 console.log('OK: приложение I сверено с ядром');
