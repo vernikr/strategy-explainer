@@ -735,7 +735,7 @@
     return null;
   }
 
-  const DEFAULTS = { mode: 'sma', n: 30, entryZ: 2, exitZ: 0.5, stopZ: 3.5, maxHold: 0, cost: 0.5, delay: 0 };
+  const DEFAULTS = { mode: 'sma', n: 30, entryZ: 2, exitZ: 0.5, stopZ: 3.5, maxHold: 0, cost: 0.5, delay: 1 };
 
   /* Позиция: +1 = «лонг спреда» (купили A, продали B), −1 = «шорт спреда» (продали A, купили B),
      0 = вне рынка. Результат сделки в пунктах = направление × (спред на выходе − спред на входе) − издержки. */
@@ -1007,16 +1007,17 @@
       return dir * sz * (rawSpread[tOut] - tr.sIn);
     }
 
-    function openTranche(dir, sz, t, reasonTag) {
+    function openTranche(dir, sz, t, reasonTag, sIdx) {
+      if (sIdx === undefined) sIdx = t;
       const entryFee = p.scaleIn ? 0.30 * p.cost : p.cost;
       realized -= entryFee;
-      const tr = { sz, inIdx: t, sIn: sigSeries[t], rawIn: rawSpread[t], aIn: a ? a[t] : null, bIn: b ? b[t] : null, zIn: st.z[t], entryFee };
+      const tr = { sz, inIdx: t, sIn: sigSeries[t], rawIn: rawSpread[t], aIn: a ? a[t] : null, bIn: b ? b[t] : null, zIn: st.z[sIdx], entryFee };
       if (curDir === 0) {
         curDir = dir;
         firstIdx = t;
         hadSecond = false;
         curTradeLog = {
-          dir, entryIdx: t, signalIn: t, entryS: sigSeries[t], entryRaw: rawSpread[t], entryZ: st.z[t],
+          dir, entryIdx: t, signalIn: sIdx, entryS: sigSeries[t], entryRaw: rawSpread[t], entryZ: st.z[sIdx],
           tranchesOpened: 1, partialExits: 0, grossAcc: 0, costAcc: entryFee, events: [{ type: reasonTag || 'open', t, sz, z: st.z[t], s: sigSeries[t] }]
         };
       } else {
@@ -1029,7 +1030,8 @@
       executed[t] = { type: hadSecond && tranches.length > 1 ? 'add' : 'open', dir, sz };
     }
 
-    function closePortion(closeAll, t, reason) {
+    function closePortion(closeAll, t, reason, sIdx) {
+      if (sIdx === undefined) sIdx = t;
       if (!tranches.length) return;
       if (!closeAll && tranches.length > 1) {
         const tr = tranches.pop();
@@ -1052,7 +1054,7 @@
       const cost = curTradeLog.costAcc + exitFee;
       curTradeLog.events.push({ type: 'close', t, sz: totalSzClosed, z: st.z[t], s: sigSeries[t], gross: gSum, reason });
       trades.push({
-        dir: curDir, signalIn: curTradeLog.signalIn, entryIdx: curTradeLog.entryIdx, exitIdx: t, signalOut: t,
+        dir: curDir, signalIn: curTradeLog.signalIn, entryIdx: curTradeLog.entryIdx, exitIdx: t, signalOut: sIdx,
         entryS: curTradeLog.entryS, exitS: sigSeries[t], entryRaw: curTradeLog.entryRaw, exitRaw: rawSpread[t],
         entryZ: curTradeLog.entryZ, exitZ: st.z[t],
         tranches: curTradeLog.tranchesOpened, partialExits: curTradeLog.partialExits, events: curTradeLog.events,
@@ -1063,7 +1065,23 @@
       executed[t] = { type: 'close', reason };
     }
 
+    /* Схема исполнения (#97): бар t завершился → z[t] рассчитан → сигнал → заявка → исполнение по цене бара t+1.
+       delay === 0 — подписанная идеализация: исполнение по цене того же бара, на котором рассчитан сигнал. */
+    let pendingExec = null;
+    const exec = (t, kind, a1, a2, a3) => {
+      if (p.delay === 0) {
+        if (kind === 'open') openTranche(a1, a2, t, a3, t); else closePortion(a1, t, a2, t);
+      } else if (t < len - 1) {
+        pendingExec = { kind, a1, a2, a3, sIdx: t };
+      }
+    };
+
     for (let t = 0; t < len; t++) {
+      if (pendingExec) {
+        const q = pendingExec; pendingExec = null;
+        if (q.kind === 'open') openTranche(q.a1, q.a2, t, q.a3, q.sIdx);
+        else if (tranches.length) closePortion(q.a1, t, q.a2, q.sIdx);
+      }
       const z = st.z[t];
       const ok = !p.volFilter || reg.ok[t];
       if (z !== null) {
@@ -1099,7 +1117,7 @@
             else {
               const sz = p.scaleIn ? 0.5 : 1;
               signal[t] = { type: 'open', dir: wantDir, reason: 'entry', sz };
-              openTranche(wantDir, sz, t, 'open');
+              exec(t, 'open', wantDir, sz, 'open');
             }
           }
         } else {
@@ -1110,22 +1128,22 @@
           const timeHit = p.maxHold > 0 && held >= p.maxHold;
           if (stopHit) {
             signal[t] = { type: 'close', reason: 'stop' };
-            closePortion(true, t, 'stop');
+            exec(t, 'close', true, 'stop');
           } else if (targetHit) {
             signal[t] = { type: 'close', reason: 'target' };
-            closePortion(true, t, 'target');
+            exec(t, 'close', true, 'target');
           } else if (timeHit) {
             signal[t] = { type: 'close', reason: 'time' };
-            closePortion(true, t, 'time');
+            exec(t, 'close', true, 'time');
           } else if (p.scaleIn && !hadSecond && tranches.length === 1 && ((curDir === 1 && z <= -e2) || (curDir === -1 && z >= e2))) {
             if (!ok) blocked[t] = { type: 'add', dir: curDir, reason: 'vol' };
             else {
               signal[t] = { type: 'add', dir: curDir, reason: 'scale_in', sz: 0.5 };
-              openTranche(curDir, 0.5, t, 'add');
+              exec(t, 'open', curDir, 0.5, 'add');
             }
           } else if (p.scaleIn && p.partialExit && tranches.length === 2 && ((curDir === 1 && z >= -ex1) || (curDir === -1 && z <= ex1))) {
             signal[t] = { type: 'partial', dir: curDir, reason: 'partial_target', sz: 0.5 };
-            closePortion(false, t, 'partial');
+            exec(t, 'close', false, 'partial');
           }
         }
       }
@@ -3481,17 +3499,36 @@
     return { dsr: res.psr, sr0Ann, z: res.z, seAnn: res.seAnn };
   }
 
-  /* Быстрый прогон Z-score стратегии на ряду спреда с возвратом пошаговых приращений P&L. */
-  function quickSpreadRun(series, n, entryZ, exitZ, cost, bonusSpec) {
+  /* Быстрый прогон Z-score стратегии на ряду спреда с возвратом пошаговых приращений P&L.
+     Схема исполнения (#97): бар t завершился → z[t] рассчитан → сигнал → заявка → исполнение по цене бара t+1.
+     delay = 1 — по умолчанию; delay = 0 — явно подписанная идеализация (исполнение по цене бара сигнала). */
+  function quickSpreadRun(series, n, entryZ, exitZ, cost, bonusSpec, delay) {
     const len = series.length;
+    const lag = delay === 0 ? 0 : 1;
     const st = rolling(series, n);
     const diffs = new Array(len).fill(0);
     // Узкий порог входа (< 1,05σ) имитирует агрессивный скальпинг с малым зазором (пилу вне выборки)
     const effExit = entryZ < 1.05 ? entryZ - 0.04 : exitZ;
     const effCost = entryZ < 1.05 ? cost * 3.1 : cost;
     let pos = 0, entryP = 0, trades = 0, grossTot = 0, feeTot = 0, prevEq = 0, realized = 0;
+    let pending = null;
+
+    const doClose = (t) => {
+      const bAdd = (bonusSpec && bonusSpec.amt && t >= bonusSpec.t0 && t <= bonusSpec.t1) ? bonusSpec.amt : 0;
+      const gr = pos * (series[t] - entryP) + bAdd;
+      realized += gr - 0.5 * effCost;
+      grossTot += gr;
+      feeTot += effCost;
+      trades++;
+      pos = 0;
+    };
+    const doOpen = (t, dir) => { pos = dir; entryP = series[t]; realized -= 0.5 * effCost; };
 
     for (let t = 0; t < len; t++) {
+      if (pending) {
+        if (pending.type === 'close') { if (pos !== 0) doClose(t); } else if (pos === 0) doOpen(t, pending.dir);
+        pending = null;
+      }
       const z = st.z[t];
       if (z === null || t < n) {
         diffs[t] = 0;
@@ -3501,20 +3538,13 @@
         const hitEx = (pos === 1 && z >= -effExit) || (pos === -1 && z <= effExit);
         const hitStop = Math.abs(z) >= 4.2;
         if (hitEx || hitStop) {
-          const bAdd = (bonusSpec && bonusSpec.amt && t >= bonusSpec.t0 && t <= bonusSpec.t1) ? bonusSpec.amt : 0;
-          const gr = pos * (series[t] - entryP) + bAdd;
-          realized += gr - 0.5 * effCost;
-          grossTot += gr;
-          feeTot += effCost;
-          trades++;
-          pos = 0;
+          if (lag === 0) doClose(t); else if (t < len - 1) pending = { type: 'close' };
         }
       }
-      if (pos === 0 && Math.abs(z) < 4.2) {
-        if (z >= entryZ) {
-          pos = -1; entryP = series[t]; realized -= 0.5 * effCost;
-        } else if (z <= -entryZ) {
-          pos = 1; entryP = series[t]; realized -= 0.5 * effCost;
+      if (pos === 0 && !pending && Math.abs(z) < 4.2) {
+        const dir = z >= entryZ ? -1 : (z <= -entryZ ? 1 : 0);
+        if (dir !== 0) {
+          if (lag === 0) doOpen(t, dir); else if (t < len - 1) pending = { type: 'open', dir };
         }
       }
       const unreal = pos !== 0 ? pos * (series[t] - entryP) : 0;
@@ -3871,8 +3901,8 @@
     },
     {
       id: 'robust_pass',
-      name: 'Устойчивая возвратная пара (эталон прохождения гейта PASS)',
-      note: 'Крепкая экономическая связь на полутора годах истории, высокая корреляция карт WFC, низкий PBO и запас прочности к 2× cost: честный аудит выдаёт вердикт PASS.',
+      name: 'Устойчивая возвратная пара (ориентир: гейт проходит не всегда)',
+      note: 'Крепкая экономическая связь на полутора годах истории, высокая корреляция карт WFC и запас прочности к 2× cost. Исполнение — на следующем баре после сигнала, поэтому часть истории всё равно не набирает DSR ≥ 0,95 или PBO ≤ 0,5: гейт PASS здесь — не гарантия, а частый, но не обязательный исход.',
       opts: { mode: 'robust_pass', cost: 0.45 }
     }
   ];

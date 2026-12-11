@@ -17,12 +17,12 @@
   /* Учебный прогон для экранов 1–4. В сценарии «устойчивая пара» идеальная σ спреда ~1,9 пункта,
      поэтому для урока об обороте и издержках берём нижнюю границу сетки гейта (1,3σ, окно 40):
      так у стратегии ~40 сделок за полтора года — достаточно, чтобы увидеть лестницу издержек. */
-  const cfg4 = (P) => ({ n: 40, entryZ: 1.3, exitZ: 0.3, stopZ: 3.5, maxHold: 0, cost: P.vd.cost, delay: 0 });
+  const cfg4 = (P) => ({ n: 40, entryZ: 1.3, exitZ: 0.3, stopZ: 3.5, maxHold: 0, cost: P.vd.cost, delay: 1 });
   function prepared() {
     const vd = E.genValidScenario(7, E.VALID_SCENARIOS[SCEN]);
     const res = E.backtestValidApproaches(vd);
     const dev = vd.spread.slice(0, vd.holdoutStart);
-    const cfg = { n: 40, entryZ: 1.95, exitZ: 0.3, stopZ: 3.5, maxHold: 0, cost: vd.cost, delay: 0 };
+    const cfg = { n: 40, entryZ: 1.95, exitZ: 0.3, stopZ: 3.5, maxHold: 0, cost: vd.cost, delay: 1 };
     const bt = E.backtest(dev, cfg);
     const bt4 = E.backtest(dev, cfg4({ vd }));
     const ledger = V.tradeLedger(bt4, dev, { stopZ: 3.5 });
@@ -228,7 +228,7 @@
       let turnNow = null;
 
       function draw() {
-        const cfg = { n: s2.n, entryZ: s2.entryZ, exitZ: Math.min(0.3, s2.entryZ * 0.32), stopZ: 3.5, maxHold: 0, cost: s2.cost, delay: 0 };
+        const cfg = { n: s2.n, entryZ: s2.entryZ, exitZ: Math.min(0.3, s2.entryZ * 0.32), stopZ: 3.5, maxHold: 0, cost: s2.cost, delay: 1 };
         const bt = E.backtest(P.dev, cfg);
         const ledger = V.tradeLedger(bt, P.dev, { stopZ: 3.5 });
         turnNow = V.turnoverReport(ledger, { capPts: 80 });

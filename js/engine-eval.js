@@ -524,7 +524,7 @@
       for (let j = 0; j < ZS.length; j++) {
         const cfg = {
           n: NS[i], entryZ: ZS[j], exitZ: Math.min(0.30, ZS[j] * 0.32),
-          stopZ: 3.5, maxHold: 0, cost: o.cost, delay: 0
+          stopZ: 3.5, maxHold: 0, cost: o.cost, delay: 1
         };
         const bt = E.backtest(dev, cfg);
         const score = bt.metrics.total;
@@ -811,7 +811,7 @@
       else cfgCell = res.surfClean.plateau;
       const cfg = {
         n: cfgCell.n, entryZ: cfgCell.entryZ, exitZ: Math.min(0.30, cfgCell.entryZ * 0.32),
-        stopZ: 3.5, maxHold: 0, cost: vd.cost, delay: 0
+        stopZ: 3.5, maxHold: 0, cost: vd.cost, delay: 1
       };
       const bt = E.backtest(dev, cfg);
       const diffs = [];

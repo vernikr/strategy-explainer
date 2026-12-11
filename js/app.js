@@ -6,7 +6,7 @@
   const state = {
     seed: 21,
     regime: false,
-    params: { n: 30, entryZ: 2, exitZ: 0.5, stopZ: 3.5, stopOn: true, maxHold: 0, cost: 0.5, delayOn: false },
+    params: { n: 30, entryZ: 2, exitZ: 0.5, stopZ: 3.5, stopOn: true, maxHold: 0, cost: 0.5, delayOn: true },
     trade: 0,
     bar: null
   };

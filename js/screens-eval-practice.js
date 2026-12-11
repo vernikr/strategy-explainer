@@ -15,7 +15,7 @@
   function madeSeries() {
     const vd = E.genValidScenario(7, E.VALID_SCENARIOS[SCEN]);
     const dev = vd.spread.slice(0, vd.holdoutStart);
-    const cfg = { n: 40, entryZ: 1.3, exitZ: 0.3, stopZ: 3.5, maxHold: 0, cost: 0.45, delay: 0 };
+    const cfg = { n: 40, entryZ: 1.3, exitZ: 0.3, stopZ: 3.5, maxHold: 0, cost: 0.45, delay: 1 };
     const bt = E.backtest(dev, cfg);
     const diffs = [];
     for (let i = 1; i < bt.equity.length; i++) diffs.push(bt.equity[i] - bt.equity[i - 1]);

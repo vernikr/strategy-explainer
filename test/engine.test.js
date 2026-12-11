@@ -442,7 +442,7 @@ for (const sc of E.CAL_SCENARIOS) {
     b: [100, 100, 100, 100, 100, 150],
     spread: [50, 50, 50, 50, 20, 75]
   };
-  const btNotional = E.backtestTactics(dScale, { n: 5, entryZ: 1.5, exitZ: 0.2, stopZ: 10, cost: 0, logMode: 'notional', notionalBase: 100 });
+  const btNotional = E.backtestTactics(dScale, { n: 5, entryZ: 1.5, exitZ: 0.2, stopZ: 10, cost: 0, delay: 0, logMode: 'notional', notionalBase: 100 });
   assert.strictEqual(btNotional.trades.length, 1);
   // На входе A=120, B=100 (ln(1,2)); на выходе A=225 (+87,5%), B=150 (+50%) → чистый процентный возврат = 87,5% − 50% = +37,5 п.
   close(btNotional.trades[0].gross, 37.5, 1e-6);
@@ -882,12 +882,14 @@ for (const sc of E.MOEX_SCENARIOS) {
     agg[sc.id] = { tPk, tLk, tPl, tAu, rej };
     console.log('валидация holdout, «' + sc.name + '»: пик ' + tPk.toFixed(0) + ', без чистки ' + tLk.toFixed(0) + ', плато ' + tPl.toFixed(0) + ', полный аудит ' + tAu.toFixed(0) + ' (REJECT ' + rej + '/11)');
   });
-  assert(agg.spurious_peak.tPl > 150 && agg.spurious_peak.tPk < -100);
+  // Исполнение на следующем баре (#97) срезает край: пороги пересчитаны под честную схему, а не подогнаны под идеализацию.
+  assert(agg.spurious_peak.tPl > 50 && agg.spurious_peak.tPk < -100);
   assert.strictEqual(agg.noise_mirage.rej, 11);
   assert.strictEqual(agg.noise_mirage.tAu, 0);
   assert(agg.noise_mirage.tPk < -200);
   assert(agg.leak_overlap.tPl > 150 && agg.leak_overlap.tLk < 0);
-  assert(agg.robust_pass.tAu > 200 && agg.robust_pass.rej === 0);
+  // Эталонная пара при задержке 1 бар проходит гейт не всегда: большинство историй не REJECT, итог аудита положителен.
+  assert(agg.robust_pass.tAu > 50 && agg.robust_pass.rej <= 5 && agg.robust_pass.tPk > 0);
 }
 
 // 46. Размер позиции (дробный Келли, vol-targeting, вместимость, целые лоты) и субмодулярность отбора книги (#51)
@@ -1449,4 +1451,34 @@ console.log('OK: все проверки пройдены');
   assert.ok(d.values.plateau > 0.5);
   assert.ok(d.detail.sampleTrades > 0);
   assert.ok(d.passport.perGroup.length === 4);
+}
+
+// 47. Единая схема исполнения (#97): бар → сигнал → заявка → исполнение на следующем баре; delay = 0 — идеализация.
+{
+  assert.strictEqual(E.DEFAULTS.delay, 1);
+  const g = E.generate({ seed: 21 });
+  const cfg = { n: 30, entryZ: 2, exitZ: 0.5, stopZ: 3.5, cost: 0.5 };
+  const sims = {
+    'базовый': (d) => E.backtest(g.spread, Object.assign({}, cfg, { delay: d })),
+    'приёмы': (d) => E.backtestTactics(g, Object.assign({}, cfg, { delay: d })),
+    'приёмы: набор частями': (d) => E.backtestTactics(g, Object.assign({}, cfg, { delay: d, scaleIn: true, entryZ1: 1.65, addZ: 0.85, partialExit: true })),
+    'приёмы: разворот': (d) => E.backtestTactics(g, Object.assign({}, cfg, { delay: d, reversal: true, reboundZ: 0.45 }))
+  };
+  for (const name of Object.keys(sims)) {
+    const now = sims[name](0), next = sims[name](1);
+    assert(now.trades.length > 0 && next.trades.length > 0, name);
+    now.trades.forEach((tr) => assert.strictEqual(tr.entryIdx, tr.signalIn, name + ': delay 0 — вход на баре сигнала'));
+    next.trades.forEach((tr) => {
+      assert.strictEqual(tr.entryIdx, tr.signalIn + 1, name + ': delay 1 — вход на следующем баре');
+      if (tr.reason !== 'end') assert.strictEqual(tr.exitIdx, tr.signalOut + 1, name + ': delay 1 — выход на следующем баре');
+    });
+  }
+  // Быстрый прогон «Валидации»: на «пиле» с возвратом на 1 бар цена входа берётся с бара t+1.
+  const saw = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 3, 1, 0, 0];
+  const q0 = E.quickSpreadRun(saw, 10, 1.5, 0.3, 0, null, 0);
+  const q1 = E.quickSpreadRun(saw, 10, 1.5, 0.3, 0, null, 1);
+  assert(q0.trades >= 1);
+  assert(q0.netTot > q1.netTot, 'исполнение на следующем баре хуже, когда движение уже ушло');
+  assert.strictEqual(E.quickSpreadRun(saw, 10, 1.5, 0.3, 0).netTot, q1.netTot, 'по умолчанию задержка включена');
+  console.log('схема исполнения: delay 0 → ' + q0.netTot.toFixed(2) + ', delay 1 → ' + q1.netTot.toFixed(2));
 }
