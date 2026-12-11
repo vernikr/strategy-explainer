@@ -27,6 +27,14 @@ fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-.*\.js$/.test(f)).
   if (missing.size) fail(f + ': нет в словаре: ' + [...missing].join(', '));
 });
 
+/* без дублей ключей и без «сирот»: каждый термин объявлен один раз и где-то подсказан через T() */
+const keys = [...fs.readFileSync(path.join(root, 'js/glossary.js'), 'utf8').matchAll(/^\s*([a-z0-9_]+):\s*\[/gm)].map((x) => x[1]);
+const dups = keys.filter((k, i) => keys.indexOf(k) !== i);
+if (dups.length) fail('словарь: дубли ключей: ' + dups.join(', '));
+const allSrc = fs.readdirSync(path.join(root, 'js')).filter((f) => f !== 'glossary.js').map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
+const orphans = Object.keys(gl).filter((k) => !new RegExp("\\bT\\(\\s*['\"`]" + k + "['\"`]").test(allSrc) && !allSrc.includes('data-t="' + k + '"'));
+if (orphans.length) fail('словарь: термины без ссылок: ' + orphans.join(', '));
+
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');
