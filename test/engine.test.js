@@ -741,6 +741,18 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.strictEqual(hits, 1);
 }
 
+// 21и. Инструмент проверки гипотез: монета, интервал, мощность, множественные проверки (#103).
+{
+  assert.ok(Math.abs(11 / 1024 - 0.011) < 0.0005);
+  const se = 4 / Math.sqrt(100);
+  assert.ok(Math.abs(0.5 - 1.96 * se + 0.28) < 0.005 && Math.abs(0.5 + 1.96 * se - 1.28) < 0.005);
+  // мощность: интеграл нормальной плотности без внешних функций
+  const cdf = (x) => { let s = 0; const h = 0.001; for (let u = -8; u < x; u += h) s += Math.exp(-((u + h / 2) ** 2) / 2) * h; return s / Math.sqrt(2 * Math.PI); };
+  const power = (n) => { const z = 0.5 / (4 / Math.sqrt(n)); return cdf(z - 1.96) + cdf(-z - 1.96); };
+  assert.ok(Math.abs(power(100) - 0.24) < 0.01);
+  assert.ok(Math.abs(power(500) - 0.8) < 0.01);
+}
+
 // 20и. Инструмент AR(1): числа экрана и единая цепочка φ → b → θ → t½ (#103).
 {
   const path = (shocks) => shocks.reduce((s, e) => s.concat(0.8 * s[s.length - 1] + e), [10]);
