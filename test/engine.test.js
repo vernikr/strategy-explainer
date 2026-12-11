@@ -726,6 +726,17 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.strictEqual(ov.label, 'drift_against_long');
 }
 
+// 20и. Инструмент AR(1): числа экрана и единая цепочка φ → b → θ → t½ (#103).
+{
+  const path = (shocks) => shocks.reduce((s, e) => s.concat(0.8 * s[s.length - 1] + e), [10]);
+  [10, 9, 6.2, 5.96, 3.768].forEach((v, i) => assert.ok(Math.abs(path([1, -1, 1, -1])[i] - v) < 1e-9));
+  assert.ok(Math.abs(path([0, 0, 0, 0])[4] - 4.096) < 1e-9);
+  assert.ok(Math.abs(-Math.log(0.8) - 0.22) < 0.005);
+  assert.ok(Math.abs(Math.LN2 / -Math.log(0.8) - 3.1) < 0.05);
+  assert.ok(Math.abs(Math.LN2 / -Math.log(0.9) - 6.6) < 0.05);
+  assert.ok(Math.LN2 / -Math.log(0.97) > 3 * Math.LN2 / -Math.log(0.9));
+}
+
 // 40а. Полосы: что двигает порог и куда смещены оценки на коротком окне (#102).
 {
   // порог в сигмах задаётся отношением C/σ: числа таблицы главы
