@@ -1,10 +1,11 @@
 /* Размер позиции и сборка портфеля («книги») спредов, экраны 5–8:
    интерактивный пульт Book с what-if тоглами и паритетом риска, 4 подхода лицом к лицу,
-   паспорт одного дня сайзинга с тикетом и проверка на учебных данных 4×11 (#70, #51). */
+   паспорт одного дня сайзинга с тикетом и проверка на учебных данных 5×11 по общему протоколу (#70, #51, #107). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, HV = window.HV;
   const Z = window.BKSCREENS;
+  const X = window.Experiments;
   const ME = '#7ee0b5', SIM = '#f5a65b', BAD = '#ff6b6b', PRE = '#5aa9ff', GOLD = '#ffd166', PURP = '#c9b6ff';
   const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
   const pct = (v, d) => U.fmt(v * 100, d === undefined ? 0 : d) + '%';
@@ -337,13 +338,15 @@
     }
   });
 
-  /* ---------- 8. Проверка на учебных данных: 4 сценария × 11 историй ---------- */
-  const s8 = { metric: 'total' };
+  /* ---------- 8. Проверка на учебных данных: 5 сценариев × 11 историй ---------- */
+  const s8 = { metric: 'total', scen: 0 };
+  // Пятый сценарий «не в духе метода»: у факторов и пар нет положительного ожидания, отбирать нечего.
+  const VSC = E.BOOK_SCENARIOS.concat([{ id: 'no_edge', name: X.MISSPEC_NAME.replace('возврата нет', 'у пар нет края'), note: 'Ни у факторов, ни у пар нет положительного ожидания: любой отбор и любой размер позиции — это игра на шуме. Сайзинг может лишь ограничить потери и издержки.' }]);
 
   Z.push({
     id: 'book-verdict',
-    title: 'Проверка на учебных данных: 4 сценария × 11 историй и памятка сборки книги',
-    lead: 'Сведём все 44 прогона (4 рыночных режима × 11 зёрен одного генератора — не независимые наблюдения) на счёте 2 млн ₽, чтобы отделить устойчивые правила портфеля от красивых сольных картинок.',
+    title: 'Проверка на учебных данных: 5 сценариев × 11 историй и памятка сборки книги',
+    lead: 'Сведём все 55 прогонов (5 сценариев × 11 зёрен одного генератора — не независимые наблюдения; пятый — «не в духе метода», с разбросом и сравнением с базовой линией «Топ-4 фикс.») на счёте 2 млн ₽, чтобы отделить устойчивые правила портфеля от красивых сольных картинок.',
     text: () => `
       <p class="note">Как оценивать каждую пару в книге по отдельности — экономику сделки, бенчмарк, атрибуцию и значимость — разобрано в главе <a href="#eval/1" style="color:var(--accent)">«Паспорт и жизнь стратегии»</a>. Здесь — что меняется, когда пар много.</p>
       <h3>Пять правил здоровой книги спредов</h3>
@@ -356,9 +359,11 @@
       </ol>`,
     mount(el) {
       const seeds = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
-      const summary = E.BOOK_SCENARIOS.map((sc) => {
+      const summary = VSC.map((sc) => {
         const acc = {
           name: sc.name,
+          note: sc.note,
+          per: [[], [], [], []],
           tot: [0, 0, 0, 0],
           sr: [0, 0, 0, 0],
           dd: [0, 0, 0, 0],
@@ -368,6 +373,7 @@
           const r = E.backtestBookApproaches(E.genBookUniverse(sd, sc)).approaches;
           const arr = [r.naive_top, r.full_kelly_top, r.vol_only_top, r.submod_book];
           arr.forEach((m, k) => {
+            acc.per[k].push(m.total);
             acc.tot[k] += m.total;
             acc.sr[k] += m.srAnn / seeds.length;
             acc.dd[k] += m.maxDD / seeds.length;
@@ -379,23 +385,33 @@
 
       el.innerHTML = `
         <div class="viz">
-          <h4>Итоги 44 прогонов (4 сценария × 11 историй на счёте 2 000 тыс. ₽)</h4>
+          <h4>Итоги 55 прогонов (5 сценариев × 11 историй на счёте 2 000 тыс. ₽)</h4>
           <div class="btns" id="b8" style="margin:0 0 10px">
             <button class="b" data-m="total">Суммарный P&L (11 историй, тыс. ₽)</button>
             <button class="b" data-m="sr">Средний годовой Sharpe</button>
             <button class="b" data-m="cvar">Средний хвостовой убыток CVaR 95%</button>
           </div>
           <div style="overflow:auto"><table class="t" id="tab8"></table></div>
+          <h4 style="margin:16px 0 6px">Разброс между историями и разница с базовой линией «Топ-4 фикс.» (суммарный P&L за историю, тыс. ₽)</h4>
+          <div class="btns" id="b8s" style="margin:0 0 10px"></div>
+          <div id="spr8"></div>
           <div class="note" style="margin-top:12px">
             <b>Главный вывод эксперимента:</b> в трёх стрессовых сценариях (отраслевой удар по клонам, 6-недельный взрыв волатильности и сжатый стакан) субмодулярная книга с <code>vol-targeting</code>, <code>0,35× Kelly</code> и капом вместимости остаётся единственным подходом без провальных просадок, а в спокойный год поднимает средний Sharpe книги с <b>3,54</b> до <b>5,74</b> при вдвое меньшем хвостовом риске <code>CVaR 95%</code>.
           </div>
-        </div>`;
+        </div>
+        ${X.protocolBlock({ generator: 'восемь пар в четырёх факторных кластерах: P&L пары за день = край + нагрузки на 4 общих фактора × шоки факторов + идиосинкратический шум; 240 дней, первые 120 — калибровка, вторые 120 — проверка; в сценариях добавляются удар по общему фактору, штормовое утроение разброса, сжатый стакан', scenarios: VSC.map((x) => x.name), same: 'одни и те же восемь пар и ряды, счёт 2 млн ₽, одинаковые бюджет риска книги и издержки; подходы отличаются только отбором пар и размером позиции', baseline: 'Топ-4 с фиксированным размером: четыре лучшие пары по сольному рейтингу, равные доли, без дополнительных ограничителей', split: 'отбор и калибровка — по первым 120 дням, итог считается на следующих 120; параметры сайзинга заданы заранее', extra: ['<b>Что не покрыто.</b> Край пар здесь задан самим генератором; в сценарии без края книга не может заработать, и хороший результат там означал бы ошибку. Шоки общих факторов — наши, реальные кризисы устроены иначе.'] })}`;
 
       const bEl = el.querySelector('#b8');
       bEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s8.metric = b.dataset.m; draw8(); } });
+      const sEl = el.querySelector('#b8s');
+      sEl.innerHTML = VSC.map((sc, i) => '<button class="b" data-i="' + i + '">' + sc.name + '</button>').join('');
+      sEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s8.scen = +b.dataset.i; draw8(); } });
 
+      const NAMES8 = ['Топ-4 фикс.', 'Топ-4 1× Kelly', 'Топ-4 + Vol', 'Субмод. книга'];
       function draw8() {
         bEl.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === s8.metric));
+        sEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === s8.scen));
+        el.querySelector('#spr8').innerHTML = '<p class="cap" style="margin:0 0 6px">' + summary[s8.scen].note + '</p>' + X.spreadTable(NAMES8.map((n, k) => ({ id: String(k), name: n, vals: summary[s8.scen].per[k] })), '0', 'тыс. ₽');
         el.querySelector('#tab8').innerHTML =
           '<tr><th>Сценарий (11 историй)</th><th>Топ-4 фикс.</th><th>Топ-4 1× Kelly</th><th>Топ-4 + Vol</th><th>Субмод. книга</th></tr>' +
           summary.map((row) => {

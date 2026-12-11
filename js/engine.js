@@ -4385,15 +4385,17 @@
       const inBankShock = sc.id === 'clone_shock' && t >= 140 && t <= 195;
 
       const stormMult = inStorm ? 3.4 : 1.0;
-      const f0 = nNorm() * stormMult + (inBankShock ? -0.68 : (!isOOS ? 0.24 : (inStorm ? -0.14 : 0.18)));
-      const f1 = nNorm() * (inStorm ? 2.3 : 1.0) + 0.20;
-      const f2 = nNorm() * (inStorm ? 2.0 : 1.0) + 0.19;
-      const f3 = nNorm() * (inStorm ? 2.1 : 1.0) + 0.18;
+      // Сценарий 'no_edge' («не в духе метода», #107): ни у факторов, ни у пар нет положительного ожидания, отбирать нечего.
+      const noEdge = sc.id === 'no_edge';
+      const f0 = nNorm() * stormMult + (noEdge ? 0 : (inBankShock ? -0.68 : (!isOOS ? 0.24 : (inStorm ? -0.14 : 0.18))));
+      const f1 = nNorm() * (inStorm ? 2.3 : 1.0) + (noEdge ? 0 : 0.20);
+      const f2 = nNorm() * (inStorm ? 2.0 : 1.0) + (noEdge ? 0 : 0.19);
+      const f3 = nNorm() * (inStorm ? 2.1 : 1.0) + (noEdge ? 0 : 0.18);
 
       for (let i = 0; i < 8; i++) {
         const ld = facLoad[i];
         const idioScale = Math.sqrt(Math.max(0.08, 1 - (ld[0] * ld[0] + ld[1] * ld[1] + ld[2] * ld[2] + ld[3] * ld[3]))) * stormMult;
-        const baseEdge = (!isOOS && i < 4) ? 0.05 : 0.02;
+        const baseEdge = noEdge ? 0 : ((!isOOS && i < 4) ? 0.05 : 0.02);
         const shockTail = (inStorm && (t === 156 || t === 168 || t === 180 || t === 191)) ? -2.9 * (i < 4 ? 1.35 : 0.65) : 0;
         pairs[i].unitPnl[t] = baseEdge + ld[0] * f0 + ld[1] * f1 + ld[2] * f2 + ld[3] * f3 + idioScale * nNorm() + shockTail;
       }
