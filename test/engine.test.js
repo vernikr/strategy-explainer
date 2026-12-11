@@ -744,12 +744,27 @@ for (const sc of E.MOEX_SCENARIOS) {
 // 104б. Разбор по шаблону: все поля на месте, числа примеров сходятся с ядром (#104).
 {
   const win = {};
-  require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/chapters.js'), 'utf8'), { window: win });
+  const vm0 = require('vm');
+  vm0.runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/chapters.js'), 'utf8'), { window: win });
   Object.entries(win.CHAPTER_NOTES).forEach(([id, n]) => {
     assert.ok(win.CHAPTERS[id], id);
     ['ex', 'av', 'as', 'alt', 'br', 'q', 'a'].forEach((k) => assert.ok(n[k] && !n[k].includes('!'), id + '.' + k));
   });
+  vm0.runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/strategies.js'), 'utf8'), { window: win });
+  win.STRATEGIES.filter((c) => c.ready).forEach((c) => assert.ok(win.CHAPTER_NOTES[c.id], 'нет разбора: ' + c.id));
   const near = (x, y) => assert.ok(Math.abs(x - y) < 0.006, x + ' ≠ ' + y);
+  assert.deepStrictEqual(Array.from(E.cusumBreak([0.5, 1.75, 2.75, 2.75, 1.75, 2.75], { startAt: 0 }).score), [0, 1, 3, 5, 6, 8]);
+  near(E.kmCurve([2, 3, 3, 5, 7], [1, 1, 1, 1, 1], 5).hazard[2], 0.5);
+  near(0.2 * 0.6 / (0.2 * 0.6 + 0.8 * 0.1), 0.6);
+  near((1 - 1 + 0.5 + 2 - 1) / 5, 0.3);
+  let storm = 0.2;
+  const seq = [false, true, true, false, false].map((big, i) => {
+    if (i) storm = 0.9 * storm + 0.1 * (1 - storm);
+    const s = big ? 0.6 : 0.4, c = big ? 0.1 : 0.9;
+    storm = storm * s / (storm * s + (1 - storm) * c);
+    return storm.toFixed(2).replace('.', ',');
+  });
+  assert.ok(win.CHAPTER_NOTES.regime.ex.includes(seq.join('; ')));
   near(E.rolling([8, 10, 12, 10, 15], 5).z[4], 1.69);
   near(E.ewma([10, 12, 11, 15, 13], 3).mean[4], 13.10);
   near(E.robust([8, 10, 12, 10, 40], 5).z[4], 10.12);
@@ -766,6 +781,9 @@ for (const sc of E.MOEX_SCENARIOS) {
   const t = win.THREAD(E);
   const { ideal, late, net, train, test, link, cut } = t.data;
   assert.strictEqual((62 - 52) * -10, -100);
+  assert.strictEqual(80 - 2 * 180, -280);
+  assert.strictEqual((52 - 64) * 10 - 20, -140);
+  assert.strictEqual((52 - 62) * 0.125 * 88 - 20, -130);
   assert.ok(ideal.total > late.total && late.total > net.total);
   assert.ok(Math.abs(late.total - net.total - net.count * 0.5) < 1e-9);
   assert.ok(link.passed && cut === 192 && train.count + test.count > 0);
