@@ -1,8 +1,10 @@
-/* Практика: ручная арифметика, совместная калибровка скана, каузальный вход и учебный эксперимент. */
+/* Практика: ручная арифметика, совместная калибровка скана, каузальный вход и проверка на учебных данных по общему протоколу (#107). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, HV = window.HV;
   const Z = (window.HZSCREENS = window.HZSCREENS || []);
+  const X = window.Experiments;
+  const SEEDS11 = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
   const C = U.COLORS;
   const H = E.HORIZON_GRID;
   const SCALE_LOOKBACK = 20;
@@ -399,7 +401,7 @@
   Z.push({
     id: 'horizon-verdict',
     title: 'Проверка на учебных данных: редкость не равна преимуществу',
-    lead: 'Сравним несколько способов находить крайние движения на одной и той же учебной истории. Все параметры калибруются до тестового участка, сделки входят не раньше следующего бара, а издержки показываются отдельно.',
+    lead: 'Сравним несколько способов находить крайние движения на одной и той же учебной истории, а затем на 11 историях подряд, с разбросом и сравнением с базовой линией «Z-score (уровень)»; сценарий «Случайный ход» — «не в духе метода». Все параметры калибруются до тестового участка, сделки входят не раньше следующего бара, а издержки показываются отдельно.',
     full: true,
     mount(el) {
       el.innerHTML = `
@@ -411,8 +413,11 @@
           <div class="legend"><span><i style="background:#5aa9ff"></i>обучение</span><span><i style="background:#ffd166"></i>калибровка</span><span><i style="background:${C.spread}"></i>тестовый ряд</span><span><i style="background:${C.up}"></i>цветные маркеры — тревоги методов</span><span><i style="background:#ff6b6b"></i>карантин ролла (только в соответствующем сценарии)</span></div>
           <div id="verdict-chart"></div>
           <div id="verdict-table" style="overflow:auto;margin-top:10px"></div>
+          <h4 style="margin:14px 0 6px">Разброс по 11 историям выбранного сценария и разница с базовой линией «Z-score (уровень)»</h4>
+          <div id="verdict-spread"></div>
           <div id="verdict-note" class="note warn" style="margin-top:10px"></div>
-        </div>`;
+        </div>
+        ${X.protocolBlock({ generator: 'один спред на 420 баров: пружина с возвратом после удара; сценарии меняют форму — случайный ход без возврата, смена масштаба шагов, слом связи с дрейфом, ложная ступенька ролла; тест — последние бары после обучающего и калибровочного участков с зазором на горизонт', scenarios: E.HORIZON_SCENARIOS.map((x) => x.name + (x.id === 'walk' ? ' — «не в духе метода»: возврата нет, редкий шаг не обещает отскок' : '')), same: 'одни и те же ряды, издержки, предел удержания 24 бара и доля восстановления 0,5; пороги и опорные кривые калибруются до тестового участка; вход не раньше следующего бара', baseline: 'z-score по уровню спреда: самое простое правило поиска крайнего значения, с теми же издержками и исполнением', split: 'обучение — первые 30 % ряда, калибровка — до 62 %, тест — после зазора; на тестовом участке пороги не подстраиваются', seeds: SEEDS11, extra: ['<b>Что не покрыто.</b> Сигналы и сделки считаются на одном тестовом участке каждой истории; бары внутри истории зависимы. Разброс показывает различия между историями генератора, а не качество метода на рынке.'] })}`;
       let scenario = 'shock', seed = 7, cost = 0.5;
       const cases = el.querySelector('#verdict-case'), seeds = el.querySelector('#verdict-seed');
       cases.innerHTML = E.HORIZON_SCENARIOS.map((s) => '<button class="b' + (s.id === scenario ? ' on' : '') + '" data-id="' + s.id + '">' + s.name + '</button>').join('');
@@ -437,19 +442,29 @@
         seeds.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
         draw();
       });
+      function buildVariants(study) {
+        return [
+          { name: 'Z-score (уровень)', signals: makeZSignals(study), color: C.z },
+          { name: 'Один горизонт h=4', signals: makeSingleHSignals(study, 4), color: C.exit },
+          { name: 'Совместный скан', signals: makeScanSignals(study), color: C.spread },
+          { name: 'Скан + разворот + h≤16', signals: makeScanSignals(study, { confirmed: true, maxHorizon: 16 }), color: C.up }
+        ];
+      }
+      function drawSpread() {
+        const vals = [[], [], [], []];
+        let names = [];
+        SEEDS11.forEach((sd) => {
+          const st = makeStudy(E.genHorizonScenario(sd, scenario, { n: 420, shockAt: 330, breakAt: scenario === 'roll' ? 330 : 235 }));
+          const vs = buildVariants(st);
+          names = vs.map((v) => v.name);
+          vs.forEach((v, k) => vals[k].push(E.backtestHorizonSignals(st.series, v.signals, { cost, recovery: 0.5, maxHold: 24 }).metrics.total));
+        });
+        el.querySelector('#verdict-spread').innerHTML = X.spreadTable(names.map((n, k) => ({ id: String(k), name: n, vals: vals[k] })), '0');
+      }
       function draw() {
         const d = E.genHorizonScenario(seed, scenario, { n: 420, shockAt: 330, breakAt: scenario === 'roll' ? 330 : 235 });
         const study = makeStudy(d);
-        const zSignals = makeZSignals(study);
-        const singleSignals = makeSingleHSignals(study, 4);
-        const scanSignals = makeScanSignals(study);
-        const confirmedSignals = makeScanSignals(study, { confirmed: true, maxHorizon: 16 });
-        const variants = [
-          { name: 'Z-score (уровень)', signals: zSignals, color: C.z },
-          { name: 'Один горизонт h=4', signals: singleSignals, color: C.exit },
-          { name: 'Совместный скан', signals: scanSignals, color: C.spread },
-          { name: 'Скан + разворот + h≤16', signals: confirmedSignals, color: C.up }
-        ];
+        const variants = buildVariants(study);
         const outputs = variants.map((v) => ({
           name: v.name, color: v.color, signals: v.signals,
           base: E.backtestHorizonSignals(study.series, v.signals, { cost, recovery: 0.5, maxHold: 24 }),
@@ -465,6 +480,7 @@
         const rollStatus = study.blockedSteps.length
           ? ' Известная ступенька ролла и прогрев масштаба помещены в карантин; оценка всех методов приостановлена до бара ' + study.quarantineEnd + ' включительно.'
           : '';
+        drawSpread();
         el.querySelector('#verdict-scenario').textContent = d.scenario.name + ' — ' + d.scenario.note + ' На графике цветные маркеры — сигналы в тестовом участке; обучающий и калибровочный участки отделены до него.' + rollStatus;
         el.querySelector('#verdict-table').innerHTML = '<table class="t"><tr><th>Правило</th><th>Сигнальные бары / эпизоды</th><th>Сделок</th><th>Чистый итог</th><th>Доля прибыльных</th><th>MaxDD</th><th>Итог при 2× издержках</th></tr>' + outputs.map((o) => {
           const m = o.base.metrics, stress = o.stress.metrics;
@@ -478,7 +494,7 @@
         const rollText = study.blockedSteps.length
           ? ' Известная смена серии на границе баров ' + study.blockedSteps[0] + ' и ' + (study.blockedSteps[0] + 1) + ' не считается рыночным импульсом: окна, пересекающие границу, и шкалы с загрязнённой историей исключены. Все правила приостановлены на карантин до бара ' + study.quarantineEnd + '; первая допустимая оценка — следующий бар. В реальной системе даты ролла и поправку нужно знать заранее: это не автоматический детектор.'
           : '';
-        el.querySelector('#verdict-note').innerHTML = '<b>Честная оговорка.</b> Это синтетические close-only данные и иллюстративное правило выхода, не доказательство доходности. Для совместного скана порог целиком калибруется на отдельном временном участке; частота на тесте — ' + oosText + '. Эпизоды объединяют соседние тревоги, но не являются статистически независимыми наблюдениями. В реальном фьючерсном спреде дополнительно нужны здоровье связи, корректная обработка carry, синхронные котировки и реальные издержки.' + rollText;
+        el.querySelector('#verdict-note').innerHTML = '<b>Оговорка.</b> Это синтетические close-only данные и иллюстративное правило выхода, не доказательство доходности. Для совместного скана порог целиком калибруется на отдельном временном участке; частота на тесте — ' + oosText + '. Эпизоды объединяют соседние тревоги, но не являются статистически независимыми наблюдениями. В реальном фьючерсном спреде дополнительно нужны здоровье связи, корректная обработка carry, синхронные котировки и реальные издержки.' + rollText;
       }
       draw();
     }
