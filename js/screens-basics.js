@@ -37,7 +37,7 @@
       el.innerHTML = `
         <div class="viz"><h4>Цены двух инструментов</h4><p class="cap">Каждая точка — один торговый день. Наведите курсор на график.</p>
           <div class="legend"><span><i style="background:${C.a}"></i>Инструмент A</span><span><i style="background:${C.b}"></i>Инструмент B</span></div><div id="c1"></div></div>
-        <div class="viz"><h4>Спред = цена A − цена P₂</h4><p class="cap">Та же история, но показана только разница.</p><div id="c2"></div>
+        <div class="viz"><h4>Спред = цена P₁ − цена P₂</h4><p class="cap">Та же история, но показана только разница.</p><div id="c2"></div>
           <div class="note" id="facts"></div>
           <div class="btns"><button class="b" id="newdata">Показать другие учебные данные</button></div></div>`;
       const c1 = A.mkChart(el.querySelector('#c1'), 230, { tip: (i) => { const d = A.data(); return '<b>День ' + (i + 1) + '</b><br>A: ' + U.fmt(d.a[i]) + '<br>B: ' + U.fmt(d.b[i]); } });
@@ -62,7 +62,7 @@
     lead: 'Главное, что нужно понять на этом экране: прибыль по спреду зависит только от изменения разницы цен, а не от того, куда пошёл рынок целиком.',
     text: () => `
       <h3>Формула</h3>
-      <span class="formula">спред = цена A − цена P₂<small>результат в ${T('point', 'пунктах')} — единицах цены</small></span>
+      <span class="formula">спред = цена P₁ − цена P₂<small>результат в ${T('point', 'пунктах')} — единицах цены</small></span>
       <p>Пример: A стоит 1 062, B стоит 1 000. Спред = 1 062 − 1 000 = 62 пункта.</p>
       <h3>Два способа торговать спред</h3>
       <ul>
