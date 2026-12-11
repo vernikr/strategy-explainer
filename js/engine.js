@@ -6216,7 +6216,8 @@
       if (spec.id === 'mixed') kind = 'mixed';
       let phi = 0.86, noise = 0.55, shockNow = '';
       if (kind === 'chop') { phi = 0.80; noise = 0.85; }
-      if (t === nextShock && kind !== 'chop') {
+      if (kind === 'norev') { phi = 1; noise = 0.85; } // «не в духе метода» (#107): случайное блуждание, возврата нет
+      if (t === nextShock && kind !== 'chop' && kind !== 'norev') {
         const side = rnd() < 0.5 ? -1 : 1;
         const type = kind === 'mixed' ? (rnd() < 0.5 ? 'fade' : 'flow') : kind;
         if (type === 'fade') { x += side * (4.6 + 1.2 * rnd()); shockNow = 'fade'; }
