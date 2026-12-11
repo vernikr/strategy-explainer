@@ -1372,6 +1372,140 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.deepStrictEqual(E.cpcvPaths(6, 3), { splits: 20, paths: 10 });
 }
 
+// Раздел 9 (#100): контрольные примеры. Каждое число стоит в ядре, в тесте и в тексте; docs/control-examples.md — сводка.
+{
+  const fs = require('fs');
+  const V = require('../js/engine-eval.js');
+  const src = (f) => fs.readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+
+  // 1. Сквозная сделка: +80 − 180 = −100 ₽; с затратами 20 ₽ — −120 ₽.
+  const trade = E.legsPnl([{ qty: 1, entry: 1062, exit: 1070, mult: 10 }, { qty: -1, entry: 1000, exit: 1018, mult: 10 }], 20);
+  assert.deepStrictEqual(trade.rows.map((r) => r.rub), [80, -180]);
+  assert.deepStrictEqual(trade.rows.map((r) => r.points), [8, -18]);
+  assert.strictEqual(trade.gross, -100);
+  assert.strictEqual(trade.net, -120);
+  // то же через спред S = P1 − P2: 62 → 52, лонг спреда, −10 пунктов (множитель 10 ₽ за пункт)
+  close(52 - 62, trade.gross / 10);
+
+  // 2. Две ноги: A +10, B (шорт) −7 → +3 до затрат.
+  const two = E.legsPnl([{ qty: 1, entry: 100, exit: 110 }, { qty: -1, entry: 50, exit: 57 }], 0);
+  assert.deepStrictEqual(two.rows.map((r) => r.rub), [10, -7]);
+  assert.strictEqual(two.gross, 3);
+
+  // 3. Ожидание: 0,9·1 − 0,1·8 = +0,1; безубыточный минус в 9 раз больше плюса.
+  const ex = E.tradeExpectancy(0.9, 1, 8);
+  close(ex.expectancy, 0.1, 1e-12);
+  close(ex.breakEvenLossMultiple, 9, 1e-12);
+  close(E.tradeExpectancy(0.9, 1, 9).expectancy, 0, 1e-12);
+  assert.ok(E.tradeExpectancy(0.9, 1, 10).expectancy < 0);
+
+  // 4. Просадка: [0, 8, 0], капитал 80 → 10 п. п. начального капитала или 8/88 ≈ 9,09 % от пика (не 12,5 %).
+  const dd = E.drawdownBoth([0, 8, 0], 80);
+  close(dd.pointsPct, 10, 1e-12);
+  close(dd.fromPeakPct, (8 / 88) * 100, 1e-12);
+  assert.ok(Math.abs(dd.fromPeakPct - 9.09) < 0.005 && Math.abs(dd.fromPeakPct - 12.5) > 3);
+  const benchDD = V.benchmarkReport({ equity: [0, 8, 0], pos: [0, 1, 0], metrics: { count: 1, avgBars: 1 } }, null, { rf: 0, capPts: 80 });
+  close(benchDD.maxDDpct, dd.pointsPct, 1e-9); close(benchDD.maxDDPeakPct, dd.fromPeakPct, 1e-9); // ядро и паспорт считают одинаково
+
+  // 5. ERT: [1, 0, 1, −1, −2] → одна смена стороны относительно медианы 0; при одной смене время не оценено.
+  const ert = E.calcERT([1, 0, 1, -1, -2], { sigmaMin: 0 });
+  assert.strictEqual(ert.median, 0); assert.strictEqual(ert.crossings, 1); assert.strictEqual(ert.ert, null);
+
+  // 6. Δz: от −2,90σ до −2,30σ → 0,60σ.
+  close(E.deltaZ(-2.90, -2.30), 0.60, 1e-12);
+  close(E.deltaZ(-2.30, -2.90), 0.60, 1e-12);
+
+  // 7. Логарифм: ln(106/100) ≈ 0,0583, а не 6 %.
+  close(E.logReturn(106, 100), 0.0583, 5e-5);
+  assert.ok(Math.abs(E.logReturn(106, 100) - 0.06) > 1e-3);
+  close(E.logReturn(106, 100), Math.log(106) - Math.log(100), 1e-15);
+
+  // 8. β = 0,37: 1 : 1 означает 1/0,37 ≈ 2,7 нужного количества B.
+  close(E.hedgeOverRatio(0.37), 2.7027, 1e-4);
+  assert.strictEqual(E.hedgeOverRatio(0.37).toFixed(1), '2.7');
+  close(E.hedgeOverRatio(0.37, 0.37), 1, 1e-12);
+
+  // 9. Конформный интервал: 12 калибровочных точек, уровень 95 % → ранг ⌈13·0,95⌉ = 13 > 12, нетривиального интервала нет.
+  assert.strictEqual(E.conformalRank(12, 0.05), 13);
+  const cal12 = Array.from({ length: 12 }, (_, i) => 0.5 + i * 0.001);
+  const ci = E.conformalInterval(cal12, new Array(12).fill(0.5), 0.8, { alpha: 0.05 });
+  assert.ok(ci.rank === 13 && ci.rank > 12 && ci.trivial && ci.qHat === null && ci.lo === 0 && ci.hi === 1);
+  assert.ok(!E.conformalInterval(Array.from({ length: 19 }, (_, i) => 0.5 + i * 0.001), new Array(19).fill(0.5), 0.8, { alpha: 0.05 }).trivial); // при 19 точках ранг 19 ≤ 19
+
+  // 10. CSCV/CPCV: N = 6, k = 3 → 20 разбиений и 10 путей.
+  assert.deepStrictEqual(E.cpcvPaths(6, 3), { splits: 20, paths: 10 });
+  assert.strictEqual(E.CPCV_SPLITS_6_3.length, 20);
+
+  // 11. Максимум z в окне: √(N − 1) = 5,39 при N = 30 (проверка и формулой, и прогоном rolling на одном выбросе).
+  close(E.maxZInWindow(30), 5.3852, 1e-4);
+  assert.strictEqual(E.maxZInWindow(30).toFixed(2), '5.39');
+  const spike = new Array(60).fill(0); spike[45] = 7;
+  const rz = E.rolling(spike, 30);
+  close(rz.z[45], E.maxZInWindow(30), 1e-9);
+  const spike2 = spike.slice(); spike2[45] = -1234.5; // масштаб выброса не меняет потолок
+  close(E.rolling(spike2, 30).z[45], -E.maxZInWindow(30), 1e-9);
+
+  // 12. Келли: рост ∝ f − f²/2; 1× — максимум, 0,5× → 75 %, 2× → 0; при краю на 30 % ниже оценки ≈ 80 %.
+  close(E.kellyGrowth(1), 0.5, 1e-12);
+  close(E.kellyRetention(0.5), 0.75, 1e-12);
+  close(E.kellyGrowth(2), 0, 1e-12);
+  for (const m of [0.25, 0.75, 1.1, 1.5]) assert.ok(E.kellyGrowth(m) < E.kellyGrowth(1));
+  close(E.kellyRetentionOverestimate(0.30), 0.8163, 1e-4);
+  assert.ok(E.kellyRetentionOverestimate(0.30) > 0.80 && E.kellyRetentionOverestimate(0.30) < 0.82);
+  close(E.kellyCurve({ srEst: 1.25, volAnn: 0.25, edgeHaircut: 0.72, tailKurt: 3, kClones: 1, rho: 0 }).paperRetentionHalf, E.kellyRetention(0.5), 1e-6); // график = ядро
+
+  // 13. Удвоение издержек: итог G − 2C, а не пересчёт по доле в обороте.
+  assert.strictEqual(E.stressNet(5, 2, 2), 1);
+  assert.strictEqual(E.stressNet(5, 2, 1), 3);
+  const turnover = V.turnoverReport({ rows: [{ entryS: 0, exitS: 0, gross: 5, cost: 2, net: 3 }] });
+  assert.strictEqual(turnover.stress.find((x) => x.m === 2).net, E.stressNet(5, 2, 2));
+  const gStress = E.costStressTest(E.generate({ seed: 4 }).spread.slice(0, 360), 35, 1.85, 0.30, 0.45);
+  close(gStress.stress2x.net, gStress.base.net - 0.45 * gStress.base.trades, 1e-6); // 2× cost: ровно G − 2C
+
+  // 14. Корзина: A = 2X + uA, B = X + uB, C = 3X + uC → стационарны A − 2B и 3B − C, но не A − B.
+  const load = [2, 1, 3];
+  assert.ok(E.isFactorNeutral([1, -2, 0], load));
+  assert.ok(E.isFactorNeutral([0, 3, -1], load));
+  assert.ok(!E.isFactorNeutral([1, -1, 0], load));
+  assert.strictEqual(E.commonFactorExposure([1, -1, 0], load), 1);
+  {
+    const rnd = E.mulberry32(42), gauss = () => { let a = 0; for (let i = 0; i < 12; i++) a += rnd(); return a - 6; };
+    const n = 4000, X = [0], uA = [0], uB = [0], uC = [0];
+    for (let t = 1; t < n; t++) {
+      X.push(X[t - 1] + gauss());
+      uA.push(0.5 * uA[t - 1] + 0.5 * gauss()); uB.push(0.5 * uB[t - 1] + 0.5 * gauss()); uC.push(0.5 * uC[t - 1] + 0.5 * gauss());
+    }
+    const A = X.map((x, t) => 2 * x + uA[t]), B = X.map((x, t) => x + uB[t]), C = X.map((x, t) => 3 * x + uC[t]);
+    const tau = (f) => E.dfTest(A.map((_, t) => f(A[t], B[t], C[t]))).tau;
+    assert.ok(tau((a, b) => a - 2 * b) < -3.34, 'A − 2B стационарна');
+    assert.ok(tau((a, b, c) => 3 * b - c) < -3.34, '3B − C стационарна');
+    // A − B хранит блуждание X: дисперсия разности на горизонте h растёт ∝ h, у стационарных комбинаций — упирается в потолок.
+    // (Односторонний DF здесь не годится: шум u даёт отрицательную MA-часть приращений и завышает отвержение.)
+    const vr = (f, h) => {
+      const ser = A.map((_, t) => f(A[t], B[t], C[t]));
+      const dv = (k) => { let q = 0, c = 0; for (let t = k; t < n; t++) { const d = ser[t] - ser[t - k]; q += d * d; c++; } return q / c; };
+      return dv(h) / dv(1);
+    };
+    assert.ok(vr((a, b) => a - b, 50) > 15, 'A − B: дисперсия растёт с горизонтом');
+    assert.ok(vr((a, b) => a - 2 * b, 50) < 3 && vr((a, b, c) => 3 * b - c, 50) < 3, 'стационарные комбинации не растут');
+  }
+
+  // Текст совпадает с ядром: те же числа в главах.
+  const has = (f, str) => assert.ok(src(f).includes(str), f + ': нет «' + str + '»');
+  has('js/screens-intro.js', '<b>−120</b>'); has('js/screens-intro.js', '<b>−100</b>');
+  has('js/screens-eval-basics.js', '0,9·1 − 0,1·8 = +0,1'); has('js/screens-eval-basics.js', 'в 9 раз');
+  has('js/screens-spreads.js', '<b>0,0583</b> (не 0,06)');
+  has('js/screens-book-basics.js', '1 ÷ 0,37 ≈ 2,7'); has('js/screens-book-basics.js', 'f − f²/2');
+  has('js/screens-book-basics.js', 'ровно 75%'); has('js/screens-book-basics.js', 'около 80%');
+  has('js/screens-ml-practice.js', '⌈13 · 0,95⌉ = 13');
+  has('js/screens-valid-basics.js', 'C(6, 3)'); has('js/screens-valid-basics.js', '10 непрерывных путей');
+  has('js/screens-basket-basics.js', 'A − 2B'); has('js/screens-basket-basics.js', '3B − C');
+  has('js/screens-tactics-basics.js', '−2,90'); has('js/screens-tactics-basics.js', '0,60σ');
+  has('js/screens-robust-basics.js', 'Math.sqrt(n - 1)');
+  has('js/screens-eval-basics.js', 'G − 2C'); has('js/screens-eval-basics.js', '10 п. п. начального капитала'); has('js/screens-eval-basics.js', '8 ÷ 88 ≈ 9,09%');
+  has('js/screens-diag-basics.js', 'между сменами стороны относительно медианы'); has('js/screens-diag-basics.js', 'Если смен меньше двух, значение не оценено');
+}
+
 console.log('OK: все проверки пройдены');
 
 /* ============ Модуль «Паспорт и жизнь стратегии» (engine-eval) ============ */

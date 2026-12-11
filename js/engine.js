@@ -6357,9 +6357,89 @@
     return { approaches, trainEnd, feats, model, modelAll, trainEps, calEps, pBase, ou, ouHold, bertramStop, qHat, N: o.N };
   }
 
+
+  /* =========================================================================
+   * КОНТРОЛЬНЫЕ ПРИМЕРЫ РАЗДЕЛА 9 (#100)
+   * Небольшие чистые функции: одна и та же формула стоит в тексте, на графике и в тестах.
+   * Ожидаемые значения — в docs/control-examples.md и test/engine.test.js (блок «Раздел 9»).
+   * ========================================================================= */
+
+  /* P&L сделки по ногам. legs: [{ qty: +1 | −1 (лонг/шорт, число контрактов), entry, exit, mult }].
+     Пункты ноги = qty · (exit − entry); рубли = пункты · mult (mult по умолчанию 1). Итог до затрат,
+     затраты вычитаются один раз за всю сделку. */
+  function legsPnl(legs, cost) {
+    const rows = legs.map((l) => {
+      const points = l.qty * (l.exit - l.entry);
+      return { points, rub: points * (l.mult === undefined ? 1 : l.mult) };
+    });
+    const gross = rows.reduce((a, r) => a + r.rub, 0);
+    const c = cost || 0;
+    return { rows, gross, cost: c, net: gross - c };
+  }
+
+  /* Ожидание на сделку и безубыточное отношение минуса к плюсу.
+     expectancy = p·win − (1 − p)·loss; при expectancy = 0 loss/win = p/(1 − p). */
+  function tradeExpectancy(winRate, win, loss) {
+    const exp = winRate * win - (1 - winRate) * loss;
+    const breakEvenLossMultiple = winRate >= 1 ? null : (winRate * win) / ((1 - winRate) * win);
+    return { expectancy: exp, breakEvenLossMultiple };
+  }
+
+  /* Просадка кривой P&L (в пунктах счёта) двумя способами:
+     pointsPct — максимальное падение в п. п. НАЧАЛЬНОГО капитала (дневные изменения поделены на капитал);
+     fromPeakPct — максимальное падение в % от пика счёта (капитал + P&L). Это разные числа: 8/80 = 10 п. п. и 8/88 ≈ 9,09 %. */
+  function drawdownBoth(equity, capital) {
+    let peakEq = 0, peakAcc = capital, ddPts = 0, ddPeak = 0;
+    for (let i = 0; i < equity.length; i++) {
+      const v = equity[i], acc = capital + v;
+      if (v > peakEq) peakEq = v;
+      if (acc > peakAcc) peakAcc = acc;
+      ddPts = Math.max(ddPts, peakEq - v);
+      if (peakAcc > 0) ddPeak = Math.max(ddPeak, ((peakAcc - acc) / peakAcc) * 100);
+    }
+    return { maxDDPoints: ddPts, pointsPct: (ddPts / capital) * 100, fromPeakPct: ddPeak };
+  }
+
+  /* Δz — расстояние между двумя уровнями в σ (знак отбрасывается: это длина отскока). */
+  function deltaZ(zFrom, zTo) { return Math.abs(zTo - zFrom); }
+
+  /* Лог-доходность ln(P1/P0): 106 против 100 даёт 0,0583, а не 6 %. */
+  function logReturn(p1, p0) { return Math.log(p1 / p0); }
+
+  /* Хедж β: нужное количество B на 1 контракт A равно β. Если взять B в пропорции 1 : 1, B окажется
+     в qtyB/β раз больше нужного (β = 0,37 → 1/0,37 ≈ 2,7). */
+  function hedgeOverRatio(beta, qtyB) { return (qtyB === undefined ? 1 : qtyB) / beta; }
+
+  /* Потолок z в окне из N точек (σ — делитель N, как в rolling): один выброс среди N даёт ровно √(N − 1). */
+  function maxZInWindow(N) { return Math.sqrt(N - 1); }
+
+  /* Келли. Рост в единицах полного Келли (m — доля от f*): g(m) = m − m²/2, максимум 0,5 при m = 1.
+     retention(m) = g(m) / g(1): 0,5× → 75 %, 2× → 0. */
+  function kellyGrowth(m) { return m - (m * m) / 2; }
+  function kellyRetention(m) { return kellyGrowth(m) / kellyGrowth(1); }
+  /* Края оценили выше реального: реальный край = (1 − haircut) · оценка, ставим «полный Келли» по оценке.
+     Относительно реального f* это m = 1/(1 − haircut); haircut = 0,30 → m ≈ 1,43 → ≈ 81,6 % от оптимума. */
+  function kellyRetentionOverestimate(haircut) { return kellyRetention(1 / (1 - haircut)); }
+
+  /* Удвоение (m-кратное) издержек: итог G − m·C. Пересчёт «по доле в обороте» неверен, потому что
+     издержки на сделку не зависят от того, сколько заработал спред. */
+  function stressNet(gross, cost, mult) { return gross - mult * cost; }
+
+  /* Корзина: ноги ведутся общим фактором X (A = 2X + uA, B = X + uB, C = 3X + uC).
+     Комбинация w стационарна по общему фактору, если Σ wᵢ·loadingᵢ = 0. */
+  function commonFactorExposure(weights, loadings) {
+    let s = 0;
+    for (let i = 0; i < weights.length; i++) s += weights[i] * loadings[i];
+    return s;
+  }
+  function isFactorNeutral(weights, loadings) { return Math.abs(commonFactorExposure(weights, loadings)) < 1e-12; }
+
+  const controlExamples = { legsPnl, tradeExpectancy, drawdownBoth, deltaZ, logReturn, hedgeOverRatio, maxZInWindow, kellyGrowth, kellyRetention, kellyRetentionOverestimate, stressNet, commonFactorExposure, isFactorNeutral };
+
   const api = { generate, ols, roundK, hedgeStats, explainHedge, backtestHedge, HEDGE_SCENARIOS, genHedge, dfCrit, egCrit, dfTest, cointTest, rollingCoint, explainCoint, genPair, COINT_SCENARIOS, genCoint, COINT_POOL_SPECS, genCointPool, backtestCoint, carryFair, CAL_SERIES_NAMES, CAL_SCENARIOS, genCalendar, genCalScenario, backtestCalendar, explainCalendar, genTactics, TACTIC_SCENARIOS, genTacticScenario, volRegime, backtestTactics, explainTactics, fxParity, FX_SCENARIOS, genFxSpread, genFxScenario, backtestFx, explainFx, olsMulti, basketCrit, roundBasketLots, BASKET_SCENARIOS, genBasket, genBasketScenario, backtestBasket, explainBasket, calcVM, matchContractLots, decomposeCosts, calcRoM, replayL2OrderBook, calcCrossBrokerTax, MOEX_SCENARIOS, genMoex, genMoexScenario, backtestMoex, explainMoex, tls, theilSen, kalmanHedge, kpssTest, hurstExp, stationarityMatrix, halfLifeDist, cusumBreak, calcERT, DIAG_SCENARIOS, genDiag, genDiagScenario, backtestDiag, explainDiag, normCdf, conformalRank, conformalCoverage, cpcvPaths, ouFit, ouCycleMetrics, bertramBands, volAdaptiveBands, carryOverlayBands, BAND_SCENARIOS, genBand, genBandScenario, backtestBands, explainBands, normInv, t2Inv, t3Cdf, hmmEntropy, hmmStep, regimeGate, hmmFilter, copulaParamFromTau, copulaH, copulaTailDep, copulaSample2D, fastWindowTau, mispricingIndex, REGIME_SCENARIOS, genRegime, genRegimeScenario, prepareRegimeFeatures, backtestRegimeCopula, explainRegimeCopula, returnStats, riskAdjustedMetrics, SCREENER_POOL_SAMPLE, evalHardGates, calcCompositeScore, evalPreTradeChecklist, calcPSR, expectedMaxSR, calcDSR, quickSpreadRun, PROTOCOL_PARAMS, VALID_N_GRID, VALID_Z_GRID, paramSurface, CPCV_SPLITS_6_3, runCPCV, blockBootstrapCI, costStressTest, evalPromotionGate, VALID_SCENARIOS, genValidScenario, backtestValidApproaches, kellyCurve, capacityCurve, integerHedgeResiduals, sizePosition, BOOK_PAIR_SPECS, BOOK_SCENARIOS, genBookUniverse, pairCorrGraph, bookMetrics, greedySubmodularSelect, backtestBookApproaches, tripleBarrierLabel, kaplanMeierSurvival, fitMetaLabeler, predictMetaProb, conformalInterval, evalRlSafeguards, ML_SCENARIOS, genMlScenario, mlBarFeatures, backtestMlApproaches, rolling, ewma, robust, explainRobust, median, MAD_SCALE, explainEwma, alphaOf, halfLife, weightShare, explainBar, decide, backtest, sweep, tune, spiky, tailTwoSided, DEFAULTS, mulberry32, round2, HORIZON_GRID, HORIZON_SCENARIOS, genHorizonScenario, causalMoveScale, empiricalQuantile, horizonObservations, horizonEnvelope, fitHorizonReference, empiricalRank, horizonScanAt, calibrateScanThreshold, backtestHorizonSignals };
   Object.assign(api, { smoothingSnapshot, quadraticFive, confirmedLows });
   Object.assign(api, { rollingERT, segMean, smoothHalves, smoothThreeHalves, efficiencyRatio, stepSigma, moveFeatures, eventEpisodes, kmCurve, empiricalHazard, conditionalKm, conditionalKmByFeatures, HAZARD_KEYS, hazardFeatureAt, personPeriodRows, fitHazard, predictHazard, hazardCurve, discreteHazard, competingRisksCif, intradayProfile, simulateMinuteBars, aggregateMinuteBars, costScaleByTimeframe, MOVE_SCENARIOS, genMoveScenario, reliabilityBins, brierScore, MOVE_APPROACHES, backtestMoveApproaches });
+  Object.assign(api, controlExamples);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
