@@ -96,7 +96,7 @@
         el.querySelector('#k1').innerHTML =
           '<div class="kpis">' +
             '<div class="kpi"><div class="v" style="color:' + BAD + '">' + f(rmseOls, 3) + '</div><div class="l">ошибка OLS (RMSE)</div><div class="e">запаздывание + шум окна ' + w + ' дн.</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + ME + '">' + f(rmseKal, 3) + '</div><div class="l">ошибка Калмана (RMSE)</div><div class="e">' + (rmseKal < rmseOls ? 'точнее на ' + Math.round((1 - rmseKal / rmseOls) * 100) + '%!' : 'слишком зажата/распущена q_β') + '</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + ME + '">' + f(rmseKal, 3) + '</div><div class="l">ошибка Калмана (RMSE)</div><div class="e">' + (rmseKal < rmseOls ? 'точнее на ' + Math.round((1 - rmseKal / rmseOls) * 100) + '%' : 'слишком зажата/распущена q_β') + '</div></div>' +
           '</div>';
       }
       draw1();
@@ -186,7 +186,7 @@
         el.querySelector('#tab2').innerHTML =
           '<tr><th>Метод оценки</th><th>Наклон β̂ сейчас (истинный ' + f(trueSlope, 3) + ')</th><th>Отклонение от истины</th><th>Произведение k(A|B)·k(B|A)</th></tr>' +
           '<tr><td><b style="color:' + BAD + '">Обычный OLS</b></td><td>' + f(fOls.k, 3) + '</td><td class="neg">' + U.sgn(fOls.k - trueSlope, 3) + '</td><td>' + f(fOls.k * fOlsRev.k, 3) + ' (≠ 1, занижен)</td></tr>' +
-          '<tr><td><b style="color:' + PRE + '">Ортогональный TLS</b></td><td>' + f(fTls.k, 3) + '</td><td>' + U.sgn(fTls.k - trueSlope, 3) + '</td><td class="pos"><b>' + f(fTls.k * fTlsRev.k, 3) + ' (строго 1!)</b></td></tr>' +
+          '<tr><td><b style="color:' + PRE + '">Ортогональный TLS</b></td><td>' + f(fTls.k, 3) + '</td><td>' + U.sgn(fTls.k - trueSlope, 3) + '</td><td class="pos"><b>' + f(fTls.k * fTlsRev.k, 3) + ' (строго 1)</b></td></tr>' +
           '<tr><td><b style="color:' + ME + '">Робастный Theil–Sen</b></td><td><b>' + f(fTs.k, 3) + '</b></td><td class="pos"><b>' + U.sgn(fTs.k - trueSlope, 3) + '</b></td><td>' + f(fTs.k * fTsRev.k, 3) + '</td></tr>';
       }
       draw2();

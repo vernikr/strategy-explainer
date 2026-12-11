@@ -317,7 +317,7 @@
           '<b>Выбрана клетка (W = ' + curSurf.nGrid[r] + ' дн., z = ' + f(curSurf.zGrid[c]) + 'σ):</b> ' +
           'Sharpe на обучении = <b>' + f(curSurf.isGrid[r][c]) + '</b>, вне выборки OOS = <b>' + f(curSurf.oosGrid[r][c]) + '</b> · ' +
           'удержание соседями = <b style="color:' + (pRat >= 0.70 ? ME : BAD) + '">' + pct(pRat, 0) + '</b> ' +
-          (pRat >= 0.70 ? '(широкое плато ≥ 70% ✓)' : '(хрупкий склон / игла < 70%!)');
+          (pRat >= 0.70 ? '(широкое плато ≥ 70% ✓)' : '(хрупкий склон / игла < 70%)');
       }
       draw2(true);
     }
@@ -467,7 +467,7 @@
           '<div class="kpis">' +
             '<div class="kpi"><div class="v">' + pct(psr1.psr, 1) + '</div><div class="l">одиночный PSR (при M = 1)</div><div class="e">без платы за перебор</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + SIM + '">' + f(curDsr.sr0Ann) + '</div><div class="l">планка рекорда шума SR₀(M)</div><div class="e">при M = ' + s4.trials + ' попытках</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + dCol + '">' + f(curDsr.dsr, 3) + '</div><div class="l">сдутый Шарп DSR</div><div class="e">' + (curDsr.dsr >= 0.95 ? 'PASS ≥ 0,95 ✓' : (curDsr.dsr >= 0.90 ? 'BORDERLINE (0,90–0,95)' : 'REJECT < 0,90!')) + '</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + dCol + '">' + f(curDsr.dsr, 3) + '</div><div class="l">сдутый Шарп DSR</div><div class="e">' + (curDsr.dsr >= 0.95 ? 'PASS ≥ 0,95 ✓' : (curDsr.dsr >= 0.90 ? 'BORDERLINE (0,90–0,95)' : 'REJECT < 0,90')) + '</div></div>' +
           '</div>';
 
         c4.render({

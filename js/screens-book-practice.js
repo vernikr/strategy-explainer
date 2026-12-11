@@ -1,6 +1,6 @@
 /* Размер позиции и сборка портфеля («книги») спредов, экраны 5–8:
    интерактивный пульт Book с what-if тоглами и паритетом риска, 4 подхода лицом к лицу,
-   паспорт одного дня сайзинга с тикетом и честный эксперимент 4×11 (#70, #51). */
+   паспорт одного дня сайзинга с тикетом и проверка на учебных данных 4×11 (#70, #51). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, HV = window.HV;
@@ -109,7 +109,7 @@
           '<div class="kpis">' +
             '<div class="kpi"><div class="v">' + col(curBm.total, 0) + ' тыс. ₽</div><div class="l">итог книги за 120 дн.</div><div class="e">Sharpe книги = ' + f(curBm.srAnn) + '</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + (curBm.cvar95 < 48 ? ME : BAD) + '">−' + f(curBm.cvar95, 1) + ' тыс. ₽</div><div class="l">хвостовой риск CVaR 95%</div><div class="e">MaxDD = ' + f(curBm.maxDD, 0) + ' тыс. ₽</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + (curBm.dupAlerts.length === 0 ? ME : BAD) + '">' + f(curBm.effBets, 2) + ' ставок</div><div class="l">независимых из ' + s5.active.length + '</div><div class="e">' + (curBm.dupAlerts.length === 0 ? 'дублей нет ✓' : 'дублей: ' + curBm.dupAlerts.length + '!') + '</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + (curBm.dupAlerts.length === 0 ? ME : BAD) + '">' + f(curBm.effBets, 2) + ' ставок</div><div class="l">независимых из ' + s5.active.length + '</div><div class="e">' + (curBm.dupAlerts.length === 0 ? 'дублей нет ✓' : 'дублей: ' + curBm.dupAlerts.length) + '</div></div>' +
           '</div>';
 
         c5.render({
@@ -141,7 +141,7 @@
     text: () => `
       <h3>Четыре дисциплины портфеля</h3>
       <ol>
-        <li><b>Топ-4 по сольному скору + фикс. лоты:</b> берёт 4 лучших по бумажному рейтингу спрэда (все из банковского кластера) равным числом связок — без оглядки на бури и глубину стакана.</li>
+        <li><b>Топ-4 по сольному скору + фикс. лоты:</b> берёт 4 лучших по бумажному рейтингу спреда (все из банковского кластера) равным числом связок — без оглядки на бури и глубину стакана.</li>
         <li><b>Топ-4 + полный 1× сольный Келли:</b> ставит «теоретически оптимальную» одиночную долю на каждую из 4 коррелированных пар — классический прыжок за ${T('overbetting_cliff', 'обрыв овербеттинга')}.</li>
         <li><b>Топ-4 + Vol-target и 0,35× Kelly:</b> грамотно урезает лоты в шторм и уважает потолок стакана, но всё равно страдает, когда общий фактор топ-пар идёт против позиции.</li>
         <li><b>Субмодулярная книга + Vol-target + 0,35× Kelly + capacity:</b> отбирает 4 независимых драйвера по ${T('marginal_contribution', 'маржинальному вкладу')} и держит единый бюджет риска книги.</li>

@@ -88,6 +88,16 @@ fs.readdirSync(path.join(root, 'js')).filter((f) => /\.js$/.test(f)).forEach((f)
   });
 }
 
+/* регистр (#95): без восклицаний, преувеличений и старого написания «спрэд»; эксперимент на синтетике — «проверка на учебных данных» */
+fs.readdirSync(path.join(root, 'js')).filter((f) => /^(screens-.*|glossary|strategies)\.js$/.test(f)).forEach((f) => {
+  fs.readFileSync(path.join(root, 'js', f), 'utf8').split('\n').forEach((l, i) => {
+    if (/^\s*(\/\/|\/\*|\*)/.test(l)) return;
+    if (/[А-Яа-яё»"')\d%]\s*!(?![=\w])/.test(l)) fail(f + ':' + (i + 1) + ': восклицательный знак в тексте');
+    if (/[Сс]прэд|[Чч]удо\b|волшебн|чёрной магии|гигантск(?!им отклонением)|честный эксперимент/.test(l)) fail(f + ':' + (i + 1) + ': слово вне регистра учебника');
+    if (/катастроф/.test(l) && !/Amaranth/.test(l)) fail(f + ':' + (i + 1) + ': «катастрофа» вне названия события');
+  });
+});
+
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');
