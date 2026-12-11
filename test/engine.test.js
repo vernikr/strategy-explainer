@@ -779,7 +779,7 @@ for (const sc of E.MOEX_SCENARIOS) {
   const win = {};
   require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/chapters.js'), 'utf8'), { window: win });
   const t = win.THREAD(E);
-  const { ideal, late, net, train, test, link, cut } = t.data;
+  const { ideal, late, net, train, test, link, cut } = t.metrics;
   assert.strictEqual((62 - 52) * -10, -100);
   assert.strictEqual(80 - 2 * 180, -280);
   assert.strictEqual((52 - 64) * 10 - 20, -140);
@@ -789,7 +789,11 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.ok(link.passed && cut === 192 && train.count + test.count > 0);
   assert.ok(t.zscore.includes('+31,8 п.') && t.zscore.includes('+26,0 п.'));
   assert.ok(t.coint.includes('−4,32') && t.valid.includes('+21,9 п.') && t.valid.includes('+4,2 п.'));
-  Object.keys(t).filter((k) => k !== 'data').forEach((k) => assert.ok(!/NaN|undefined|!/.test(t[k]), k));
+  assert.ok(typeof t.data === 'string' && t.data.includes('учебные цены'));
+  Object.keys(t).filter((k) => k !== 'metrics').forEach((k) => {
+    assert.strictEqual(typeof t[k], 'string', 'текст нити главы должен быть строкой: ' + k);
+    assert.ok(!/NaN|undefined|!/.test(t[k]), k);
+  });
 }
 
 // 45и. Инструмент ML: логистическая вероятность пульта и оценка Брайера (#103).
