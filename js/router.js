@@ -121,10 +121,10 @@
   if (narrowMq && narrowMq.addEventListener) narrowMq.addEventListener('change', () => { syncTableWrap(); render(true); });
 
   /* ---------- маршрутизация ---------- */
-  let stratId = 'zscore', stepIdx = 0;
+  let stratId = 'intro', stepIdx = 0;
   const visited = {};
   const strategies = () => window.STRATEGIES;
-  const screensOf = (id) => ({ spreads: window.SPSCREENS, zscore: window.ZSCREENS, ewma: window.EWSCREENS, smoothing: window.SMSCREENS, robust: window.RBSCREENS, hedge: window.HSCREENS, coint: window.CSCREENS, calendar: window.CALSCREENS, tactics: window.TSCREENS, fx: window.FXSCREENS, baskets: window.BSCREENS, moex: window.MXSCREENS, diag: window.DGSCREENS, bands: window.BDSCREENS, move: window.MVSCREENS, flow: window.FLSCREENS, timeframe: window.TFSCREENS, horizons: window.HZSCREENS, regime: window.RGSCREENS, valid: window.VLSCREENS, eval: window.EVSCREENS, book: window.BKSCREENS, ml: window.MLSCREENS })[id] || [];
+  const screensOf = (id) => ({ intro: window.INSCREENS, spreads: window.SPSCREENS, zscore: window.ZSCREENS, ewma: window.EWSCREENS, smoothing: window.SMSCREENS, robust: window.RBSCREENS, hedge: window.HSCREENS, coint: window.CSCREENS, calendar: window.CALSCREENS, tactics: window.TSCREENS, fx: window.FXSCREENS, baskets: window.BSCREENS, moex: window.MXSCREENS, diag: window.DGSCREENS, bands: window.BDSCREENS, move: window.MVSCREENS, flow: window.FLSCREENS, timeframe: window.TFSCREENS, horizons: window.HZSCREENS, regime: window.RGSCREENS, valid: window.VLSCREENS, eval: window.EVSCREENS, book: window.BKSCREENS, ml: window.MLSCREENS })[id] || [];
 
   function parseHash() {
     const m = location.hash.match(/^#([a-z0-9_-]+)(?:\/(\d+))?/);
@@ -193,8 +193,8 @@
       '<div class="stub"><div class="card"><h4>Статус</h4><p><span class="pill time">В разработке</span> Подробный разбор появится позже. Сейчас полностью объяснены: ' + strategies().filter((x) => x.ready).map((x) => x.name).join(', ') + '.</p></div>' +
       '<div class="card"><h4>Чем отличается от простого z-score</h4><p>' + s.diff + '</p></div>' +
       '<div class="card"><h4>Что будет объяснено</h4><p>' + s.plan.join(' · ') + '</p></div>' +
-      '<button class="b primary" id="back">← Вернуться к разбору z-score</button></div>';
-    document.getElementById('back').addEventListener('click', () => go('zscore', 0));
+      '<button class="b primary" id="back">← Вернуться ко входу в книгу</button></div>';
+    document.getElementById('back').addEventListener('click', () => go('intro', 0));
   }
 
   /* ---------- подсказки терминов ---------- */
