@@ -741,6 +741,24 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.strictEqual(hits, 1);
 }
 
+// 104б. Разбор по шаблону: все поля на месте, числа примеров сходятся с ядром (#104).
+{
+  const win = {};
+  require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/chapters.js'), 'utf8'), { window: win });
+  Object.entries(win.CHAPTER_NOTES).forEach(([id, n]) => {
+    assert.ok(win.CHAPTERS[id], id);
+    ['ex', 'av', 'as', 'alt', 'br', 'q', 'a'].forEach((k) => assert.ok(n[k] && !n[k].includes('!'), id + '.' + k));
+  });
+  const near = (x, y) => assert.ok(Math.abs(x - y) < 0.006, x + ' ≠ ' + y);
+  near(E.rolling([8, 10, 12, 10, 15], 5).z[4], 1.69);
+  near(E.ewma([10, 12, 11, 15, 13], 3).mean[4], 13.10);
+  near(E.robust([8, 10, 12, 10, 40], 5).z[4], 10.12);
+  near(E.rolling([8, 10, 12, 10, 40], 5).z[4], 1.99);
+  const fit = E.ols([1, 2, 3, 4, 5], [3, 5, 6, 9, 10]);
+  near(fit.k, 1.8); near(fit.alpha, 1.2);
+  near((12 + 11 + 15) / 3, 12.67);
+}
+
 // 104а. Сквозная нить: числа остановок считает ядро (#104).
 {
   const win = {};
