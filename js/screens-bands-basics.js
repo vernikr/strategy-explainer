@@ -327,7 +327,7 @@
         onInput: (v) => { s4.dailyCarry = v; draw4(); }
       });
       HV.slider(el.querySelector('#sl4b'), {
-        label: 'Ожидаемое время удержания сделки H', min: 2, max: 16, step: 1, value: s4.holdDays,
+        label: 'Ожидаемое время удержания сделки h', min: 2, max: 16, step: 1, value: s4.holdDays,
         fmt: (v) => v + ' дн.',
         onInput: (v) => { s4.holdDays = v; draw4(); }
       });

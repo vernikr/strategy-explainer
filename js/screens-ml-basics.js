@@ -1,6 +1,6 @@
 /* Осторожные ML-надстройки без «чёрного ящика», экраны 1–4:
    коробка тройного барьера без правого подглядывания, двуслойный meta-labeling,
-   кривая выживаемости схождения P(T_conv ≤ H) и 5 предохранителей research-only RL (#72, #52). */
+   кривая выживаемости схождения P(T_conv ≤ h) и 5 предохранителей research-only RL (#72, #52). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, HV = window.HV;
@@ -44,7 +44,7 @@
             <span><i style="background:${PRE}"></i>траектория спреда</span>
             <span><i style="background:${ME}"></i>верхний тейк</span>
             <span><i style="background:${BAD}"></i>нижний стоп</span>
-            <span><i style="background:${GOLD}"></i>стенка времени H / граница обучения</span>
+            <span><i style="background:${GOLD}"></i>стенка времени h / граница обучения</span>
           </div>
           <div id="c1"></div>
         </div>`;
@@ -61,7 +61,7 @@
         onInput: (v) => { s1.sl = v; draw1(); }
       });
       HV.slider(sl, {
-        label: 'Вертикальный барьер времени H', min: 5, max: 26, step: 1, value: s1.hold,
+        label: 'Вертикальный барьер времени h', min: 5, max: 26, step: 1, value: s1.hold,
         fmt: (v) => v + ' сессий',
         onInput: (v) => { s1.hold = v; draw1(); }
       });
@@ -214,18 +214,18 @@
     }
   });
 
-  /* ---------- 3. Кривая выживаемости схождения P(T_conv ≤ H) ---------- */
+  /* ---------- 3. Кривая выживаемости схождения P(T_conv ≤ h) ---------- */
   const s3 = { expDays: 14, hazard: 1.0, mode: 'mult', er: 0.6, age: 0 };
 
   Z.push({
     id: 'survival-curve',
-    title: 'Анализ выживаемости: успеет ли спред сойтись за H дней P(T_conv ≤ H)?',
+    title: 'Анализ выживаемости: успеет ли спред сойтись за h дней P(T_conv ≤ h)?',
     lead: 'Для фьючерсного трейдера вопрос «сойдётся ли спред когда-нибудь?» бесполезен, если ближний контракт истекает через неделю. Нужна честная кривая вероятности по горизонтам 5, 10, 20 и 40 сессий.',
     text: () => `
-      <h3>${T('survival_conv', 'Сюрвивальная вероятность P(T_conv ≤ H)')} вместо гадания «да / нет»</h3>
-      <p>В медицине и инженерии надёжности давно решают похожую задачу: <i>какая доля объектов дождётся события к дню H, если часть наблюдений обрывается раньше срока?</i></p>
+      <h3>${T('survival_conv', 'Сюрвивальная вероятность P(T_conv ≤ h)')} вместо гадания «да / нет»</h3>
+      <p>В медицине и инженерии надёжности давно решают похожую задачу: <i>какая доля объектов дождётся события к дню h, если часть наблюдений обрывается раньше срока?</i></p>
       <p>${T('kaplan_meier', 'Оценка Каплана — Мейера')} перемножает по шагам долю ещё открытых сделок с учётом ${T('right_censoring', 'цензурированных эпизодов')} и выдаёт готовую шкалу для среднесрочного трейдера:</p>
-      <span class="formula">S(H) = Π_{t ≤ H} (1 − d_t ÷ n_t),   P(T_conv ≤ H) = 1 − S(H)<small>пример: если к сессии H = 10 в пути осталось D(10) = 0,32 сделок, шанс успеть закрыться до экспирации равен 1 − 0,32 = 68% (здесь H — горизонт в сессиях, не путать с показателем Хёрста H ∈ (0, 1).)</small></span>
+      <span class="formula">D(h) = Π_{t ≤ H} (1 − d_t ÷ n_t),   P(T_conv ≤ h) = 1 − D(h)<small>пример: если к сессии H = 10 в пути осталось D(10) = 0,32 сделок, шанс успеть закрыться до экспирации равен 1 − 0,32 = 68% (здесь H — горизонт в сессиях, не путать с показателем Хёрста H ∈ (0, 1).)</small></span>
       <ul>
         <li>Видно сразу четыре контрольных горизонта: <b>5, 10, 20 и 30+ сессий</b>.</li>
         <li><b>Поправка на текущую скорость возврата:</b> в упругом спокойном рынке ежедневный шанс закрыть расхождение выше средней исторической нормы, а в вязком новостном застое — вдвое ниже (это задаёт множитель скорости схождения на ползунке справа).</li>
@@ -244,7 +244,7 @@
 
       el.innerHTML = `
         <div class="viz">
-          <h4>Кривая накопленной вероятности схождения P(T_conv ≤ H) от 1 до 35 сессий</h4>
+          <h4>Кривая накопленной вероятности схождения P(T_conv ≤ h) от 1 до 35 сессий</h4>
           <div class="btns" id="mode3" style="margin-bottom:8px"></div>
           <div id="sl3"></div>
           <div id="sl3m"></div>
@@ -295,9 +295,9 @@
 
       let curKm = null;
       const c3 = A.mkChart(el.querySelector('#c3'), 180, {
-        tip: (i) => curKm ? '<b>Горизонт H = ' + curKm.horizons[i] + ' сессий</b><br>' +
+        tip: (i) => curKm ? '<b>Горизонт h = ' + curKm.horizons[i] + ' сессий</b><br>' +
           'Шанс успеть сойтись P(T ≤ ' + curKm.horizons[i] + '): <b>' + pct(curKm.convProb[i], 1) + '</b><br>' +
-          'Ещё в пути S(H): ' + pct(curKm.survProb[i], 1) : ''
+          'Ещё в пути D(h): ' + pct(curKm.survProb[i], 1) : ''
       });
 
       function draw3() {
@@ -311,7 +311,7 @@
         el.querySelector('#kpi3').innerHTML =
           '<div class="kpis">' +
             '<div class="kpi"><div class="v" style="color:' + (curKm.passesExpiryGate ? ME : BAD) + '">' + pct(curKm.probBeforeExpiry, 0) + '</div><div class="l">шанс успеть за ' + s3.expDays + ' дн.</div><div class="e">' + (curKm.passesExpiryGate ? 'PASS (≥ 52%, запас есть ✓)' : 'BLOCKED (< 52%, не успеем)') + '</div></div>' +
-            '<div class="kpi"><div class="v">' + (curKm.medianBars ? curKm.medianBars + ' сессий' : '> 35 сессий') + '</div><div class="l">медианный срок схождения</div><div class="e">рубеж P(T ≤ H) = 50%</div></div>' +
+            '<div class="kpi"><div class="v">' + (curKm.medianBars ? curKm.medianBars + ' сессий' : '> 35 сессий') + '</div><div class="l">медианный срок схождения</div><div class="e">рубеж P(T ≤ h) = 50%</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + PRE + '">' + pct(curKm.p5, 0) + ' / ' + pct(curKm.p10, 0) + ' / ' + pct(curKm.p20, 0) + '</div><div class="l">за 5 / 10 / 20 сессий</div><div class="e">за 35 сессий: ' + pct(curKm.convProb[34], 0) + '</div></div>' +
           '</div>';
 

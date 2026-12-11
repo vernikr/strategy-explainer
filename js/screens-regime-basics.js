@@ -201,7 +201,7 @@
           '<div class="kpis">' +
             '<div class="kpi"><div class="v" style="color:' + stateCol + '">' + pct(gt.sizeMult, 0) + '</div><div class="l">доля рабочего лота</div><div class="e">множитель позиции</div></div>' +
             '<div class="kpi"><div class="v">×' + f(gt.bandMult) + '</div><div class="l">множитель ширины полос</div><div class="e">вход при ±' + f(1.75 * gt.bandMult) + 'σ</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + (gt.entropy >= 0.84 ? BAD : PRE) + '">' + pct(gt.entropy, 0) + '</div><div class="l">энтропия сомнений H</div><div class="e">уверенность ' + pct(gt.confidence, 0) + '</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + (gt.entropy >= 0.84 ? BAD : PRE) + '">' + pct(gt.entropy, 0) + '</div><div class="l">энтропия сомнений</div><div class="e">уверенность ' + pct(gt.confidence, 0) + '</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + (gt.forceExit ? BAD : ME) + '">' + (gt.forceExit ? 'ДА (выход)' : 'Нет') + '</div><div class="l">аварийное закрытие</div><div class="e">при P(распад) ≥ 58%</div></div>' +
           '</div>';
 
