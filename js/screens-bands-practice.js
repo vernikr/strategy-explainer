@@ -1,9 +1,10 @@
 /* Модельные и адаптивные пороги, экраны 5–8: пошаговый конструктор полос пары,
-   симулятор сделок четырёх схем порогов, инспектор дня и проверка на учебных данных 4×11 (#61, #48). */
+   симулятор сделок четырёх схем порогов, инспектор дня и проверка на учебных данных 5×11 по общему протоколу (#61, #48, #107). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, HV = window.HV;
   const Z = (window.BDSCREENS = window.BDSCREENS || []);
+  const X = window.Experiments;
   const ME = '#7ee0b5', SIM = '#f5a65b', BAD = '#ff6b6b', PRE = '#5aa9ff', GOLD = '#ffd166', PURP = '#c9b6ff';
   const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
   const col = (x, d) => '<span class="' + (x >= 0 ? 'pos' : 'neg') + '">' + U.sgn(x, d === undefined ? 2 : d) + '</span>';
@@ -309,17 +310,20 @@
     }
   });
 
-  /* ---------- 8. Проверка на учебных данных 4 сценария × 11 историй ---------- */
+  /* ---------- 8. Проверка на учебных данных 5 сценариев × 11 историй ---------- */
   const SEEDS8 = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
+  // Пятый сценарий «не в духе метода»: φ = 1, спред — случайное блуждание, пружины нет; полосы Бертрама опираются на пружину OU.
+  const VSC = E.BAND_SCENARIOS.concat([{ id: 'norev', name: X.MISSPEC_NAME + ' (φ = 1)', opts: { phi: 1.0, sdCalm: 1.6, sdStorm: 1.6, stormStart: -1, stormEnd: -1, cost: 0.65, dailyCarry: 0 }, note: X.MISSPEC_NOTE + ' Модель OU здесь неверна по построению: полосы Бертрама ищут пружину, которой нет.' }]);
+  const BASE8 = 'fixed_2s';
   const s8 = { scen: 0 };
 
   Z.push({
     id: 'bands-verdict',
-    title: 'Проверка на учебных данных: 4 режима × 11 историй и памятка по полосам',
-    lead: 'Проверим все четыре схемы порогов на 44 учебных историях (4 сценария × 11 зёрен одного генератора — это не независимые наблюдения) без подгонки под будущее и подведём честный итог: когда оправдана каждая ступень сложности.',
+    title: 'Проверка на учебных данных: 5 режимов × 11 историй и памятка по полосам',
+    lead: 'Проверим все четыре схемы порогов на 55 учебных историях (5 сценариев × 11 зёрен одного генератора — это не независимые наблюдения), без подгонки под будущее, с разбросом, интервалами и сравнением с базовой линией «шаблон ±2σ», и подведём итог: когда оправдана каждая ступень сложности.',
     full: true,
     mount(el) {
-      const summary = E.BAND_SCENARIOS.map((sc) => {
+      const summary = VSC.map((sc) => {
         const byMode = {};
         MODES.forEach((m) => { byMode[m.id] = { tot: 0, trades: 0, ddSum: 0, seeds: [] }; });
         SEEDS8.forEach((sd) => {
@@ -344,7 +348,10 @@
           <h4>По каждой из 11 историй выбранного сценария</h4>
           <div class="btns" id="b8" style="margin:0 0 10px"></div>
           <table class="t" id="tab8det"></table>
+          <h4 style="margin:16px 0 6px">Разброс между историями и разница с базовой линией «шаблон ±2σ»</h4>
+          <div id="tab8spr"></div>
         </div>
+        ${X.protocolBlock({ generator: 'одно отклонение спреда как AR(1) с коэффициентом φ и шумом sd (в штормовом окне sd больше); сырой ряд = отклонение + накопленный перенос; параметры φ, sd, c и переноса заданы сценарием: u[t] = φ·u[t−1] + sd·ε', scenarios: E.BAND_SCENARIOS.map((s) => s.name).concat(['Не в духе метода: φ = 1, пружины нет']), same: 'одни и те же ряды, стоп 3,6σ, предел удержания 30 дней, издержки и перенос; исполнение по следующему бару', baseline: 'шаблон ±2,0σ / 0,4σ: обычный z-score по окну 45 дней с теми же издержками и тем же исполнением', split: 'окно оценки 45 дней и пороги заданы заранее; на каждом баре полосы считаются только по прошлым значениям', extra: ['<b>Что не покрыто.</b> Рядов 320 баров, зёрен 11; модель OU в сценариях верна по построению, кроме пятого. На реальном спреде полосы Бертрама опираются на оценку φ, которая сама шумит.'] })}
         <h3 style="margin:24px 0 12px">Шесть выводов о порогах входа и выхода</h3>
         <div class="cards">
           <div class="card"><h4>1. Гистерезис — броня от комиссий</h4><p>Узкий зазор между входом и выходом при высоком трении стакана мгновенно уводит стратегию в глубокий минус (−362 п.) при сотнях суетливых сделок.</p></div>
@@ -366,12 +373,13 @@
         ).join('');
 
       const bEl = el.querySelector('#b8');
-      bEl.innerHTML = E.BAND_SCENARIOS.map((sc, i) => '<button class="b" data-i="' + i + '">' + sc.name + '</button>').join('');
+      bEl.innerHTML = VSC.map((sc, i) => '<button class="b" data-i="' + i + '">' + sc.name + '</button>').join('');
       bEl.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s8.scen = +b.dataset.i; drawDet8(); } });
 
       function drawDet8() {
         bEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === s8.scen));
         const row = summary[s8.scen];
+        el.querySelector('#tab8spr').innerHTML = X.spreadTable(MODES.map((m) => ({ id: m.id, name: m.name, vals: row.byMode[m.id].seeds })), BASE8);
         el.querySelector('#tab8det').innerHTML =
           '<tr><th>Схема порогов</th>' + SEEDS8.map((sd) => '<th>#' + sd + '</th>').join('') + '<th>Сумма 11 ист.</th></tr>' +
           MODES.map((m) => {
