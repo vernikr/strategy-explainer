@@ -5,6 +5,7 @@
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, HV = window.HV;
   const Z = (window.MVSCREENS = window.MVSCREENS || []);
+  const X = window.Experiments;
   const C = U.COLORS;
   const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
   const pct = (v, d) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : U.fmt(v * 100, d === undefined ? 0 : d) + '%');
@@ -346,12 +347,15 @@
           <div class="legend" id="mv-legend"></div>
           <div id="mv-chart"></div>
           <div id="mv-table" style="overflow:auto;margin-top:10px"></div>
+          <h4 style="margin:14px 0 6px">Разброс между сериями и разница с базовой линией «жёсткий maxHold»</h4>
+          <div id="mv-spr"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px">
             <div><h4>Калибровка: hazard-гейт (все 11 серий)</h4><div id="mv-bins-h"></div></div>
             <div><h4>Калибровка: OU-оценка Бертрама</h4><div id="mv-bins-b"></div></div>
           </div>
           <div id="mv-verdict" class="note warn" style="margin-top:12px"></div>
-        </div>`;
+        </div>
+        ${X.protocolBlock({ seeds: SEEDS, generator: 'один спред: AR(1) (φ = 0,86) с шумом и редкими толчками; «быстрое выдыхание» — толчок 4,6–5,8 п., после которого спред возвращается; «затяжной снос» — меньший толчок и 7–16 баров дополнительного давления (φ = 0,97); пила — только шум (φ = 0,80); ряды по 1200 баров', scenarios: E.MOVE_SCENARIOS.map((x) => x.name + (x.id === 'chop' ? ' — «не в духе метода»: длительность не предсказуема признаками' : '')), same: 'один и тот же базовый сигнал (|Z| ≥ 2, вход на следующем баре, цель |Z| ≤ 0,5, стоп |Z| ≥ 4), те же издержки; подходы отличаются только управлением временем', baseline: 'жёсткий предел удержания maxHold: самое простое правило управления временем сделки', split: 'модель обучается на первой половине ряда, итог считается на второй; параметры не подбираются по итогу', extra: ['<b>Что не покрыто.</b> В «быстром выдыхании» и «затяжном сносе» толчки генерируются по построению, поэтому признаки возраста и скорости там работают; в реальном спреде они размыты. Серий 11, интервалы широкие.'] })}`;
       let scen = 'mixed', cost = 0.5;
       const colors = { maxhold: C.neutral, bertram: C.a, hazard: C.spread, hazard_conf: C.up };
       buttons(el.querySelector('#mv-scen'), E.MOVE_SCENARIOS.map((s) => ({ id: s.id, label: s.name })), scen, (id) => { scen = id; draw(); });
@@ -369,6 +373,7 @@
             const m = ex.agg[a.id];
             return '<tr><td><b style="color:' + colors[a.id] + '">' + a.name + '</b></td><td>' + m.count + '</td><td>' + col(m.total) + ' п.</td><td>' + m.positive + ' из 11</td><td>' + pct(m.count ? m.wins / m.count : null) + '</td><td>' + (m.count ? f(m.hold / m.count, 1) + ' бар.' : '—') + '</td><td>' + col(m.noTop3) + '</td><td>' + col(m.stress) + '</td><td>' + f(m.brier, 3) + '</td><td>' + pct(m.meanPred) + ' → ' + pct(m.meanOut) + '</td></tr>';
           }).join('') + '</table><p class="cap">«Без топ-3» — итог по 11 сериям за вычетом трёх лучших сделок каждой серии. Брайер считается по всем входам подхода: прогноз P(возврат ≤ 10 бар.) на входе против факта.</p>';
+        el.querySelector('#mv-spr').innerHTML = X.spreadTable(E.MOVE_APPROACHES.map((a) => ({ id: a.id, name: a.name, vals: ex.runs.map((r) => r.approaches[a.id].metrics.total) })), 'maxhold');
         el.querySelector('#mv-bins-h').innerHTML = binsTable(ex.agg.hazard.bins);
         el.querySelector('#mv-bins-b').innerHTML = binsTable(ex.agg.bertram.bins);
         const h = ex.agg.hazard, b = ex.agg.bertram, mh = ex.agg.maxhold;
