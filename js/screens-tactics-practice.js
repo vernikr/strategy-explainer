@@ -1,10 +1,11 @@
 /* Приёмы и модификации, экраны 6–9: сделки «лесенкой», фильтр режима волатильности,
-   пошаговый разбор дня с конструктором приёмов, сводный эксперимент на 4 сценариях (#36). */
+   пошаговый разбор дня с конструктором приёмов, проверка на учебных данных по общему протоколу (#36, #107). */
 (function () {
   'use strict';
   const A = window.App, U = window.UI, T = A.T, E = window.Engine, S = window.SPECS, HV = window.HV;
   const C = U.COLORS;
   const Z = (window.TSCREENS = window.TSCREENS || []);
+  const X = window.Experiments;
   const SC = E.TACTIC_SCENARIOS;
   const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
   const ME = '#7ee0b5', SIM = '#f5a65b', BAD = '#ff6b6b', PRE = '#5aa9ff', GOLD = '#ffd166', GREY = '#8b95a7', VIO = '#c9b6ff';
@@ -428,8 +429,10 @@
     }
   });
 
-  /* ---------- 9. Сводный эксперимент и ловушка «лишних ручек» ---------- */
+  /* ---------- 9. Проверка на учебных данных и ловушка «лишних ручек» ---------- */
   const s9 = { scn: 0, knobs: 25 };
+  // Пятый сценарий «не в духе метода»: спред — случайное блуждание, возврата к среднему нет.
+  const VSC = SC.concat([{ id: 'norev', name: X.MISSPEC_NAME, opts: { meanSpread: 8, reversion: 0, noise: 2.2 }, note: X.MISSPEC_NOTE + ' Ни один приём не лечит болезнь, которой нет: любой плюс или минус здесь — случайность и издержки.' }]);
   const MODES9 = [
     { name: 'Базовый z-score', color: SIM, cfg: {} },
     { name: 'Лог-спред (равный объём)', color: PRE, cfg: { logMode: 'notional' } },
@@ -441,11 +444,11 @@
   Z.push({
     id: 'verdict',
     title: 'Когда какой приём помогает — и ловушка «лишних ручек»',
-    lead: 'Проверим все четыре модификации против базового z-score на 11 наборах данных в четырёх рыночных режимах — и разберёмся, почему нельзя бездумно сваливать все улучшения в одну кучу.',
+    lead: 'Проверим все четыре модификации против базового z-score на 11 наборах данных в пяти режимах (пятый — «не в духе метода»), с разбросом и интервалами разницы, — и разберёмся, почему нельзя бездумно сваливать все улучшения в одну кучу.',
     full: true,
     mount(el) {
       el.innerHTML = `
-        <h3 style="margin:0 0 10px">1. Проверка на учебных данных: 4 сценария × 11 наборов данных × 5 вариантов</h3>
+        <h3 style="margin:0 0 10px">1. Проверка на учебных данных: 5 сценариев × 11 наборов данных × 5 вариантов</h3>
         <p style="max-width:960px">Переключайте сценарии: ни один приём не побеждает везде. Каждый лечит ровно свою болезнь — и берёт небольшую плату там, где этой болезни нет.</p>
         <div class="btns" id="tabs"></div>
         <p id="snote" style="margin:0 0 10px;color:var(--muted)"></p>
@@ -453,7 +456,10 @@
         <div class="viz" style="margin-top:14px">
           <div class="scroll" style="max-height:420px"><table class="t" id="tab"></table></div>
           <div class="note" id="sum"></div>
+          <h4 style="margin:16px 0 6px">Разброс между наборами и разница с базовой линией «базовый z-score»</h4>
+          <div id="spr"></div>
         </div>
+        ${X.protocolBlock({ generator: 'спред как AR(1) вокруг среднего meanSpread с коэффициентом возврата reversion и шумом noise; в сценариях меняются масштаб цен, штормы и ступенчатые заходы (tactics generator)', scenarios: SC.map((x) => x.name).concat(['Не в духе метода: возврата нет (reversion = 0)']), same: 'одни и те же ряды, окно W, пороги входа и выхода, стоп и издержки панели; исполнение по следующему бару; приёмы отличаются только своей настройкой', baseline: 'базовый z-score: окно W, один порог входа, один порог выхода, без приёмов', split: 'настройки приёмов (Δz, лесенка, фильтр шторма) заданы заранее и не подбираются по этим наборам; признаки на каждом баре используют только прошлое', extra: ['<b>Что не покрыто.</b> Сценарии подобраны так, чтобы у каждого приёма была «своя болезнь»: приём выигрывает там по построению. Тренажёр «лишних ручек» ниже показывает цену подгонки.'] })}
 
         <h3 style="margin:30px 0 10px">2. «Проклятие лишних ручек»: почему опасно навешивать все фильтры сразу</h3>
         <div class="cols"><div class="text">
@@ -484,16 +490,16 @@
         </div>`;
 
       const tabs = el.querySelector('#tabs');
-      tabs.innerHTML = SC.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
+      tabs.innerHTML = VSC.map((s, i) => '<button class="b" data-i="' + i + '">' + s.name + '</button>').join('');
       tabs.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { s9.scn = +b.dataset.i; drawTable(); } });
       A.controls(el.querySelector('#ctl'), [S.n, S.entryZ, S.exitZ, S.stopZ, S.stopOn, S.cost], drawTable);
 
       function drawTable() {
         tabs.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === s9.scn));
-        const sc = SC[s9.scn], base = A.btParams();
+        const sc = VSC[s9.scn], base = A.btParams();
         el.querySelector('#snote').textContent = sc.note;
 
-        const tot = [0, 0, 0, 0, 0], dd = [0, 0, 0, 0, 0], cn = [0, 0, 0, 0, 0];
+        const tot = [0, 0, 0, 0, 0], dd = [0, 0, 0, 0, 0], cn = [0, 0, 0, 0, 0], vals = [[], [], [], [], []];
         const rows = SEEDS.map((sd) => {
           const d = E.genTacticScenario(sd, sc);
           const ms = MODES9.map((m) => {
@@ -501,7 +507,7 @@
             if (m.cfg.scaleIn) cfg.entryZ1 = Math.max(0.75, base.entryZ - 0.35);
             return E.backtestTactics(d, cfg).metrics;
           });
-          ms.forEach((m, k) => { tot[k] += m.total; dd[k] += m.maxDD; cn[k] += m.count; });
+          ms.forEach((m, k) => { vals[k].push(m.total); tot[k] += m.total; dd[k] += m.maxDD; cn[k] += m.count; });
           return '<tr><td>Набор ' + sd + '</td>' + ms.map((m) => '<td>' + col(m.total, 0) + '</td><td>' + f(-m.maxDD, 0) + '</td>').join('') + '</tr>';
         });
 
@@ -511,6 +517,7 @@
           rows.join('') +
           '<tr><td><b>Сумма (' + SEEDS.length + ' наб.)</b></td>' + MODES9.map((_, k) => '<td><b>' + col(tot[k], 0) + '</b></td><td><b>' + f(-dd[k], 0) + '</b></td>').join('') + '</tr>';
 
+        el.querySelector('#spr').innerHTML = X.spreadTable(MODES9.map((m, k) => ({ id: String(k), name: m.name, vals: vals[k] })), '0');
         let bestIdx = 0;
         tot.forEach((v, k) => { if (v > tot[bestIdx]) bestIdx = k; });
         el.querySelector('#sum').innerHTML =
