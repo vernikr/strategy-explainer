@@ -124,7 +124,7 @@
   let stratId = 'intro', stepIdx = 0;
   const visited = {};
   const strategies = () => window.STRATEGIES;
-  const screensOf = (id) => ({ intro: window.INSCREENS, spreads: window.SPSCREENS, zscore: window.ZSCREENS, ewma: window.EWSCREENS, smoothing: window.SMSCREENS, robust: window.RBSCREENS, hedge: window.HSCREENS, coint: window.CSCREENS, calendar: window.CALSCREENS, tactics: window.TSCREENS, fx: window.FXSCREENS, baskets: window.BSCREENS, moex: window.MXSCREENS, moexday: window.MXDAYSCREENS, diag: window.DGSCREENS, bands: window.BDSCREENS, move: window.MVSCREENS, flow: window.FLSCREENS, timeframe: window.TFSCREENS, horizons: window.HZSCREENS, regime: window.RGSCREENS, valid: window.VLSCREENS, eval: window.EVSCREENS, book: window.BKSCREENS, ml: window.MLSCREENS })[id] || [];
+  const screensOf = (id) => ({ intro: window.INSCREENS, spreads: window.SPSCREENS, costs: window.CSSCREENS, zscore: window.ZSCREENS, ewma: window.EWSCREENS, smoothing: window.SMSCREENS, robust: window.RBSCREENS, hedge: window.HSCREENS, coint: window.CSCREENS, calendar: window.CALSCREENS, tactics: window.TSCREENS, fx: window.FXSCREENS, baskets: window.BSCREENS, moex: window.MXSCREENS, moexday: window.MXDAYSCREENS, diag: window.DGSCREENS, bands: window.BDSCREENS, move: window.MVSCREENS, flow: window.FLSCREENS, timeframe: window.TFSCREENS, horizons: window.HZSCREENS, regime: window.RGSCREENS, valid: window.VLSCREENS, eval: window.EVSCREENS, book: window.BKSCREENS, ml: window.MLSCREENS })[id] || [];
 
   function parseHash() {
     const m = location.hash.match(/^#([a-z0-9_-]+)(?:\/(\d+))?/);
