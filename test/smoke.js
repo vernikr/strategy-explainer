@@ -2,7 +2,9 @@
    1) статически: все термины T('ключ') из экранов есть в словаре;
    2) в headless Chrome открывает каждый экран каждой готовой стратегии и проверяет:
       нет ошибок JS в консоли, заголовок на месте, правая часть (график/таблицы) непустая.
-   Chrome ищется в стандартном месте macOS; другой путь: CHROME=/путь node test/smoke.js */
+   Chrome ищется в стандартном месте macOS; другой путь: CHROME=/путь node test/smoke.js
+   Свои флаги запуска (например, в Linux под root): CHROME_FLAGS="--no-sandbox"; тогда флаг --headless=new
+   не добавляется (для chrome-headless-shell он не нужен). Часть экранов: ONLY=zscore,ewma */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -103,7 +105,8 @@ if (!fs.existsSync(CHROME)) {
   console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');
 } else {
   const dump = (hash) => {
-    const r = spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--enable-logging=stderr', '--v=0',
+    const baseFlags = process.env.CHROME_FLAGS ? process.env.CHROME_FLAGS.split(/\s+/).filter(Boolean) : ['--headless=new'];
+    const r = spawnSync(CHROME, [...baseFlags, '--disable-gpu', '--enable-logging=stderr', '--v=0',
       '--virtual-time-budget=4000', '--dump-dom', 'file://' + root + '/index.html#' + hash], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const errs = (r.stderr || '').split('\n').filter((l) => /CONSOLE/.test(l) && /(Uncaught|Error|error)/.test(l));
     return { dom: r.stdout || '', errs };
