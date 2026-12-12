@@ -513,6 +513,14 @@ html[data-theme="claude"] .formula {
 .formula .katex-display { margin: 0; text-align: left; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .formula .katex-display > .katex { text-align: left; }
 .katex-error { color: #ff6b6b; font-family: var(--font-mono); font-size: 0.9em; }
+/* Подсказки внутри формул (#127): KaTeX кладёт class=term на внешний span, а data-t на вложенный.
+   Слои дробей (.vlist) перекрывают соседей и перехватывают указатель, поэтому в формуле кликабельны только термы. */
+.katex .vlist, .katex .vlist > span { pointer-events: none; }
+.katex .term, .katex .term * { pointer-events: auto; }
+.katex .term { position: relative; color: inherit; border-bottom: 1px dotted var(--accent); cursor: help; }
+html[data-theme="claude"] .katex .term { color: inherit; border-bottom: 1px dashed rgba(217, 119, 87, 0.65); }
+.katex .term::after { content: ''; position: absolute; inset: -6px -4px; }
+@media (pointer: coarse), (max-width: 640px) { .katex .term::after { inset: -10px -7px; } }
 
 /* Заметки и вопросы для самопроверки */
 .note {

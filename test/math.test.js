@@ -35,6 +35,7 @@ function check(tex) {
   try { keys = win.symbolKeys(tex); } catch (e) { bad.push('KaTeX не разобрал: ' + String(e.message).split('\n')[0].slice(0, 120)); return bad; }
   keys.forEach((k) => { if (!REG.has(k)) bad.push('символ «' + k + '» не описан в таблице обозначений'); });
   [...tex.matchAll(/\\htmlData\{t=([^}]*)\}/g)].forEach((m) => { if (!GLOSSARY[m[1]]) bad.push('подсказка ведёт в несуществующий термин «' + m[1] + '»'); });
+  [...tex.matchAll(/\\htmlData\{t=/g)].forEach((m) => { if (!/\\htmlClass\{term\}\{$/.test(tex.slice(0, m.index))) bad.push('\\htmlData{t=…} без \\htmlClass{term}{…}: подсказка не откроется'); });
   return bad;
 }
 
@@ -118,10 +119,11 @@ ROWS.forEach((r) => (r[1] || []).forEach((k) => {
     'HTML внутри': 'x<sub>1</sub>',
     'неизвестная команда': '\\undefinedmacro{x}',
     'подсказка в никуда': '\\htmlData{t=no_such_term}{\\alpha}',
+    'подсказка без класса': '\\htmlData{t=alpha}{\\alpha}',
     'слово вне словаря': '\\text{mean}'
   };
   Object.entries(mustFail).forEach(([name, tex]) => { if (!check(tex).length) fail('тест на тесте: запись «' + name + '» не поймана'); });
-  const mustPass = ['z=\\frac{x-\\mu}{\\sigma}', 'w_k=(1-\\alpha)^k', '\\alpha=\\frac{2}{W+1}'];
+  const mustPass = ['\\htmlClass{term}{\\htmlData{t=alpha}{\\alpha}}=\\frac{2}{W+1}', 'z=\\frac{x-\\mu}{\\sigma}', 'w_k=(1-\\alpha)^k', '\\alpha=\\frac{2}{W+1}'];
   mustPass.forEach((tex) => { const p = check(tex); if (p.length) fail('тест на тесте: хорошая запись «' + tex + '» отвергнута: ' + p.join('; ')); });
   const ls = literals("a M('x') b MD(`z=${v}`, 'n') c M(v) d M('a' + b)");
   if (ls.length !== 4 || ls[0].tex !== 'x' || ls[1].tex !== 'z=0' || !ls[2].err || !ls[3].err) fail('тест на тесте: разбор литералов работает неверно: ' + JSON.stringify(ls));

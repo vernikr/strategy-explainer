@@ -210,10 +210,16 @@
 
   /* ---------- подсказки терминов ---------- */
   const tip = document.getElementById('glossary-tip');
+  /* Ключ термина: у обычного T() он на самом .term; в формуле KaTeX кладёт class на внешний span, а data-t на вложенный (#127) */
+  function termKey(el) {
+    if (el.dataset.t) return el.dataset.t;
+    const inner = el.querySelector('[data-t]');
+    return inner ? inner.dataset.t : '';
+  }
   function showTip(el) {
-    const g = window.GLOSSARY[el.dataset.t];
+    const g = window.GLOSSARY[termKey(el)];
     if (!g) return;
-    tip.innerHTML = '<b>' + g[0] + '</b>' + g[1];
+    tip.innerHTML = '<b>' + window.MT(g[0]) + '</b>' + window.MT(g[1]);
     tip.hidden = false;
     if (narrowMq && narrowMq.matches) return;     // на телефоне подсказка — нижняя шторка, положение задаёт CSS
     const r = el.getBoundingClientRect();
