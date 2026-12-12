@@ -1,0 +1,131 @@
+/* Проверка формул (#126, #133). Запуск: node test/math.test.js. Браузер не нужен.
+   1) каждая tex-строка из M('…'), MD('…') и маркеров {{…}} словаря разбирается парсером KaTeX (ошибка = падение);
+   2) каждый символ формулы (буква, индекс, сокращение) есть в таблице обозначений (js/screens-notation.js):
+      добавили формулу с неописанным символом — тест падает и называет файл и строку;
+   3) в формуле нет кириллицы, Unicode-индексов и знаков ÷ · × −, HTML-тегов; подсказки \htmlData{t=…} ведут в словарь;
+   4) старая запись `class="formula"` не растёт: счётчик по файлам в test/formula-legacy.json только убывает (храповик);
+   5) «тест на тесте»: заведомо плохие записи обязаны падать, хорошие — проходить. */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.resolve(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+let failed = 0;
+const fail = (m) => { failed++; console.log('  ✗ ' + m); };
+
+/* ---------- окружение: KaTeX, math.js, реестр, словарь ---------- */
+const win = { katex: require(path.join(root, 'vendor/katex/katex.min.js')), App: { T: () => '' }, INSCREENS: [] };
+const ctx = vm.createContext({ window: win });
+['js/screens-notation.js', 'js/math.js', 'js/glossary.js'].forEach((f) => vm.runInContext(read(f), ctx, { filename: f }));
+const ROWS = win.NOTATION_ROWS;
+const GLOSSARY = win.GLOSSARY || {};
+const REG = new Map();
+ROWS.forEach((r) => (r[1] || []).forEach((k) => { if (REG.has(k)) fail('реестр: ключ «' + k + '» описан дважды (' + REG.get(k)[0] + ' и ' + r[0] + ')'); REG.set(k, r); }));
+
+/* ---------- проверка одной tex-строки ---------- */
+const CYR = /[\u0400-\u04FF]/;
+const UNI = /[₀-₉ₐ-ₜ⁰-⁹⁺⁻½¼¾÷·×−≈≤≥≠±→←∑∏√∞]|[\u0300-\u036F]/;     // индексы, дроби, знаки и комбинируемые крышки: в tex пишутся командами
+function check(tex) {
+  const bad = [];
+  if (CYR.test(tex)) bad.push('кириллица в формуле');
+  if (UNI.test(tex)) bad.push('Unicode-знак вместо команды tex (индекс, ÷ · × − ≈ ≤ ≥ и т. п.)');
+  if (/<\/?[a-z][^>]*>/i.test(tex)) bad.push('HTML-тег в формуле');
+  let keys = [];
+  try { keys = win.symbolKeys(tex); } catch (e) { bad.push('KaTeX не разобрал: ' + String(e.message).split('\n')[0].slice(0, 120)); return bad; }
+  keys.forEach((k) => { if (!REG.has(k)) bad.push('символ «' + k + '» не описан в таблице обозначений'); });
+  [...tex.matchAll(/\\htmlData\{t=([^}]*)\}/g)].forEach((m) => { if (!GLOSSARY[m[1]]) bad.push('подсказка ведёт в несуществующий термин «' + m[1] + '»'); });
+  return bad;
+}
+
+/* ---------- чтение литералов из исходников ---------- */
+const decode = (raw) => raw.replace(/\$\{[^}]*\}/g, '0').replace(/\\(.)/g, (_, c) => (c === "'" || c === '"' || c === '`' || c === '$' || c === '\\' ? c : '\\' + c));
+const lineOf = (src, idx) => src.slice(0, idx).split('\n').length;
+function literals(src) {
+  const out = [];
+  const re = /(?<![\w.$])MD?\(\s*/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const q = src[re.lastIndex];
+    const at = lineOf(src, m.index);
+    if (q !== "'" && q !== '"' && q !== '`') { out.push({ at, err: 'tex в M()/MD() не литерал: запишите строкой, чтобы тест мог её проверить' }); continue; }
+    let i = re.lastIndex + 1, depth = 0, raw = '';
+    for (; i < src.length; i++) {
+      const c = src[i];
+      if (c === '\\') { raw += c + src[i + 1]; i++; continue; }
+      if (q === '`' && c === '$' && src[i + 1] === '{') { depth++; raw += c; continue; }
+      if (q === '`' && depth && c === '}') { depth--; raw += c; continue; }
+      if (c === q && !depth) break;
+      raw += c;
+    }
+    const rest = src.slice(i + 1).match(/^\s*(.)/);
+    if (rest && rest[1] === '+') { out.push({ at, err: 'tex склеивается через «+»: запишите одной строкой' }); continue; }
+    out.push({ at, tex: decode(raw) });
+  }
+  return out;
+}
+
+/* ---------- 1–3. формулы экранов и словаря ---------- */
+const jsFiles = fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-.*\.js$/.test(f) && f !== 'screens-notation.js');
+let total = 0;
+jsFiles.forEach((f) => {
+  const src = read('js/' + f);
+  literals(src).forEach((l) => {
+    total++;
+    if (l.err) return fail(f + ':' + l.at + ': ' + l.err);
+    check(l.tex).forEach((p) => fail(f + ':' + l.at + ': ' + p + '  ←  ' + l.tex.slice(0, 70)));
+  });
+});
+{
+  const src = read('js/glossary.js');
+  [...src.matchAll(/\{\{([\s\S]+?)\}\}/g)].forEach((m) => {
+    total++;
+    check(decode(m[1])).forEach((p) => fail('glossary.js:' + lineOf(src, m.index) + ': ' + p + '  ←  ' + m[1].slice(0, 70)));
+  });
+}
+console.log('Формул проверено: ' + total);
+
+/* ---------- реестр ---------- */
+ROWS.forEach((r) => [...String(r[2]).matchAll(/\{\{([\s\S]+?)\}\}/g)].forEach((m) => check(m[1]).forEach((p) => fail('реестр «' + r[0] + '»: ' + p + '  ←  ' + m[1]))));
+ROWS.forEach((r) => (r[1] || []).forEach((k) => {
+  let got = [];
+  try { got = win.symbolKeys(k); } catch (e) { return fail('реестр «' + r[0] + '»: ключ «' + k + '» не разбирается: ' + String(e.message).split('\n')[0]); }
+  if (got.length !== 1 || got[0] !== k) fail('реестр «' + r[0] + '»: ключ «' + k + '» не каноничен, tex-разбор даёт ' + JSON.stringify(got));
+}));
+
+/* ---------- 4. храповик старой записи ---------- */
+{
+  const legacyPath = path.join(__dirname, 'formula-legacy.json');
+  const legacy = fs.existsSync(legacyPath) ? JSON.parse(fs.readFileSync(legacyPath, 'utf8')) : {};
+  let left = 0;
+  fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-.*\.js$/.test(f)).forEach((f) => {
+    const n = (read('js/' + f).match(/class="formula"/g) || []).length;
+    const allowed = legacy[f] || 0;
+    left += n;
+    if (n > allowed) fail(f + ': ' + n + ' блоков class="formula" вместо допустимых ' + allowed + ' — формулы пишутся через MD()');
+    else if (n < allowed) fail(f + ': осталось ' + n + ' старых блоков, в test/formula-legacy.json записано ' + allowed + ' — уменьшите число (храповик)');
+  });
+  console.log('Старых блоков class="formula" осталось: ' + left);
+}
+
+/* ---------- 5. тест на тесте ---------- */
+{
+  const mustFail = {
+    'неописанный символ': '\\zeta_9+Q',
+    'кириллица': 'z_{\\text{вход}}',
+    'Unicode-индекс': 'P₁-P_2',
+    'знак ÷': 'a ÷ b',
+    'HTML внутри': 'x<sub>1</sub>',
+    'неизвестная команда': '\\undefinedmacro{x}',
+    'подсказка в никуда': '\\htmlData{t=no_such_term}{\\alpha}',
+    'слово вне словаря': '\\text{mean}'
+  };
+  Object.entries(mustFail).forEach(([name, tex]) => { if (!check(tex).length) fail('тест на тесте: запись «' + name + '» не поймана'); });
+  const mustPass = ['z=\\frac{x-\\mu}{\\sigma}', 'w_k=(1-\\alpha)^k', '\\alpha=\\frac{2}{W+1}'];
+  mustPass.forEach((tex) => { const p = check(tex); if (p.length) fail('тест на тесте: хорошая запись «' + tex + '» отвергнута: ' + p.join('; ')); });
+  const ls = literals("a M('x') b MD(`z=${v}`, 'n') c M(v) d M('a' + b)");
+  if (ls.length !== 4 || ls[0].tex !== 'x' || ls[1].tex !== 'z=0' || !ls[2].err || !ls[3].err) fail('тест на тесте: разбор литералов работает неверно: ' + JSON.stringify(ls));
+}
+
+console.log(failed ? '\nПРОВАЛЕНО: ' + failed : '\nOK: формулы проверены');
+process.exit(failed ? 1 : 0);

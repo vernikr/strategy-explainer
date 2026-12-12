@@ -177,6 +177,7 @@
     const navHtml = '<div class="nav-bottom">' +
       (prev ? '<button class="b" id="prev">← ' + prev.title + '</button>' : prevCh ? '<button class="b" id="prev-ch">← Предыдущая глава: ' + prevCh.name + '</button>' : '<span></span>') +
       (next ? '<button class="b primary" id="next">' + next.title + ' →</button>' : nextCh ? '<button class="b primary" id="next-ch">Следующая глава: ' + nextCh.name + ' →</button>' : '<span></span>') + '</div>';
+    if (window.MathResetScreen) window.MathResetScreen();   // расшифровка символов под формулами («где:») начинается заново на каждом экране
     if (cur.full) {
       /* пояснение к экрану на всю ширину раньше не выводилось (поле text у full-экранов) */
       const fullText = typeof cur.text === 'function' ? cur.text() : cur.text;

@@ -160,14 +160,14 @@
         const f = (v, d) => U.fmt(v, d === undefined ? 3 : d);
         const g = (v, d) => f(v, d).replace(',', '{,}');
         el.querySelector('#calc').innerHTML =
-          '<p style="margin:12px 0 4px">α = 2 ÷ (' + n + ' + 1) = <b>' + f(ex.alpha) + '</b>; множитель убывания 1 − α = <b>' + f(1 - ex.alpha) + '</b></p>' +
+          '<p style="margin:12px 0 4px">' + M(`\\alpha=\\frac{2}{${n}+1}=\\mathbf{${g(ex.alpha)}}`) + '; множитель убывания ' + M(`1-\\alpha=\\mathbf{${g(1 - ex.alpha)}}`) + '</p>' +
           '<table class="t"><tr><th>Дней назад k</th><th>Спред x</th><th>Вес w</th><th>w · x</th><th>x − среднее</th><th>w · (x − среднее)²</th></tr>' +
           ex.rows.map((r) => '<tr' + (r.k === 0 ? ' class="sel"' : '') + '><td>' + r.k + '</td><td>' + f(r.value, 1) + '</td><td>' + f(r.w) + '</td><td>' + f(r.wx) + '</td><td>' + U.sgn(r.dev, 3) + '</td><td>' + f(r.wsq) + '</td></tr>').join('') +
           '<tr><td><b>Σ</b></td><td></td><td><b>' + f(ex.W) + '</b></td><td><b>' + f(ex.Wx) + '</b></td><td></td><td><b>' + f(ex.Wsq) + '</b></td></tr></table>' +
           '<div class="calc-steps" style="margin-top:8px">' +
-          step(1, 'Среднее', M('\\displaystyle \\mu=\\frac{\\sum w x}{w_\\Sigma}=\\frac{' + g(ex.Wx) + '}{' + g(ex.W) + '}=' + g(ex.mean))) +
-          step(2, 'Дисперсия и σ', M('\\displaystyle \\sigma^2=\\frac{' + g(ex.Wsq) + '}{' + g(ex.W) + '}=' + g(ex.variance) + ';\\ \\sigma=\\sqrt{' + g(ex.variance) + '}=' + g(ex.std))) +
-          step(3, 'Z-score сегодняшнего дня', M('\\displaystyle z=\\frac{' + g(x[t], 1) + '-' + g(ex.mean) + '}{' + g(ex.std) + '}=' + g(ex.z))) + '</div>' +
+          step(1, 'Среднее', M(`\\displaystyle \\mu=\\frac{\\sum w x}{w_\\Sigma}=\\frac{${g(ex.Wx)}}{${g(ex.W)}}=${g(ex.mean)}`)) +
+          step(2, 'Дисперсия и σ', M(`\\displaystyle \\sigma^2=\\frac{${g(ex.Wsq)}}{${g(ex.W)}}=${g(ex.variance)};\\ \\sigma=\\sqrt{${g(ex.variance)}}=${g(ex.std)}`)) +
+          step(3, 'Z-score сегодняшнего дня', M(`\\displaystyle z=\\frac{${g(x[t], 1)}-${g(ex.mean)}}{${g(ex.std)}}=${g(ex.z)}`)) + '</div>' +
           '<div class="note">Для сравнения, простое среднее этих четырёх дней — ' + f(plainMean) + ', σ — ' + f(plainSd) + ', z — ' + f((x[t] - plainMean) / plainSd) + '. EWMA «ближе» к недавним дням, поэтому её среднее смещено в сторону свежих значений.</div>';
         const d = A.data().spread, e = E.ewma(d, A.state.params.n);
         const band = (k) => e.mean.map((m, i) => (m === null ? null : m + k * e.std[i]));
