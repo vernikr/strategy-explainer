@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия эффекта выброса EWMA</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) { result.dataset.status = 'pass'; result.textContent = 'OK: эффект выброса EWMA'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = 'Эффект выброса EWMA, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      const set = (selector, value) => {
+        const control = d.querySelector(selector);
+        control.value = value; control.dispatchEvent(new w.Event('input', { bubbles: true }));
+      };
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        if (d.documentElement.dataset.theme !== theme) throw Error('тема не переключилась');
+        const label = d.querySelector('#ctl input[data-k="n"]').closest('.ctl').querySelector('label annotation');
+        if (label?.textContent !== 'W') throw Error('нет формулы длины окна');
+        set('#spk', '0');
+        if (!d.querySelector('#read').textContent.includes('больше нуля')) throw Error('нулевой выброс не объяснён');
+        set('#ctl input[data-k="n"]', '40'); set('#spk', '40');
+        const read = d.querySelector('#read');
+        if ([...read.querySelectorAll('annotation')].filter((a) => a.textContent === '\\sigma').length !== 2 || !read.textContent.includes('День 141') || /NaN|undefined|Infinity/.test(read.textContent)) throw Error('ошибка текста при выходе выброса из окна');
+        if (d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== width || d.documentElement.scrollWidth > w.innerWidth || (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка формулы или горизонтальное переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + e.message; }
+  });
+  frame.src = '../index.html#ewma/1';
+  document.body.appendChild(frame);
+}
+next();
+</script>

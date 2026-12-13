@@ -13,6 +13,10 @@ frame.addEventListener('load', async () => {
     await d.fonts.ready;
     if (w.innerWidth !== 320) throw Error('неверная ширина');
     const slider = d.querySelector('#spk'), read = d.querySelector('#read');
+    const std = d.querySelector('.text .term[data-t="std"]');
+    if (std?.querySelector('annotation')?.textContent !== '\\sigma') throw Error('формула в термине разброса не отрисована');
+    std.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true }));
+    if (d.querySelector('#glossary-tip').hidden || !d.querySelector('#glossary-tip').textContent.toLowerCase().includes('отклонени')) throw Error('подсказка разброса не открылась');
     function setSize(n) {
       slider.value = n;
       slider.dispatchEvent(new w.Event('input', { bubbles: true }));
@@ -26,6 +30,7 @@ frame.addEventListener('load', async () => {
       setSize(0);
       if (!read.textContent.includes('больше нуля')) throw Error('не обработан нулевой выброс');
       const first = setSize(40), second = setSize(80);
+      if (second.filter((s) => s === '\\sigma').length < 3) throw Error('разброс в пояснении не отрисован');
       if (first.filter((s) => s.startsWith('z=')).length !== 2 || second.filter((s) => s.startsWith('z=')).length !== 2 || first.join() === second.join()) throw Error('z не пересчитан при изменении выброса');
       if (!read.textContent.includes('стратегия на таком') || !read.textContent.includes('откроет сделку')) throw Error('потеряно пояснение для конечного z');
     }
