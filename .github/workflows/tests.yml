@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: '20'
       - run: node test/engine.test.js
+      - run: node test/chapter-notes.test.js
       - run: node test/protocol-python.js
       - run: node test/protocol-node.js
       - run: node test/math.test.js
@@ -75,3 +76,4 @@ jobs:
           node test/zscore-small-std.js
           node test/notation-interaction.js
           node test/chapter-symbols.js
+          node test/chapter-notes-math.js

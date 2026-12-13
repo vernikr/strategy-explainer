@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Формулы в итогах глав и доступность ответа</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result=document.getElementById('result');
+const pending=[320,1536].flatMap(width=>['ewma/8','robust/8','spreads/4','zscore/12','smoothing/6'].map(route=>({width,route})));
+const tex=el=>[...el.querySelectorAll('annotation')].map(x=>x.textContent);
+function next(){
+ const item=pending.shift();if(!item){result.dataset.status='pass';result.textContent='OK: итоги и ответы глав';return;}
+ const frame=document.createElement('iframe');frame.title=item.route+' '+item.width;frame.style.cssText='width:'+item.width+'px;height:900px;border:0';
+ frame.addEventListener('load',async()=>{try{
+  const d=frame.contentDocument,w=frame.contentWindow;await d.fonts.ready;
+  for(const theme of ['claude','classic']){
+   d.querySelector('[data-theme-val="'+theme+'"]').click();await Promise.resolve();await d.fonts.ready;
+   const box=d.querySelector('.chapter-notes'), fields=[...box.querySelectorAll(':scope > p')], details=box.querySelector('details'), answer=details.querySelector('p');
+   if(fields.length!==6||!fields.every(x=>x.querySelector('b'))||details.open||details.querySelector('summary').textContent!=='Ответ')throw Error('поля или свёрнутый ответ');
+   if(!tex(fields[1].querySelector('b')).includes('t'))throw Error('обозначение бара в заголовке');
+   const all=tex(box),expect={
+    'ewma/8':['N=3','\\alpha=0{,}5','=\\frac{25{,}375}{1{,}9375}\\approx 13{,}10','N=9','\\alpha'],
+    'robust/8':['\\mathrm{MAD}=2','\\frac{30}{1{,}4826\\cdot 2}\\approx 10{,}1','\\mathrm{MAD}=0','z'],
+    'spreads/4':['P_1','P_2','P_1-P_2','P_1/P_2','P_1=330','P_2=300']
+   }[item.route]||[];
+   for(const x of expect)if(!all.includes(x))throw Error('нет формулы '+x);
+   const labels=['Пример вручную','Что известно на баре','Допущения','Простая альтернатива','Чего это не доказывает','Проверьте себя'];
+   labels.forEach((label,i)=>{if(!fields[i].textContent.includes(label))throw Error('потеряно поле '+label)});
+   const summary=details.querySelector('summary');summary.focus();
+   if(d.activeElement!==summary||summary.tabIndex!==0)throw Error('кнопка недоступна с клавиатуры');
+   summary.click();
+   if(!details.open||!answer.textContent.trim())throw Error('ответ не открывается');
+   const answerText=answer.innerText;
+   if(item.route==='robust/8'&&(!answerText.includes('0')||!answerText.includes('не определён')||!tex(answer).includes('z')))throw Error('неверный ответ про MAD');
+   if(item.route==='ewma/8'&&!answerText.includes('0,2'))throw Error('неверный ответ про α');
+   if(item.route==='spreads/4'&&(!answerText.includes('30')||!answerText.includes('1,1')))throw Error('неверный ответ про цены');
+   details.querySelector('summary').click();
+   if(details.open||d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==item.width||d.documentElement.scrollWidth>w.innerWidth||(item.width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth))throw Error('ошибка темы, формулы или переполнение');
+  }
+  frame.remove();next();
+ }catch(e){result.dataset.status='fail';result.textContent='FAIL: '+item.route+'/'+item.width+' '+e.message;}});
+ frame.src='../index.html#'+item.route;document.body.appendChild(frame);
+}
+next();
+</script>

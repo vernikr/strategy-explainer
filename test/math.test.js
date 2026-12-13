@@ -94,6 +94,22 @@ jsFiles.forEach((f) => {
     });
   });
 }
+// Данные разборов глав остаются строками для VM-тестов; HTML создаётся в браузере через MT.
+// Проверяем все поля, включая скрытый ответ: маркеры не должны обходить реестр и KaTeX.
+{
+  vm.runInContext(read('js/chapters.js'), ctx, { filename: 'js/chapters.js' });
+  Object.entries(win.CHAPTER_NOTES).forEach(([id, note]) => {
+    Object.entries(note).forEach(([key, value]) => {
+      if (typeof value !== 'string') return fail('chapters.js: ' + id + '.' + key + ': ожидалась строка');
+      const parsed = win.MathMarkers.scan(value);
+      parsed.errors.forEach((e) => fail('chapters.js: ' + id + '.' + key + ': ' + e.reason));
+      parsed.markers.forEach((m) => {
+        total++;
+        check(m.tex).forEach((p) => fail('chapters.js: ' + id + '.' + key + ': ' + p + '  ←  ' + m.tex));
+      });
+    });
+  });
+}
 console.log('Формул проверено: ' + total);
 
 /* ---------- реестр ---------- */
