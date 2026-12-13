@@ -8,4 +8,8 @@
 | Робастный z-score, итог | [320](robust-8-notes-320.jpg) | [1536](robust-8-notes-1536.jpg) |
 | Карта спредов, итог | [320](spreads-4-notes-320.jpg) | [1536](spreads-4-notes-1536.jpg) |
 
+| Z-score, итог | [320](zscore-12-notes-320.jpg) | [1536](zscore-12-notes-1536.jpg) |
+| Сглаживание, итог | [320](smoothing-6-notes-320.jpg) | [1536](smoothing-6-notes-1536.jpg) |
+| Данные, итог | [320](data-11-notes-320.jpg) | [1536](data-11-notes-1536.jpg) |
+
 Это промежуточные снимки; остальные экраны и главы #132 ещё не перенесены и не приняты.

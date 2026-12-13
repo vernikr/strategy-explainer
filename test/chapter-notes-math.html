@@ -5,7 +5,7 @@
 <script>
 'use strict';
 const result=document.getElementById('result');
-const pending=[320,1536].flatMap(width=>['ewma/8','robust/8','spreads/4','zscore/12','smoothing/6'].map(route=>({width,route})));
+const pending=[320,1536].flatMap(width=>['ewma/8','robust/8','spreads/4','zscore/12','smoothing/6','data/11'].map(route=>({width,route})));
 const tex=el=>[...el.querySelectorAll('annotation')].map(x=>x.textContent);
 function next(){
  const item=pending.shift();if(!item){result.dataset.status='pass';result.textContent='OK: итоги и ответы глав';return;}
@@ -20,7 +20,10 @@ function next(){
    const all=tex(box),expect={
     'ewma/8':['N=3','\\alpha=0{,}5','=\\frac{25{,}375}{1{,}9375}\\approx 13{,}10','N=9','\\alpha'],
     'robust/8':['\\mathrm{MAD}=2','\\frac{30}{1{,}4826\\cdot 2}\\approx 10{,}1','\\mathrm{MAD}=0','z'],
-    'spreads/4':['P_1','P_2','P_1-P_2','P_1/P_2','P_1=330','P_2=300']
+    'spreads/4':['P_1','P_2','P_1-P_2','P_1/P_2','P_1=330','P_2=300'],
+    'zscore/12':['\\sigma\\approx 2{,}37','z=\\frac{15-11}{2{,}37}\\approx 1{,}69','\\lvert z\\rvert','\\sigma=4','-2'],
+    'smoothing/6':['t'],
+    'data/11':['A','B']
    }[item.route]||[];
    for(const x of expect)if(!all.includes(x))throw Error('нет формулы '+x);
    const labels=['Пример вручную','Что известно на баре','Допущения','Простая альтернатива','Чего это не доказывает','Проверьте себя'];
@@ -33,6 +36,9 @@ function next(){
    if(item.route==='robust/8'&&(!answerText.includes('0')||!answerText.includes('не определён')||!tex(answer).includes('z')))throw Error('неверный ответ про MAD');
    if(item.route==='ewma/8'&&!answerText.includes('0,2'))throw Error('неверный ответ про α');
    if(item.route==='spreads/4'&&(!answerText.includes('30')||!answerText.includes('1,1')))throw Error('неверный ответ про цены');
+   if(item.route==='zscore/12'&&!tex(answer).includes('-2'))throw Error('неверный ответ z');
+   if(item.route==='smoothing/6'&&!answerText.includes('На 2'))throw Error('неверная задержка');
+   if(item.route==='data/11'&&!answerText.includes('неизвестна'))throw Error('неверный ответ про пропуск');
    details.querySelector('summary').click();
    if(details.open||d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==item.width||d.documentElement.scrollWidth>w.innerWidth||(item.width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth))throw Error('ошибка темы, формулы или переполнение');
   }

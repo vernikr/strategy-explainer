@@ -808,7 +808,7 @@ for (const sc of E.MOEX_SCENARIOS) {
   near(smoothing4.centered[2], 12.67);
   assert.notStrictEqual(E.smoothingSnapshot([10, 12, 100, 15, 13], 2, 1).trailing[2], smoothing3.trailing[2]);
   assert.ok(win.CHAPTER_NOTES.smoothing.ex.includes('включая день 3') && win.CHAPTER_NOTES.smoothing.ex.includes('после закрытия дня 3'));
-  assert.ok(win.CHAPTER_NOTES.smoothing.av.includes('по бар t включительно') && win.CHAPTER_NOTES.smoothing.av.includes('если данные не исправляют'));
+  assert.ok(win.CHAPTER_NOTES.smoothing.av.includes('по бар {{t}} включительно') && win.CHAPTER_NOTES.smoothing.av.includes('если данные не исправляют'));
 
 }
 

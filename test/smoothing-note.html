@@ -12,7 +12,8 @@ function next(){
   const d=frame.contentDocument,w=frame.contentWindow;await d.fonts.ready;
   for(const theme of ['claude','classic']){
    d.querySelector('[data-theme-val="'+theme+'"]').click();await Promise.resolve();await d.fonts.ready;
-   const text=d.querySelector('.chapter-notes').textContent;
+   const copy=d.querySelector('.chapter-notes').cloneNode(true);copy.querySelectorAll('.katex-mathml').forEach(el=>el.remove());
+   const text=copy.textContent.replace(/[\u200b\u200c\u200d]/g,'');
    if(!text.includes('включая день 3')||!text.includes('после закрытия дня 3')||!text.includes('по бар t включительно')||!text.includes('если данные не исправляют')||!text.includes('узнать его можно лишь на день 4')||text.includes('трёх прошлых на день 3'))throw Error('не описаны состав окна и время известности');
    const E=w.Engine,x=[10,12,11,15,13],a=E.smoothingSnapshot(x,2,1),b=E.smoothingSnapshot(x,3,1);
    if(a.trailing[2]!==11||a.centered[2]!==null||Math.abs(b.centered[2]-12.67)>0.006)throw Error('расчёт расходится с ядром');
