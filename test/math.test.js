@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { extractFormulas } = require('./formula-source');
 
 const root = path.resolve(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -30,6 +31,9 @@ win.UI = { fmt: (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(
 });
 if (win.MN(-1809.04, 2, true) !== '(-1\\,809{,}04)') fail('MN: скобки отрицательного числа');
 if (win.MN(1809.04, 2, 'sign') !== '+1\\,809{,}04') fail('MN: знак положительного числа');
+[null, undefined, NaN, Infinity, -Infinity, '3', '\\unknown'].forEach((v) => {
+  if (win.MN(v) !== '\\mathrm{n/a}') fail('MN: нечисловое или бесконечное значение должно давать n/a');
+});
 const REG = new Map();
 ROWS.forEach((r) => (r[1] || []).forEach((k) => { if (REG.has(k)) fail('реестр: ключ «' + k + '» описан дважды (' + REG.get(k)[0] + ' и ' + r[0] + ')'); REG.set(k, r); }));
 
@@ -60,36 +64,16 @@ function check(tex, opts = {}) {
 /* ---------- чтение литералов из исходников ---------- */
 const decode = (raw) => raw.replace(/\$\{[^}]*\}/g, '0').replace(/\\(.)/g, (_, c) => (c === "'" || c === '"' || c === '`' || c === '$' || c === '\\' ? c : '\\' + c));
 const lineOf = (src, idx) => src.slice(0, idx).split('\n').length;
-function literals(src) {
-  const out = [];
-  const re = /(?<![\w.$])MD?\(\s*/g;
-  let m;
-  while ((m = re.exec(src))) {
-    const q = src[re.lastIndex];
-    const at = lineOf(src, m.index);
-    if (q !== "'" && q !== '"' && q !== '`') { out.push({ at, err: 'tex в M()/MD() не литерал: запишите строкой, чтобы тест мог её проверить' }); continue; }
-    let i = re.lastIndex + 1, depth = 0, raw = '';
-    for (; i < src.length; i++) {
-      const c = src[i];
-      if (c === '\\') { raw += c + src[i + 1]; i++; continue; }
-      if (q === '`' && c === '$' && src[i + 1] === '{') { depth++; raw += c; continue; }
-      if (q === '`' && depth && c === '}') { depth--; raw += c; continue; }
-      if (c === q && !depth) break;
-      raw += c;
-    }
-    const rest = src.slice(i + 1).match(/^\s*(.)/);
-    if (rest && rest[1] === '+') { out.push({ at, err: 'tex склеивается через «+»: запишите одной строкой' }); continue; }
-    out.push({ at, tex: decode(raw) });
-  }
-  return out;
-}
+
 
 /* ---------- 1–3. формулы экранов и словаря ---------- */
-const jsFiles = fs.readdirSync(path.join(root, 'js')).filter((f) => /^screens-.*\.js$/.test(f) && f !== 'screens-notation.js');
+// Проверяем все скрипты книги, кроме реализации API и динамической таблицы реестра.
+// Словарь и данные реестра проверяются отдельно по маркерам {{…}}.
+const jsFiles = fs.readdirSync(path.join(root, 'js')).filter((f) => /\.js$/.test(f) && !['math.js', 'glossary.js', 'screens-notation.js'].includes(f));
 let total = 0;
 jsFiles.forEach((f) => {
   const src = read('js/' + f);
-  literals(src).forEach((l) => {
+  extractFormulas(src).forEach((l) => {
     total++;
     if (l.err) return fail(f + ':' + l.at + ': ' + l.err);
     check(l.tex, { priceNotation: !/^screens-basket/.test(f) }).forEach((p) => fail(f + ':' + l.at + ': ' + p + '  ←  ' + l.tex.slice(0, 70)));
@@ -157,8 +141,12 @@ ROWS.forEach((r) => (r[1] || []).forEach((k) => {
     if (check(tex, { priceNotation: true }).some((p) => p.includes('разность цен'))) fail('тест на тесте #110: ложное срабатывание на ' + tex);
   });
   if (check('A-B', { priceNotation: false }).some((p) => p.includes('разность цен'))) fail('тест на тесте #110: исключение корзин');
-  const ls = literals("a M('x') b MD(`z=${v}`, 'n') c M(v) d M('a' + b)");
-  if (ls.length !== 4 || ls[0].tex !== 'x' || ls[1].tex !== 'z=0' || !ls[2].err || !ls[3].err) fail('тест на тесте: разбор литералов работает неверно: ' + JSON.stringify(ls));
+  const ls = extractFormulas("M('x'); MD(`z=${MN(v)}`, 'n'); M(v); M('a' + b); M(`x=${unknown}`); // M('ignored')");
+  if (ls.length !== 5 || ls[0].tex !== 'x' || ls[1].tex !== 'z=0' || !ls[2].err || !ls[3].err || !ls[4].err) fail('тест на тесте: разбор вызовов работает неверно: ' + JSON.stringify(ls));
+  const nested = extractFormulas('const s = "M(\'bad\')"; M(`z=${MN((v ? {a: 1} : {a: 2}).a)}`)');
+  if (nested.length !== 1 || nested[0].tex !== 'z=0') fail('тест на тесте: вложенные фигурные скобки в подстановке: ' + JSON.stringify(nested));
+  const named = extractFormulas("window.M('Q'); globalThis['MD']('x');");
+  if (named.length !== 2 || named[0].tex !== 'Q' || named[1].tex !== 'x') fail('тест на тесте: вызовы API через глобальный объект: ' + JSON.stringify(named));
 }
 
 console.log(failed ? '\nПРОВАЛЕНО: ' + failed : '\nOK: формулы проверены');
