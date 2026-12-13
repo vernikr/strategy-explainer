@@ -59,6 +59,7 @@ jobs:
           node test/robust-threshold.js
           node test/robust-compare.js
           node test/robust-mad.js
+          node test/median-half.js
           node test/weighted-robust-examples.js
           node test/protocol-interaction.js
           node test/legend-formulas.js
