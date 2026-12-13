@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия ввода EWMA</title>
+<output id="result">Ожидание экрана</output>
+<iframe id="app" title="EWMA"></iframe>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const frame = document.getElementById('app');
+frame.addEventListener('load', () => {
+  try {
+    const doc = frame.contentDocument;
+    const inputs = [...doc.querySelectorAll('input[data-i]')];
+    if (inputs.length !== 4) throw Error('нет четырёх полей примера EWMA');
+    function enter(values) {
+      inputs.forEach((input, i) => {
+        input.value = values[i];
+        input.dispatchEvent(new frame.contentWindow.Event('input', { bubbles: true }));
+      });
+      if (doc.querySelector('.katex-error, .katex-missing')) throw Error('ошибка KaTeX после изменения полей');
+      const calc = doc.querySelector('#calc');
+      if (!calc || /NaN|undefined|Infinity/.test(calc.textContent)) throw Error('нечисловое значение в примере');
+      return calc;
+    }
+    const zero = enter([2, 2, 2, 2]);
+    if (!zero.textContent.includes('z не определён') || zero.textContent.includes('n/a')) throw Error('нулевой разброс не объяснён');
+    const negative = enter([-5, -4, -6, -3]);
+    if (negative.textContent.includes('z не определён')) throw Error('конечный z не посчитан');
+    const tex = [...negative.querySelectorAll('annotation')].map((e) => e.textContent).join('\n');
+    if (!/z=\\frac\{.*-\(-/.test(tex)) throw Error('отрицательное среднее не заключено в скобки');
+    result.dataset.status = 'pass';
+    result.textContent = 'OK: нулевой разброс и отрицательные значения EWMA';
+  } catch (e) {
+    result.dataset.status = 'fail';
+    result.textContent = 'FAIL: ' + e.message;
+  }
+});
+frame.src = '../index.html#ewma/3';
+</script>

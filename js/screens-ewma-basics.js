@@ -167,8 +167,8 @@
           '<div class="calc-steps" style="margin-top:8px">' +
           step(1, 'Среднее', M(`\\displaystyle \\mu=\\frac{\\sum w x}{w_\\Sigma}=\\frac{${g(ex.Wx)}}{${g(ex.W)}}=${g(ex.mean)}`)) +
           step(2, 'Дисперсия и σ', M(`\\displaystyle \\sigma^2=\\frac{${g(ex.Wsq)}}{${g(ex.W)}}=${g(ex.variance)};\\ \\sigma=\\sqrt{${g(ex.variance)}}=${g(ex.std)}`)) +
-          step(3, 'Z-score сегодняшнего дня', M(`\\displaystyle z=\\frac{${g(x[t], 1)}-${g(ex.mean)}}{${g(ex.std)}}=${g(ex.z)}`)) + '</div>' +
-          '<div class="note">Для сравнения, простое среднее этих четырёх дней — ' + f(plainMean) + ', σ — ' + f(plainSd) + ', z — ' + f((x[t] - plainMean) / plainSd) + '. EWMA «ближе» к недавним дням, поэтому её среднее смещено в сторону свежих значений.</div>';
+          step(3, 'Z-score сегодняшнего дня', ex.z === null ? M('\\sigma\\le 10^{-9}') + ': z не определён, разброс равен нулю или слишком мал для деления.' : M(`\\displaystyle z=\\frac{${g(x[t], 1)}-${MN(ex.mean, 3, true)}}{${g(ex.std)}}=${g(ex.z)}`)) + '</div>' +
+          '<div class="note">Для сравнения, простое среднее этих четырёх дней — ' + f(plainMean) + ', σ — ' + f(plainSd) + (plainSd > 1e-9 ? ', z — ' + f((x[t] - plainMean) / plainSd) : ', z не определён при нулевом или слишком малом разбросе') + '. EWMA «ближе» к недавним дням, поэтому её среднее смещено в сторону свежих значений.</div>';
         const d = A.data().spread, e = E.ewma(d, A.state.params.n);
         const band = (k) => e.mean.map((m, i) => (m === null ? null : m + k * e.std[i]));
         chart.render({ n: d.length, series: [{ data: band(2), color: WIN, width: 1, dash: [4, 4] }, { data: band(-2), color: WIN, width: 1, dash: [4, 4] }, { data: band(1), color: EW, width: 1, dash: [4, 4] }, { data: band(-1), color: EW, width: 1, dash: [4, 4] }, { data: e.mean, color: C.mean, width: 2 }, { data: d, color: C.spread }] });
