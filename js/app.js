@@ -92,7 +92,7 @@
     const d = data();
     const z = bt.z[i];
     return '<b>День ' + (i + 1) + '</b><br>Спред: ' + U.fmt(d.spread[i]) +
-      (bt.mean[i] !== null ? '<br>Среднее: ' + U.fmt(bt.mean[i]) + ' · σ: ' + U.fmt(bt.std[i]) + '<br>z-score: <b>' + U.fmt(z) + '</b>' : '<br><span style="color:var(--muted)">окно ещё не набралось</span>');
+      (bt.mean[i] !== null ? '<br>Среднее: ' + U.fmt(bt.mean[i]) + ' · ' + M('\\sigma') + ': ' + U.fmt(bt.std[i]) + '<br>' + M('z') + '-score: <b>' + U.fmt(z) + '</b>' : '<br><span style="color:var(--muted)">окно ещё не набралось</span>');
   }
 
   function tradeMarkers(bt, yOf, withExit) {

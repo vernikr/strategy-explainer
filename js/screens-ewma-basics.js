@@ -43,8 +43,8 @@
       const mk = (id, h, tip) => A.mkChart(el.querySelector(id), h, { tip });
       let sdW, sdE, zW, zE, series;
       const c1 = mk('#c1', 170, (i) => '<b>День ' + (i + 1) + '</b><br>Спред: ' + U.fmt(series[i]));
-      const c2 = mk('#c2', 190, (i) => sdW[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>σ окна: ' + U.fmt(sdW[i]) + '<br>σ EWMA: ' + U.fmt(sdE[i]));
-      const c3 = mk('#c3', 190, (i) => zW[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>z окна: ' + U.fmt(zW[i]) + '<br>z EWMA: ' + U.fmt(zE[i]));
+      const c2 = mk('#c2', 190, (i) => sdW[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>' + M('\\sigma') + ' окна: ' + U.fmt(sdW[i]) + '<br>' + M('\\sigma') + ' EWMA: ' + U.fmt(sdE[i]));
+      const c3 = mk('#c3', 190, (i) => zW[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>' + M('z') + ' окна: ' + U.fmt(zW[i]) + '<br>' + M('z') + ' EWMA: ' + U.fmt(zE[i]));
       function draw() {
         const p = A.state.params, n = p.n;
         series = A.data().spread.slice();
@@ -150,7 +150,7 @@
           <div id="ctl"></div><div id="calc"></div></div>
         <div class="viz"><h4>То же на реальных учебных данных</h4><p class="cap">Среднее EWMA и коридор ${M('\\pm 1\\sigma')}, ${M('\\pm 2\\sigma')}.</p>
           <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>среднее EWMA</span><span><i style="background:#5aa9ff"></i>${M('\\pm\\sigma')}</span><span><i style="background:#f5a65b"></i>${M('\\pm 2\\sigma')}</span></div><div id="ch"></div></div>`;
-      const chart = A.mkChart(el.querySelector('#ch'), 250, { tip: (i) => { const e = E.ewma(A.data().spread, A.state.params.n); return e.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + U.fmt(A.data().spread[i]) + '<br>Среднее: ' + U.fmt(e.mean[i]) + ' · σ: ' + U.fmt(e.std[i]) + '<br>z: ' + U.fmt(e.z[i]); } });
+      const chart = A.mkChart(el.querySelector('#ch'), 250, { tip: (i) => { const e = E.ewma(A.data().spread, A.state.params.n); return e.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + U.fmt(A.data().spread[i]) + '<br>Среднее: ' + U.fmt(e.mean[i]) + ' · ' + M('\\sigma') + ': ' + U.fmt(e.std[i]) + '<br>' + M('z') + ': ' + U.fmt(e.z[i]); } });
       function draw() {
         const n = Math.max(2, A.state.params.n);
         const x = calc.x, t = x.length - 1;

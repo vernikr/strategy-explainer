@@ -67,8 +67,8 @@
       let d, w, r;
       const tip = (fn) => (i) => (w.z[i] === null ? null : fn(i));
       const c1 = A.mkChart(el.querySelector('#c1'), 200, { tip: tip((i) => '<b>День ' + (i + 1) + '</b><br>Спред: ' + f(d[i]) + '<br>Среднее: ' + f(w.mean[i]) + '<br>Медиана: ' + f(r.mean[i])) });
-      const c2 = A.mkChart(el.querySelector('#c2'), 170, { tip: tip((i) => '<b>День ' + (i + 1) + '</b><br>σ окна: ' + f(w.std[i]) + '<br>Робастная σ: ' + f(r.std[i])) });
-      const c3 = A.mkChart(el.querySelector('#c3'), 200, { tip: tip((i) => '<b>День ' + (i + 1) + '</b><br>z окна: ' + f(w.z[i]) + '<br>z робастный: ' + (r.z[i] === null ? '—' : f(r.z[i]))) });
+      const c2 = A.mkChart(el.querySelector('#c2'), 170, { tip: tip((i) => '<b>День ' + (i + 1) + '</b><br>' + M('\\sigma') + ' окна: ' + f(w.std[i]) + '<br>Робастная ' + M('\\sigma') + ': ' + f(r.std[i])) });
+      const c3 = A.mkChart(el.querySelector('#c3'), 200, { tip: tip((i) => '<b>День ' + (i + 1) + '</b><br>' + M('z') + ' окна: ' + f(w.z[i]) + '<br>' + M('z') + ' робастный: ' + (r.z[i] === null ? '—' : f(r.z[i]))) });
       function draw() {
         tabs.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === cmp.cur));
         const sc = SCEN[cmp.cur], p = A.state.params, n = p.n, thr = p.entryZ;

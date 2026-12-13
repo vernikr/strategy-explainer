@@ -60,5 +60,6 @@ jobs:
           node test/weighted-robust-examples.js
           node test/protocol-interaction.js
           node test/legend-formulas.js
+          node test/chart-math-tooltips.js
           node test/notation-interaction.js
           node test/chapter-symbols.js

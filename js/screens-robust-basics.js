@@ -53,8 +53,8 @@
       let series, w, r;
       const c1 = mk('#c1', 150, (i) => '<b>День ' + (i + 1) + '</b><br>Спред: ' + f(series[i]));
       const c2 = mk('#c2', 170, (i) => w.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Среднее окна: ' + f(w.mean[i]) + '<br>Медиана: ' + f(r.mean[i]));
-      const c3 = mk('#c3', 170, (i) => w.std[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>σ окна: ' + f(w.std[i]) + '<br>Робастная σ: ' + f(r.std[i]));
-      const c4 = mk('#c4', 190, (i) => w.z[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>z окна: ' + f(w.z[i]) + '<br>z робастный: ' + f(r.z[i]));
+      const c3 = mk('#c3', 170, (i) => w.std[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>' + M('\\sigma') + ' окна: ' + f(w.std[i]) + '<br>Робастная ' + M('\\sigma') + ': ' + f(r.std[i]));
+      const c4 = mk('#c4', 190, (i) => w.z[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>' + M('z') + ' окна: ' + f(w.z[i]) + '<br>' + M('z') + ' робастный: ' + f(r.z[i]));
       function draw() {
         const n = A.state.params.n;
         const clean = A.data().spread;
@@ -284,7 +284,7 @@
           <div id="calc"></div></div>
         <div class="viz"><h4>То же на реальных учебных данных</h4><p class="cap">Медиана и коридор ${M('\\pm 1\\,\\sigma_{\\text{rob}}')}, ${M('\\pm 2\\,\\sigma_{\\text{rob}}')}.</p>
           <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>медиана</span><span><i style="background:#5aa9ff"></i>${M('\\pm\\,\\sigma_{\\text{rob}}')}</span><span><i style="background:#f5a65b"></i>${M('\\pm 2\\,\\sigma_{\\text{rob}}')}</span></div><div id="ch"></div><div id="ctl"></div></div>`;
-      const chart = A.mkChart(el.querySelector('#ch'), 250, { tip: (i) => { const r = E.robust(A.data().spread, A.state.params.n); return r.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + f(A.data().spread[i]) + '<br>Медиана: ' + f(r.mean[i]) + ' · ' + M('\\sigma_{\\text{rob}}') + ': ' + f(r.std[i]) + '<br>z: ' + f(r.z[i]); } });
+      const chart = A.mkChart(el.querySelector('#ch'), 250, { tip: (i) => { const r = E.robust(A.data().spread, A.state.params.n); return r.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + f(A.data().spread[i]) + '<br>Медиана: ' + f(r.mean[i]) + ' · ' + M('\\sigma_{\\text{rob}}') + ': ' + f(r.std[i]) + '<br>' + M('z') + ': ' + f(r.z[i]); } });
       function step(k, title, text, val) { return '<div class="row"><div class="n">' + k + '</div><div><b>' + title + '</b><div style="color:var(--muted);font-size:14px">' + text + '</div><div class="v" style="display:block;width:fit-content">' + val + '</div></div></div>'; }
       function draw() {
         const x = hand.x, len = x.length, t = len - 1, ex = E.explainRobust(x, len, t), mid = midIdx(len);

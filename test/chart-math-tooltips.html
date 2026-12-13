@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Формулы и значения подсказок графиков</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const cases = {
+  'zscore/3': [['#ch', ['\\sigma', 'z'], 'bar']],
+  'zscore/4': [['#c1', ['\\sigma', 'z'], 'bar'], ['#c2', ['\\sigma', 'z'], 'bar']],
+  'ewma/1': [['#c2', ['\\sigma', '\\sigma'], 'spike-sd-ew'], ['#c3', ['z', 'z'], 'spike-z-ew']],
+  'ewma/3': [['#ch', ['\\sigma', 'z'], 'ewma']],
+  'ewma/5': [['#c2', ['z', 'z'], 'compare-ew']],
+  'robust/1': [['#c3', ['\\sigma', '\\sigma'], 'spike-sd-rob'], ['#c4', ['z', 'z'], 'spike-z-rob']],
+  'robust/4': [['#ch', ['\\sigma_{\\text{rob}}', 'z'], 'robust']],
+  'robust/5': [['#c2', ['\\sigma', '\\sigma'], 'compare-sd-rob'], ['#c3', ['z', 'z'], 'compare-z-rob']]
+};
+const pending = [320, 1536].flatMap((width) => Object.keys(cases).map((route) => ({ width, route })));
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: подсказки графиков'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow, A = w.App, E = w.Engine, U = w.UI;
+      await d.fonts.ready;
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        const n = d.querySelector('#ctl input[data-k="n"]');
+        if (n) { n.value = '40'; n.dispatchEvent(new w.Event('input', { bubbles: true })); }
+        const spike = d.querySelector('#spk');
+        if (spike) { spike.value = '40'; spike.dispatchEvent(new w.Event('input', { bubbles: true })); }
+        if (item.route === 'robust/5') d.querySelector('#tabs button[data-i="2"]').click();
+        await d.fonts.ready;
+        let data = A.data().spread.slice();
+        if (item.route === 'ewma/1') data[100] += Number(spike.value);
+        if (item.route === 'robust/1') data[140] += Number(spike.value);
+        if (item.route === 'robust/5') data = E.spiky(E.generate({ seed: A.state.seed }).spread, A.state.seed);
+        const nval = A.state.params.n, simple = E.rolling(data, nval), ew = E.ewma(data, nval), robust = E.robust(data, nval), bt = A.backtest();
+        for (const [selector, tex, kind] of cases[item.route]) {
+          const canvas = d.querySelector(selector + ' canvas'), bounds = canvas.getBoundingClientRect();
+          const left = item.width === 320 ? 38 : 56, right = item.width === 320 ? 8 : 14;
+          const x = bounds.left + left + (bounds.width - left - right) * 0.63, y = bounds.top + 50;
+          const tip = canvas.parentElement.querySelector('.tip');
+          canvas.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: bounds.left + left + 0.1, clientY: y }));
+          if (kind === 'bar' && selector !== '#c2') {
+            if (tip.hidden || !tip.textContent.includes('окно ещё не набралось') || tip.querySelector('annotation')) throw Error(selector + ': нет предупреждения о неполном окне');
+          } else if (!tip.hidden) throw Error(selector + ': подсказка до заполнения окна должна быть скрыта');
+          canvas.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
+          if (tip.hidden) throw Error(selector + ': подсказка не открылась');
+          const annotations = [...tip.querySelectorAll('annotation')].map((a) => a.textContent);
+          if (JSON.stringify(annotations) !== JSON.stringify(tex)) throw Error(selector + ': неверные обозначения ' + annotations.join(','));
+          const day = Number(tip.querySelector('b')?.textContent.match(/День (\d+)/)?.[1]), i = day - 1;
+          if (!(i >= nval && i < data.length)) throw Error(selector + ': неверный день');
+          let values;
+          if (kind === 'bar') values = [data[i], bt.mean[i], bt.std[i], bt.z[i]];
+          if (kind === 'ewma') values = [data[i], ew.mean[i], ew.std[i], ew.z[i]];
+          if (kind === 'robust') values = [data[i], robust.mean[i], robust.std[i], robust.z[i]];
+          if (kind === 'spike-sd-ew') values = [simple.std[i], ew.std[i]];
+          if (kind === 'spike-z-ew' || kind === 'compare-ew') values = [simple.z[i], ew.z[i]];
+          if (kind === 'spike-sd-rob' || kind === 'compare-sd-rob') values = [simple.std[i], robust.std[i]];
+          if (kind === 'spike-z-rob' || kind === 'compare-z-rob') values = [simple.z[i], robust.z[i]];
+          const clean = tip.cloneNode(true); clean.querySelectorAll('.katex').forEach((node) => node.remove());
+          const numbers = (s) => s.match(/[−-]?\d+(?:,\d+)?/g) || [];
+          const actual = numbers(clean.textContent), expected = [String(day), ...values.flatMap((v) => numbers(U.fmt(v)))];
+          if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error(selector + ': значения ' + actual + ' вместо ' + expected);
+          const tr = tip.getBoundingClientRect();
+          if (tr.left < bounds.left - 1 || tr.right > bounds.right + 1) throw Error(selector + ': подсказка за границей графика');
+          canvas.dispatchEvent(new w.MouseEvent('mouseleave', { bubbles: true }));
+          if (!tip.hidden) throw Error(selector + ': подсказка не скрылась');
+          const touch = new w.Event('touchstart', { bubbles: true });
+          Object.defineProperty(touch, 'touches', { value: [{ clientX: x, clientY: y }] });
+          canvas.dispatchEvent(touch);
+          if (tip.hidden || tip.querySelectorAll('annotation').length !== tex.length) throw Error(selector + ': нет подсказки при касании');
+        }
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('тема/ошибка/ширина: ' + [d.documentElement.dataset.theme, theme, !!d.querySelector('.katex-error,.katex-missing'), w.innerWidth, d.documentElement.scrollWidth, d.documentElement.clientWidth].join('/'));
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + item.route + ' ' + item.width + ': ' + e.message; }
+  });
+  frame.src = '../index.html#' + item.route;
+  document.body.appendChild(frame);
+}
+next();
+</script>

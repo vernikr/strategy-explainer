@@ -37,7 +37,7 @@
         <div class="viz"><h4>Цифры по 11 наборам учебных данных</h4><table class="t" id="tab"></table><div class="note" id="read"></div></div>`;
       let w, e, d;
       const c1 = A.mkChart(el.querySelector('#c1'), 220, { tip: (i) => w.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + U.fmt(d[i]) + '<br>Среднее окна: ' + U.fmt(w.mean[i]) + '<br>Среднее EWMA: ' + U.fmt(e.mean[i]) });
-      const c2 = A.mkChart(el.querySelector('#c2'), 220, { tip: (i) => w.z[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>z окна: ' + U.fmt(w.z[i]) + '<br>z EWMA: ' + U.fmt(e.z[i]) });
+      const c2 = A.mkChart(el.querySelector('#c2'), 220, { tip: (i) => w.z[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>' + M('z') + ' окна: ' + U.fmt(w.z[i]) + '<br>' + M('z') + ' EWMA: ' + U.fmt(e.z[i]) });
       function draw() {
         const p = A.state.params, n = p.n, thr = p.entryZ;
         d = A.data().spread; w = E.rolling(d, n); e = E.ewma(d, n);
