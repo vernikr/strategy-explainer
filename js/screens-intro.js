@@ -176,8 +176,8 @@
         const bothUp = p1o > p1i && p2o > p2i;
         el.querySelector('#res').innerHTML =
           '<table class="t"><tr><th>Нога</th><th>Пункты</th><th>Рубли</th></tr>' +
-          '<tr><td>Куплена ' + M('P_1') + ': ' + U.fmt(p1i, 0) + ' → ' + U.fmt(p1o, 0) + '</td><td>' + money(d1) + '</td><td>' + money(d1 * m) + '</td></tr>' +
-          '<tr><td>Продана ' + M('P_2') + ': ' + U.fmt(p2i, 0) + ' → ' + U.fmt(p2o, 0) + '</td><td>' + money(d2) + '</td><td>' + money(d2 * m) + '</td></tr>' +
+          '<tr><td>Куплена ' + M('P_1') + ': ' + M(`${MN(p1i, 0)}\\to ${MN(p1o, 0)}`) + '</td><td>' + money(d1) + '</td><td>' + money(d1 * m) + '</td></tr>' +
+          '<tr><td>Продана ' + M('P_2') + ': ' + M(`${MN(p2i, 0)}\\to ${MN(p2o, 0)}`) + '</td><td>' + money(d2) + '</td><td>' + money(d2 * m) + '</td></tr>' +
           '<tr><td>До расходов</td><td>' + money(pts) + '</td><td>' + money(gross) + '</td></tr>' +
           '<tr><td>Расходы</td><td></td><td>' + money(-c) + '</td></tr></table>' +
           '<p style="margin:10px 0 4px">Итог: <span class="big">' + money(net) + ' ₽</span></p>' +

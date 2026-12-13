@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Обозначения двух ног в первых примерах</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320,1536].flatMap(width => ['intro/3','zscore/1','zscore/2'].map(route => ({width,route})));
+const tex = el => [...el.querySelectorAll('annotation')].map(x=>x.textContent);
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status='pass'; result.textContent='OK: обозначения ног и расчёт'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d=frame.contentDocument,w=frame.contentWindow,U=w.UI;
+      await d.fonts.ready;
+      const set=(id,val)=>{const el=d.querySelector(id); el.value=String(val); el.dispatchEvent(new w.Event('input',{bubbles:true}));};
+      for(const theme of ['claude','classic']) {
+        d.querySelector('[data-theme-val="'+theme+'"]').click(); await d.fonts.ready;
+        if(item.route==='intro/3') {
+          const check=(p1i,p2i,p1o,p2o,m,c,shift)=>{
+            const out=d.querySelector('#res'), t=tex(out);
+            const f1=`${w.MN(p1i,0)}\\to ${w.MN(p1o+shift,0)}`, f2=`${w.MN(p2i,0)}\\to ${w.MN(p2o+shift,0)}`;
+            if(!t.includes(f1)||!t.includes(f2)) throw Error('неверные формулы цен при входе и выходе');
+            const points=p1o+shift-p1i-(p2o+shift-p2i), net=points*m-c;
+            if(!out.querySelector('.big').textContent.includes(U.sgn(net,0))) throw Error('итог сделки расходится с расчётом');
+          };
+          for(const [id,val] of Object.entries({p1i:1000,p2i:1002,p1o:1008,p2o:1000,m:7,c:3,shift:-25})) set('#'+id,val);
+          check(1000,1002,1008,1000,7,3,-25);
+          for(const [id,val] of Object.entries({p1i:-1000,p2i:0,p1o:-990,p2o:5,m:10,c:20,shift:0})) set('#'+id,val);
+          check(-1000,0,-990,5,10,20,0);
+        } else if(item.route==='zscore/1') {
+          const a=tex(d.querySelector('#screen .text'));
+          if(!a.includes('A')||!a.includes('B')) throw Error('нет обозначений инструментов в тексте');
+          d.querySelector('#newdata').click();
+          const facts=d.querySelector('#facts'), b=w.App.data().b;
+          if(!tex(facts).includes('P_2')||!facts.textContent.includes(U.fmt(Math.max(...b)-Math.min(...b),0))) throw Error('обозначение или диапазон второй цены не пересчитаны');
+        } else {
+          const a=tex(d.querySelector('#screen .text'));
+          if(a.filter(x=>x==='A').length<5||a.filter(x=>x==='B').length<4||!a.includes('+10')||!a.includes('+1')||!a.includes('-1')) throw Error('нет обозначений ног или направления в пояснении');
+          for(const [id,val] of Object.entries({dir:-1,ain:1050,bin:1000,aout:1040,bout:1010,shift:30})) set('#'+id,val);
+          const out=d.querySelector('#res'),t=tex(out);
+          if(!t.includes('A')||!t.includes('B')||!t.includes('-1\\cdot(30{,}0-50{,}0)=+20{,}0')||!out.querySelector('.big').textContent.includes(U.sgn(20,1))) throw Error('состав результата после изменения позиции не совпал');
+        }
+        if(d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==item.width||d.documentElement.scrollWidth>w.innerWidth||(item.width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch(e) { result.dataset.status='fail'; result.textContent='FAIL: '+item.route+' '+item.width+' '+e.message; }
+  });
+  frame.src='../index.html#'+item.route; document.body.appendChild(frame);
+}
+next();
+</script>
