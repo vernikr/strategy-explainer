@@ -50,4 +50,5 @@ jobs:
           node test/trades-interaction.js
           node test/exit-wording.js
           node test/robust-interaction.js
+          node test/robust-compare.js
           node test/notation-interaction.js

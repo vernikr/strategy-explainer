@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия сравнения робастного z-score</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) { result.dataset.status = 'pass'; result.textContent = 'OK: сравнение робастного z-score'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = 'Сравнение робастного z-score, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      const set = (key, value) => {
+        const slider = d.querySelector('#ctl input[data-k="' + key + '"]');
+        slider.value = value;
+        slider.dispatchEvent(new w.Event('input', { bubbles: true }));
+      };
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        d.querySelector('#tabs button[data-i="2"]').click();
+        set('n', '40'); set('entryZ', '1.5');
+        const read = [...d.querySelectorAll('#read annotation')].map((e) => e.textContent);
+        const table = [...d.querySelectorAll('#tab annotation')].map((e) => e.textContent);
+        if (d.documentElement.dataset.theme !== theme || !d.querySelector('#tabs button[data-i="2"]').classList.contains('on') || !read.includes('W=40') || !read.includes('1{,}50\\sigma') || read.filter((v) => v === '\\sigma').length < 2 || table.filter((v) => v === '\\sigma').length !== 2 || !table.some((v) => v.includes('1{,}50'))) throw Error('формулы сравнения не обновились');
+        if (/NaN|undefined|Infinity/.test(d.querySelector('#read').textContent) || d.querySelector('.katex-error,.katex-missing')) throw Error('ошибка при расчёте или отрисовке');
+        if (w.innerWidth !== width || d.documentElement.scrollWidth > w.innerWidth || (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('горизонтальное переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + e.message; }
+  });
+  frame.src = '../index.html#robust/5';
+  document.body.appendChild(frame);
+}
+next();
+</script>
