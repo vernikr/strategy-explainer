@@ -158,7 +158,7 @@
         const plainMean = x.reduce((a, b) => a + b, 0) / x.length;
         const plainSd = Math.sqrt(x.reduce((a, b) => a + (b - plainMean) * (b - plainMean), 0) / x.length);
         const f = (v, d) => U.fmt(v, d === undefined ? 3 : d);
-        const g = (v, d) => f(v, d).replace(',', '{,}');
+        const g = (v, d) => MN(v, d === undefined ? 3 : d);
         el.querySelector('#calc').innerHTML =
           '<p style="margin:12px 0 4px">' + M(`\\alpha=\\frac{2}{${n}+1}=\\mathbf{${g(ex.alpha)}}`) + '; множитель убывания ' + M(`1-\\alpha=\\mathbf{${g(1 - ex.alpha)}}`) + '</p>' +
           '<table class="t"><tr><th>Дней назад ' + M('k') + '</th><th>Спред ' + M('x_k') + '</th><th>Вес ' + M('w_k') + '</th><th>' + M('w_k x_k') + '</th><th>' + M('x_k-\\mu') + '</th><th>' + M('w_k(x_k-\\mu)^2') + '</th></tr>' +

@@ -20,6 +20,16 @@ const ctx = vm.createContext({ window: win });
 ['js/screens-notation.js', 'js/math.js', 'js/glossary.js'].forEach((f) => vm.runInContext(read(f), ctx, { filename: f }));
 const ROWS = win.NOTATION_ROWS;
 const GLOSSARY = win.GLOSSARY || {};
+// Подстановка сгруппированных чисел: запятая разрядного \\, не должна
+// подменяться вместо десятичной запятой (регрессия на zscore/8).
+win.UI = { fmt: (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d }) };
+[['1809,04', 1809.04, 2, '1\\,809{,}04'], ['-1809,04', -1809.04, 2, '-1\\,809{,}04'], ['миллион', 1234567, 0, '1\\,234\\,567']].forEach(([label, n, d, expected]) => {
+  const actual = win.MN(n, d);
+  if (actual !== expected) fail('MN(' + label + '): ' + actual + ' вместо ' + expected);
+  try { win.katex.renderToString('x=' + actual, { throwOnError: true }); } catch (e) { fail('MN(' + label + ') не разбирается KaTeX: ' + e.message); }
+});
+if (win.MN(-1809.04, 2, true) !== '(-1\\,809{,}04)') fail('MN: скобки отрицательного числа');
+if (win.MN(1809.04, 2, 'sign') !== '+1\\,809{,}04') fail('MN: знак положительного числа');
 const REG = new Map();
 ROWS.forEach((r) => (r[1] || []).forEach((k) => { if (REG.has(k)) fail('реестр: ключ «' + k + '» описан дважды (' + REG.get(k)[0] + ' и ' + r[0] + ')'); REG.set(k, r); }));
 

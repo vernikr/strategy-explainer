@@ -155,7 +155,7 @@
      MN(v, d) — число; MN(v, d, true) — отрицательное в скобках: a-(-2{,}5); MN(v, d, 'sign') — с «+» у положительного. */
   function MN(v, d, paren) {
     if (v === null || v === undefined || Number.isNaN(v)) return '\\mathrm{n/a}';
-    const s = String(window.UI.fmt(v, d)).replace(/[\s\u00a0\u202f]+/g, '\\,').replace(',', '{,}').replace('\u2212', '-');
+    const s = String(window.UI.fmt(v, d)).replace(',', '{,}').replace(/[\s\u00a0\u202f]+/g, '\\,').replace('\u2212', '-');
     if (paren === 'sign') return (v > 0 ? '+' : '') + s;
     return paren && v < 0 ? '(' + s + ')' : s;
   }
