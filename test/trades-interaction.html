@@ -23,7 +23,7 @@ function next() {
       const app = w.App;
       const unavailable = d.createElement('div');
       unavailable.innerHTML = app.decisionText(0, { z: [null] }, {}).html;
-      if (!unavailable.textContent.includes('решение не принимается') || unavailable.querySelector('annotation')?.textContent !== '\\sigma=0') throw Error('не объяснён неопределённый z');
+      if (!unavailable.textContent.includes('решение не принимается') || unavailable.querySelector('annotation')?.textContent !== '\\sigma\\le 10^{-9}') throw Error('не объяснён неопределённый z');
       function checkTrade(index) {
         if (index < 0) throw Error('нет сделки нужного типа');
         const t = app.backtest().trades[index];
