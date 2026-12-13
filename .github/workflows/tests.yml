@@ -56,6 +56,7 @@ jobs:
           node test/trades-interaction.js
           node test/exit-wording.js
           node test/robust-interaction.js
+          node test/robust-threshold.js
           node test/robust-compare.js
           node test/robust-mad.js
           node test/weighted-robust-examples.js

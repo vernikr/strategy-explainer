@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Порог входа в опыте с выбросом</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result'), widths=[320,1536];
+function next() {
+  const width=widths.shift();
+  if(!width) { result.dataset.status='pass'; result.textContent='OK: порог входа'; return; }
+  const frame=document.createElement('iframe'); frame.title='Робастный пример, '+width; frame.style.cssText='width:'+width+'px;height:900px;border:0';
+  frame.addEventListener('load', async ()=>{
+    try {
+      const d=frame.contentDocument,w=frame.contentWindow,A=w.App,E=w.Engine;
+      await d.fonts.ready;
+      const set=(el,value)=>{el.value=String(value);el.dispatchEvent(new w.Event('input',{bubbles:true}));};
+      for(const theme of ['claude','classic']) {
+        d.querySelector('[data-theme-val="'+theme+'"]').click(); await d.fonts.ready;
+        A.state.seed=1; A.state.params.entryZ=2;
+        set(d.querySelector('#ctl input[data-k="n"]'),60);
+        const slider=d.querySelector('#spk'), read=d.querySelector('#read');
+        function check(size,above) {
+          set(slider,size);
+          const series=A.data().spread.slice();series[140]+=size;
+          const z=E.robust(series,60).z[140];
+          if(z===null||(Math.abs(z)>=A.state.params.entryZ)!==above)throw Error('неверный контрольный набор');
+          if(![...read.querySelectorAll('annotation')].some(e=>e.textContent==='\\lvert z\\rvert\\ge 2{,}00'))throw Error('порог не указан');
+          if(!read.textContent.includes('неокруглённому')||read.textContent.includes('откроет сделку'))throw Error('обещание сделки или неточная оговорка');
+          if(above&&(!read.textContent.includes('порог достигнут')||!read.textContent.includes('состояние позиции')||!read.textContent.includes('задержки')))throw Error('нет условий входа');
+          if(!above&&(!read.textContent.includes('порог не достигнут')||!read.textContent.includes('сигнала входа нет')))throw Error('сигнал при недостигнутом пороге');
+          return E.backtest(series,A.btParams({mode:'robust'}));
+        }
+        const low=check(5,false);
+        if(low.signal[140]!==null||low.pos[140]!==0)throw Error('контрольный бэктест имеет сигнал или позицию');
+        check(80,true);
+        if(d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==width||d.documentElement.scrollWidth>w.innerWidth||(width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth))throw Error('тема, формула или переполнение');
+      }
+      frame.remove();next();
+    } catch(e) {result.dataset.status='fail';result.textContent='FAIL: '+width+' '+e.message;}
+  });
+  frame.src='../index.html#robust/1';document.body.appendChild(frame);
+}
+next();
+</script>
