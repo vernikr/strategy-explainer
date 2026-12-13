@@ -207,7 +207,7 @@
         <div class="viz"><h4>Ручной пример: считаем MAD</h4><p class="cap">Семь чисел, последнее — выброс. Меняйте любые.</p>
           <div class="calc-grid" style="grid-template-columns:repeat(7,1fr)">${mad.x.map((v, i) => '<div><label>Число ' + (i + 1) + '</label><input type="number" data-i="' + i + '" value="' + v + '" step="1"></div>').join('')}</div>
           <div id="calc"></div></div>
-        <div class="viz"><h4>Проверим множитель опытом</h4><p class="cap">Компьютер генерирует случайные числа в форме колокола (σ = 1) и сравнивает MAD с σ.</p>
+        <div class="viz"><h4>Проверим множитель опытом</h4><p class="cap">Компьютер генерирует случайные числа в форме колокола (${M('\\sigma=1')}) и сравнивает MAD с σ.</p>
           <div class="ctl"><label><span>Размер выборки</span><b id="szv"></b></label><input type="range" id="sz" min="0" max="${SIZES.length - 1}" step="1"><div class="hint">Чем больше чисел, тем ближе результат к «теории».</div></div>
           <div class="ctl"><label><span>Доля выбросов в выборке, %</span><b id="bdv"></b></label><input type="range" id="bd" min="0" max="30" step="1"><div class="hint">Выбросы — числа, удалённые от центра на 10 σ.</div></div>
           <div class="btns"><button class="b" id="again">Сгенерировать заново</button></div>
