@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия робастного z-score</title>
+<output id="result">Ожидание экрана</output>
+<iframe id="app" title="Робастный z-score на узком экране" style="width:320px;height:900px;border:0"></iframe>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const frame = document.getElementById('app');
+frame.addEventListener('load', async () => {
+  try {
+    const d = frame.contentDocument, w = frame.contentWindow;
+    await d.fonts.ready;
+    if (w.innerWidth !== 320) throw Error('неверная ширина');
+    const slider = d.querySelector('#spk'), read = d.querySelector('#read');
+    function setSize(n) {
+      slider.value = n;
+      slider.dispatchEvent(new w.Event('input', { bubbles: true }));
+      if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка KaTeX');
+      if (d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('страница шире окна');
+      return [...read.querySelectorAll('annotation')].map((e) => e.textContent);
+    }
+    for (const theme of ['claude', 'classic']) {
+      d.querySelector('[data-theme-val="' + theme + '"]').click();
+      if (d.documentElement.dataset.theme !== theme) throw Error('тема не переключилась');
+      setSize(0);
+      if (!read.textContent.includes('больше нуля')) throw Error('не обработан нулевой выброс');
+      const first = setSize(40), second = setSize(80);
+      if (first.filter((s) => s.startsWith('z=')).length !== 2 || second.filter((s) => s.startsWith('z=')).length !== 2 || first.join() === second.join()) throw Error('z не пересчитан при изменении выброса');
+    }
+    // У постоянного ряда с одним выбросом MAD равен нулю и робастный z не определён.
+    w.App.data().spread.fill(50);
+    setSize(80);
+    if (!read.textContent.includes('не определён') || read.textContent.includes('n/a')) throw Error('нулевой MAD не обработан');
+    result.dataset.status = 'pass';
+    result.textContent = 'OK: выброс, пересчёт формул и нулевой MAD';
+  } catch (e) {
+    result.dataset.status = 'fail';
+    result.textContent = 'FAIL: ' + e.message;
+  }
+});
+frame.src = '../index.html#robust/1';
+</script>
