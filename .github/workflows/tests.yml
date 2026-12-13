@@ -24,3 +24,19 @@ jobs:
       # Без CHROME smoke проверяет только исходники, браузерная часть запускается отдельно.
       - run: node test/smoke.js
       - run: node test/registry.js
+
+  browser-regression:
+    name: EWMA — интерактивная и мобильная регрессия
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Проверить ввод и вёрстку в Chrome
+        shell: bash
+        run: |
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME"
+          export CHROME CHROME_FLAGS="--headless=new --no-sandbox --disable-dev-shm-usage"
+          node test/ewma-interaction.js
