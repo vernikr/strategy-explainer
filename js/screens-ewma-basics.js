@@ -158,16 +158,15 @@
         const plainMean = x.reduce((a, b) => a + b, 0) / x.length;
         const plainSd = Math.sqrt(x.reduce((a, b) => a + (b - plainMean) * (b - plainMean), 0) / x.length);
         const f = (v, d) => U.fmt(v, d === undefined ? 3 : d);
-        const g = (v, d) => MN(v, d === undefined ? 3 : d);
         el.querySelector('#calc').innerHTML =
-          '<p style="margin:12px 0 4px">' + M(`\\alpha=\\frac{2}{${n}+1}=\\mathbf{${g(ex.alpha)}}`) + '; множитель убывания ' + M(`1-\\alpha=\\mathbf{${g(1 - ex.alpha)}}`) + '</p>' +
+          '<p style="margin:12px 0 4px">' + M(`\\alpha=\\frac{2}{${MN(n, 0)}+1}=\\mathbf{${MN(ex.alpha, 3)}}`) + '; множитель убывания ' + M(`1-\\alpha=\\mathbf{${MN(1 - ex.alpha, 3)}}`) + '</p>' +
           '<table class="t"><tr><th>Дней назад ' + M('k') + '</th><th>Спред ' + M('x_k') + '</th><th>Вес ' + M('w_k') + '</th><th>' + M('w_k x_k') + '</th><th>' + M('x_k-\\mu') + '</th><th>' + M('w_k(x_k-\\mu)^2') + '</th></tr>' +
           ex.rows.map((r) => '<tr' + (r.k === 0 ? ' class="sel"' : '') + '><td>' + r.k + '</td><td>' + f(r.value, 1) + '</td><td>' + f(r.w) + '</td><td>' + f(r.wx) + '</td><td>' + U.sgn(r.dev, 3) + '</td><td>' + f(r.wsq) + '</td></tr>').join('') +
           '<tr><td><b>Σ</b></td><td></td><td><b>' + f(ex.W) + '</b></td><td><b>' + f(ex.Wx) + '</b></td><td></td><td><b>' + f(ex.Wsq) + '</b></td></tr></table>' +
           '<div class="calc-steps" style="margin-top:8px">' +
-          step(1, 'Среднее', M(`\\displaystyle \\mu=\\frac{\\sum w x}{w_\\Sigma}=\\frac{${g(ex.Wx)}}{${g(ex.W)}}=${g(ex.mean)}`)) +
-          step(2, 'Дисперсия и σ', M(`\\displaystyle \\sigma^2=\\frac{${g(ex.Wsq)}}{${g(ex.W)}}=${g(ex.variance)};\\ \\sigma=\\sqrt{${g(ex.variance)}}=${g(ex.std)}`)) +
-          step(3, 'Z-score сегодняшнего дня', ex.z === null ? M('\\sigma\\le 10^{-9}') + ': z не определён, разброс равен нулю или слишком мал для деления.' : M(`\\displaystyle z=\\frac{${g(x[t], 1)}-${MN(ex.mean, 3, true)}}{${g(ex.std)}}=${g(ex.z)}`)) + '</div>' +
+          step(1, 'Среднее', M(`\\displaystyle \\mu=\\frac{\\sum w x}{w_\\Sigma}=\\frac{${MN(ex.Wx, 3)}}{${MN(ex.W, 3)}}=${MN(ex.mean, 3)}`)) +
+          step(2, 'Дисперсия и σ', M(`\\displaystyle \\sigma^2=\\frac{${MN(ex.Wsq, 3)}}{${MN(ex.W, 3)}}=${MN(ex.variance, 3)};\\ \\sigma=\\sqrt{${MN(ex.variance, 3)}}=${MN(ex.std, 3)}`)) +
+          step(3, 'Z-score сегодняшнего дня', ex.z === null ? M('\\sigma\\le 10^{-9}') + ': z не определён, разброс равен нулю или слишком мал для деления.' : M(`\\displaystyle z=\\frac{${MN(x[t], 1)}-${MN(ex.mean, 3, true)}}{${MN(ex.std, 3)}}=${MN(ex.z, 3)}`)) + '</div>' +
           '<div class="note">Для сравнения, простое среднее этих четырёх дней — ' + f(plainMean) + ', σ — ' + f(plainSd) + (plainSd > 1e-9 ? ', z — ' + f((x[t] - plainMean) / plainSd) : ', z не определён при нулевом или слишком малом разбросе') + '. EWMA «ближе» к недавним дням, поэтому её среднее смещено в сторону свежих значений.</div>';
         const d = A.data().spread, e = E.ewma(d, A.state.params.n);
         const band = (k) => e.mean.map((m, i) => (m === null ? null : m + k * e.std[i]));

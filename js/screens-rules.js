@@ -191,7 +191,7 @@
     if (ex && p.delay === 1 && ex.type) h += '<p>С утра исполнена вчерашняя команда: <b>' + (ex.type === 'open' ? 'открыта позиция' : 'позиция закрыта') + '</b> по сегодняшнему спреду.</p>';
     if (sig && sig.type === 'open') {
       const up = sig.dir === 1;
-      h += '<p>' + M(`z=${MN(z)}${up ? '\\le -' : '\\ge +'}${MN(p.entryZ)}`) + ' (порог входа) → спред ' + (up ? 'необычно низок' : 'необычно высок') + '.</p><p><b>Решение: открыть ' + dirName(sig.dir) + '</b> (' + dirLegs(sig.dir) + ').' + (p.delay === 1 ? ' Сделка пройдёт завтра.' : ' Исполняем по сегодняшнему спреду.') + '</p>';
+      h += '<p>' + (up ? M(`z=${MN(z)}\\le -${MN(p.entryZ)}`) : M(`z=${MN(z)}\\ge +${MN(p.entryZ)}`)) + ' (порог входа) → спред ' + (up ? 'необычно низок' : 'необычно высок') + '.</p><p><b>Решение: открыть ' + dirName(sig.dir) + '</b> (' + dirLegs(sig.dir) + ').' + (p.delay === 1 ? ' Сделка пройдёт завтра.' : ' Исполняем по сегодняшнему спреду.') + '</p>';
       return { cls: 'open', html: h };
     }
     if (sig && sig.type === 'close') {
@@ -256,10 +256,10 @@
         const ex = E.explainBar(d.spread, p.n, t);
         const dec = decisionText(t, b, p);
         el.querySelector('#steps').innerHTML =
-          row(1, 'Берём окно', 'Последние ' + M(`W=${p.n}`) + ' значений спреда: дни с ' + (t - p.n + 2) + ' по ' + (t + 1) + '. Они в таблице справа.') +
-          row(2, 'Среднее', 'Складываем все значения и делим на W.', M(`\\sum_{i=0}^{W-1}S_{t-i}=${MN(ex.sum)}`) + ';  ' + M(`\\mu=\\frac{${MN(ex.sum)}}{${p.n}}=${MN(ex.mean, 3)}`)) +
+          row(1, 'Берём окно', 'Последние ' + M(`W=${MN(p.n, 0)}`) + ' значений спреда: дни с ' + (t - p.n + 2) + ' по ' + (t + 1) + '. Они в таблице справа.') +
+          row(2, 'Среднее', 'Складываем все значения и делим на W.', M(`\\sum_{i=0}^{W-1}S_{t-i}=${MN(ex.sum)}`) + ';  ' + M(`\\mu=\\frac{${MN(ex.sum)}}{${MN(p.n, 0)}}=${MN(ex.mean, 3)}`)) +
           row(3, 'Отклонения и квадраты', 'У каждого дня: значение − среднее, затем в квадрат (столбцы таблицы справа). Складываем квадраты.', M(`\\sum_{i=0}^{W-1}(S_{t-i}-\\mu)^2=${MN(ex.sumSq, 2)}`)) +
-          row(4, 'Дисперсия и σ', 'Делим сумму квадратов на W, затем извлекаем корень.', M(`\\sigma^2=\\frac{${MN(ex.sumSq, 2)}}{${p.n}}=${MN(ex.variance, 3)}`) + ';  ' + M(`\\sigma=\\sqrt{${MN(ex.variance, 3)}}=${MN(ex.std, 3)}`)) +
+          row(4, 'Дисперсия и σ', 'Делим сумму квадратов на W, затем извлекаем корень.', M(`\\sigma^2=\\frac{${MN(ex.sumSq, 2)}}{${MN(p.n, 0)}}=${MN(ex.variance, 3)}`) + ';  ' + M(`\\sigma=\\sqrt{${MN(ex.variance, 3)}}=${MN(ex.std, 3)}`)) +
           row(5, 'Z-score', 'Берём сегодняшний спред, вычитаем среднее, делим на σ.', M(`z=\\frac{${MN(ex.value)}-${MN(ex.mean, 3, true)}}{${MN(ex.std, 3)}}=${MN(ex.z, 3)}`)) +
           '<div class="row"><div class="n">6</div><div><b>Решение</b><div class="decision ' + dec.cls + '">' + dec.html + '</div></div></div>';
         const band = (k) => b.mean.map((m, i) => (m === null ? null : m + k * b.std[i]));
