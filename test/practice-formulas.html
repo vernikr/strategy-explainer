@@ -33,6 +33,7 @@ function next() {
         if (number === '6') {
           const rules = [...d.querySelectorAll('.text ol li')];
           if (rules.length !== 5 || annotations(rules[2])[0] !== 'z' || annotations(rules[3])[0] !== 'z') throw Error('потеряны обозначения в правилах выхода');
+          for (const rule of rules.slice(0,2)) if (!annotations(rule).includes('A') || !annotations(rule).includes('B')) throw Error('нет обозначений ног в правилах входа');
           for (const reason of ['target', 'stop']) {
             const b = { z: [1.2], pos: [1], signal: [{ type: 'close', reason }], executed: [null] };
             const decision = A.decisionText(0, b, { delay: 0, exitZ: 0.5, stopZ: 3.5 });

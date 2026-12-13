@@ -27,6 +27,10 @@
 | EWMA: сценарий смены уровня | [320](ewma-8-practice-320.jpg) | [1536](ewma-8-practice-1536.jpg) |
 | Робастный z-score: пошаговый расчёт, день 200 | [320](robust-7-practice-320.jpg) | [1536](robust-7-practice-1536.jpg) |
 | Робастный z-score: сценарий смены уровня | [320](robust-8-practice-320.jpg) | [1536](robust-8-practice-1536.jpg) |
+| Z-score: ноги в правилах и выбранной сделке | [320](zscore-5-legs-inline-320.jpg) | [1536](zscore-5-legs-inline-1536.jpg) |
+| Z-score: цены входа и выхода в журнале | [320](zscore-7-legs-inline-320.jpg) | [1536](zscore-7-legs-inline-1536.jpg) |
+| EWMA: ноги в правилах | [320](ewma-6-legs-inline-320.jpg) | [1536](ewma-6-legs-inline-1536.jpg) |
+| Робастный z-score: ноги в правилах | [320](robust-6-legs-inline-320.jpg) | [1536](robust-6-legs-inline-1536.jpg) |
 | Z-score: правила входа и выхода | [320](zscore-5-inline-320.jpg) | [1536](zscore-5-inline-1536.jpg) |
 | Z-score: карта чувствительности | [320](zscore-6-inline-320.jpg) | [1536](zscore-6-inline-1536.jpg) |
 | Z-score: пошаговый расчёт, день 200 | [320](zscore-8-inline-320.jpg) | [1536](zscore-8-inline-1536.jpg) |

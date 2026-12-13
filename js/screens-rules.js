@@ -6,7 +6,7 @@
   const Z = window.ZSCREENS;
   const col = (x, d) => '<span class="' + (x >= 0 ? 'pos' : 'neg') + '">' + U.sgn(x, d === undefined ? 1 : d) + '</span>';
   const dirName = (d) => (d === 1 ? 'лонг спреда' : 'шорт спреда');
-  const dirLegs = (d) => (d === 1 ? 'купили A, продали B' : 'продали A, купили B');
+  const dirLegs = (d) => (d === 1 ? 'купили ' + M('A') + ', продали ' + M('B') : 'продали ' + M('A') + ', купили ' + M('B'));
 
   function zLines(p) {
     const L = [];
@@ -27,8 +27,8 @@
     lead: 'Вся стратегия — это несколько простых «если — то», которые применяются к z-score каждый день. Никаких прогнозов и интуиции.',
     text: () => `
       <h3>1. Вход по ${T('signal', 'сигналу')}</h3>
-      <p><span class="pill stop">шорт спреда</span> На закрытии каждого дня (${T('bar', 'бара')}) сверяем ${M('z')} с ${T('threshold', 'границей')}: если ${M('z\\ge z_{\\text{entry}}')} (${T('entry_threshold', 'порог входа')}), спред необычно высок — продаём A, покупаем B и ждём снижения.</p>
-      <p><span class="pill go">лонг спреда</span> Если ${M('z\\le -z_{\\text{entry}}')}: спред необычно низок. Покупаем A, продаём B и ждём, что спред поднимется.</p>
+      <p><span class="pill stop">шорт спреда</span> На закрытии каждого дня (${T('bar', 'бара')}) сверяем ${M('z')} с ${T('threshold', 'границей')}: если ${M('z\\ge z_{\\text{entry}}')} (${T('entry_threshold', 'порог входа')}), спред необычно высок — продаём ${M('A')}, покупаем ${M('B')} и ждём снижения.</p>
+      <p><span class="pill go">лонг спреда</span> Если ${M('z\\le -z_{\\text{entry}}')}: спред необычно низок. Покупаем ${M('A')}, продаём ${M('B')} и ждём, что спред поднимется.</p>
       <h3>2. Выход по цели (возврат к норме окна)</h3>
       <p>Сделка открыта, и ${M('z')} вернулся к ${T('exit_threshold', 'порогу выхода')}: закрываем обе ноги и фиксируем результат. При пороге 0 ждём возврата к текущему среднему окна, при 0,5 выходим немного раньше. <b>Важный нюанс:</b> «выход по цели ${M('z')}» не гарантирует плюс. Если спред застрял далеко от точки входа, само скользящее среднее за пол-окна подтянется к новой цене — ${M('z')} вернётся к нулю, а сделка закроется в минус.</p>
       <h3>3. Стоп-лосс (и ловушка «резиновой сигмы»)</h3>
@@ -167,7 +167,7 @@
         const rub = m.total * lots * pv;
         el.querySelector('#money').innerHTML = 'Итог: <span class="' + (m.total >= 0 ? 'pos' : 'neg') + '">' + M(`${MN(m.total, 1, 'sign')}`) + '</span> пунктов ' + M(`\\cdot ${MN(lots, lotsDigits)}`) + ' контр. ' + M(`\\cdot ${MN(pv, 2)}`) + ' ₽ ' + M('=') + ' <span class="big ' + (rub >= 0 ? 'pos' : 'neg') + '">' + M(`${MN(rub, 0, 'sign')}`) + ' ₽</span>';
         el.querySelector('#tbl').innerHTML = '<tr><th>№</th><th>Позиция</th><th>Вход, день</th><th>Выход, день</th><th>Спред</th><th>Валовый</th><th>Издер.</th><th>Чистый</th><th>Выход по</th></tr>' +
-          b.trades.map((t, k) => '<tr class="click ' + (k === A.state.trade ? 'sel' : '') + '" data-k="' + k + '"><td>' + (k + 1) + '</td><td>' + dirName(t.dir) + '</td><td>' + (t.entryIdx + 1) + '</td><td>' + (t.exitIdx + 1) + '</td><td>' + U.fmt(t.entryS, 1) + ' → ' + U.fmt(t.exitS, 1) + '</td><td>' + col(t.gross) + '</td><td>' + U.fmt(-t.cost) + '</td><td>' + col(t.net) + '</td><td>' + ({ target: 'цели', stop: 'стопу', time: 'времени', end: 'концу данных' })[t.reason] + '</td></tr>').join('');
+          b.trades.map((t, k) => '<tr class="click ' + (k === A.state.trade ? 'sel' : '') + '" data-k="' + k + '"><td>' + (k + 1) + '</td><td>' + dirName(t.dir) + '</td><td>' + (t.entryIdx + 1) + '</td><td>' + (t.exitIdx + 1) + '</td><td>' + M(`${MN(t.entryS, 1)}\\to ${MN(t.exitS, 1)}`) + '</td><td>' + col(t.gross) + '</td><td>' + U.fmt(-t.cost) + '</td><td>' + col(t.net) + '</td><td>' + ({ target: 'цели', stop: 'стопу', time: 'времени', end: 'концу данных' })[t.reason] + '</td></tr>').join('');
         const t = b.trades[A.state.trade];
         if (!t) { el.querySelector('#detail').textContent = 'При таких настройках сделок нет.'; zoom.render({ n: d.spread.length, series: [{ data: d.spread, color: C.spread }] }); return; }
         const x0 = Math.max(0, t.entryIdx - 15), x1 = Math.min(d.spread.length - 1, t.exitIdx + 15);

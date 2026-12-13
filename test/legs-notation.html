@@ -5,7 +5,7 @@
 <script>
 'use strict';
 const result = document.getElementById('result');
-const pending = [320,1536].flatMap(width => ['intro/3','zscore/1','zscore/2'].map(route => ({width,route})));
+const pending = [320,1536].flatMap(width => ['intro/3','zscore/1','zscore/2','zscore/5'].map(route => ({width,route})));
 const tex = el => [...el.querySelectorAll('annotation')].map(x=>x.textContent);
 function next() {
   const item = pending.shift();
@@ -38,6 +38,20 @@ function next() {
           d.querySelector('#newdata').click();
           const facts=d.querySelector('#facts'), b=w.App.data().b;
           if(!tex(facts).includes('P_2')||!facts.textContent.includes(U.fmt(Math.max(...b)-Math.min(...b),0))) throw Error('обозначение или диапазон второй цены не пересчитаны');
+        } else if(item.route==='zscore/5') {
+          const textTex=tex(d.querySelector('#screen .text'));
+          const first=w.App.backtest().trades[0], canvas=d.querySelector('#c2 canvas'), box=canvas.getBoundingClientRect();
+          if(!first) throw Error('нет сделки для проверки графика');
+          const left=item.width<=960 ? 38 : 56, right=item.width<=960 ? 8 : 14;
+          const x=box.left+left+(box.width-left-right)*((first.entryIdx+first.exitIdx)/2)/(w.App.data().spread.length-1);
+          canvas.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:x,clientY:box.top+30}));
+          const infoTex=tex(d.querySelector('#info'));
+          if(!textTex.includes('A')||!textTex.includes('B')||!infoTex.includes('A')||!infoTex.includes('B')) throw Error('нет обозначений ног: '+JSON.stringify({textTex,infoTex,info:d.querySelector('#info').textContent,first,x,width:box.width}));
+          for(const dir of [1,-1]) {
+            const box=d.createElement('div');
+            box.innerHTML=w.App.decisionText(0,{z:[dir===1?-2:2],pos:[0],signal:[{type:'open',dir}],executed:[null]},{entryZ:2,delay:0}).html;
+            if(!tex(box).includes('A')||!tex(box).includes('B')||!box.textContent.includes('Решение: открыть')) throw Error('нет обозначений ног в расшифровке решения');
+          }
         } else {
           const a=tex(d.querySelector('#screen .text'));
           if(a.filter(x=>x==='A').length<5||a.filter(x=>x==='B').length<4||!a.includes('+10')||!a.includes('+1')||!a.includes('-1')) throw Error('нет обозначений ног или направления в пояснении');

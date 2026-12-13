@@ -29,6 +29,8 @@ function next() {
         const t = app.backtest().trades[index];
         const row = d.querySelector('#tbl tr[data-k="' + index + '"]');
         if (!row) throw Error('нет строки выбранной сделки');
+        const rowTex = [...row.querySelectorAll('annotation')].map(e => e.textContent);
+        if (!rowTex.includes(`${w.MN(t.entryS,1)}\\to ${w.MN(t.exitS,1)}`)) throw Error('цены сделки в таблице не оформлены или расходятся с ядром');
         row.click();
         const detail = d.querySelector('#detail');
         const tex = [...detail.querySelectorAll('annotation')].map((e) => e.textContent);
