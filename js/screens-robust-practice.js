@@ -45,7 +45,7 @@
     lead: 'Формула z и правила сделок у обеих стратегий одинаковые. Отличаются два числа внутри формулы: центр и разброс. Посмотрим, к чему это приводит на разных данных.',
     text: () => `
       <h3>Что одинаково</h3>
-      <p>Спред, формула z = (спред − центр) ÷ разброс, пороги входа и выхода, стоп, издержки. Меняется только то, как считаются центр (среднее → ${T('median', 'медиана')}) и разброс (σ → 1,4826 × ${T('mad', 'MAD')}).</p>
+      <p>Спред, формула z (отклонение от центра в единицах разброса), пороги входа и выхода, стоп, издержки. Меняется только то, как считаются центр (среднее → ${T('median', 'медиана')}) и разброс (σ заменяется на ${M('1{,}4826\\cdot\\htmlClass{term}{\\htmlData{t=mad}{\\mathrm{MAD}}}')}). </p>
       <h3>Что видно на графиках</h3>
       <ul>
         <li><b>Центр.</b> Среднее вздрагивает от каждого выброса, а медиана почти не замечает его.</li>
@@ -103,7 +103,7 @@
         <li>z ушёл за стоп → закрыть с убытком;</li>
         <li>одна позиция за раз.</li>
       </ol>
-      <p>Подробности каждого правила — на <a href="#zscore/5" style="color:var(--accent)">экране «Правила» простого z-score</a>. Результат сделки считается так же: направление × (спред на выходе − спред на входе) − издержки.</p>
+      <p>Подробности каждого правила — на <a href="#zscore/5" style="color:var(--accent)">экране «Правила» простого z-score</a>. Результат сделки считается так же: ${M('\\mathrm{PnL}=\\mathrm{dir}\\cdot(S_{\\text{exit}}-S_{\\text{entry}})-C')}.</p>
       <h3>Что меняется</h3>
       <p>Меняются моменты, когда z пересекает пороги. Справа обе стратегии работают с <b>одними и теми же настройками</b> на одних и тех же данных.</p>
       <h3>Особенность: сделки на выбросах</h3>
@@ -191,14 +191,14 @@
         el.querySelector('#dayv').textContent = 'день ' + (t + 1) + ' из ' + n;
         const ex = E.explainRobust(d, p.n, t), mid = midIdx(p.n);
         const dec = A.decisionText(t, b, b.params);
-        const parity = p.n % 2 ? 'W = ' + p.n + ' нечётное: берём серединное число (номер ' + (mid[0] + 1) + ' по порядку).' : 'W = ' + p.n + ' чётное: берём среднее двух серединных (номера ' + (mid[0] + 1) + ' и ' + (mid[1] + 1) + ').';
+        const parity = p.n % 2 ? M(`W=${p.n}`) + ' нечётное: берём серединное число (номер ' + (mid[0] + 1) + ' по порядку).' : M(`W=${p.n}`) + ' чётное: берём среднее двух серединных (номера ' + (mid[0] + 1) + ' и ' + (mid[1] + 1) + ').';
         el.querySelector('#steps').innerHTML =
-          row(1, 'Берём окно', 'Последние W = ' + p.n + ' значений спреда: дни с ' + (t - p.n + 2) + ' по ' + (t + 1) + '.') +
-          row(2, 'Сортируем и находим медиану M', parity + ' Ряд по возрастанию — справа.', 'M = ' + g(ex.median)) +
-          row(3, 'Расстояния до медианы', 'Для каждого дня: |спред − M| (столбец d в таблице справа).') +
-          row(4, 'MAD', 'Сортируем расстояния и берём серединное так же, как в шаге 2.', 'MAD = ' + g(ex.mad)) +
-          row(5, 'Робастная σ', 'Умножаем MAD на поправочный множитель 1,4826.', 'σр = 1,4826 × ' + g(ex.mad) + ' = ' + g(ex.std)) +
-          row(6, 'Z-score', 'Сегодняшний спред минус медиана, делённый на σр.', ex.z === null ? 'MAD = 0: делить не на что, z не определён' : 'z = (' + g(ex.value, 2) + ' − ' + g(ex.median) + ') ÷ ' + g(ex.std) + ' = ' + g(ex.z)) +
+          row(1, 'Берём окно', 'Последние ' + M(`W=${p.n}`) + ' значений спреда: дни с ' + (t - p.n + 2) + ' по ' + (t + 1) + '.') +
+          row(2, 'Сортируем и находим медиану', parity + ' Ряд по возрастанию — справа.', M(`\\mathrm{med}=${MN(ex.median)}`)) +
+          row(3, 'Расстояния до медианы', 'Для каждого дня: ' + M('\\lvert x-\\mathrm{med}\\rvert') + ' (последний столбец таблицы справа).') +
+          row(4, 'MAD', 'Сортируем расстояния и берём серединное так же, как в шаге 2.', M(`\\mathrm{MAD}=${MN(ex.mad)}`)) +
+          row(5, 'Робастная σ', 'Умножаем MAD на поправочный множитель 1,4826.', M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std)}`)) +
+          row(6, 'Z-score', 'Сегодняшний спред минус медиана, делённый на робастную σ.', ex.z === null ? M('\\mathrm{MAD}=0') + ': делить не на что, z не определён' : M(`z=\\frac{${MN(ex.value, 2)}-${MN(ex.median, 3, true)}}{${MN(ex.std)}}=${MN(ex.z)}`)) +
           '<div class="row"><div class="n">7</div><div><b>Решение</b><div class="decision ' + dec.cls + '">' + dec.html + '</div></div></div>';
         const band = (k) => b.mean.map((m, i) => (m === null ? null : m + k * b.std[i]));
         c1.render({ n, series: [{ data: band(p.entryZ), color: SIM, width: 1, dash: [4, 4] }, { data: band(-p.entryZ), color: SIM, width: 1, dash: [4, 4] }, { data: b.mean, color: C.mean, width: 1.6 }, { data: d, color: C.spread }], spans: [{ i0: t - p.n + 1, i1: t, color: '#c9b6ff1c' }], cursor: t, markers: A.tradeMarkers(b, (i) => d[i]) });
@@ -206,7 +206,7 @@
         c2.render({ n, series: [{ data: b.z, color: C.z }], hlines: A.zLines(p), cursor: t, markers: A.tradeMarkers(b, (i) => b.z[i]), yMin: -lim, yMax: lim });
         el.querySelector('#s1').innerHTML = ex.sorted.map((v, i) => chip(v, { mid: mid.indexOf(i) >= 0 })).join('');
         el.querySelector('#s2').innerHTML = ex.absSorted.map((v, i) => chip(v, { mid: mid.indexOf(i) >= 0 })).join('');
-        el.querySelector('#win').innerHTML = '<tr><th>День</th><th>Спред x</th><th>x − M</th><th>d = |x − M|</th></tr>' +
+        el.querySelector('#win').innerHTML = '<tr><th>День</th><th>Спред x</th><th>' + M('x-\\mathrm{med}') + '</th><th>' + M('\\mathrm{dist}=\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
           ex.rows.map((r) => '<tr' + (r.idx === t ? ' class="sel"' : '') + '><td>' + (r.idx + 1) + '</td><td>' + g(r.value, 2) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + g(r.abs, 2) + '</td></tr>').join('');
       }
       draw();

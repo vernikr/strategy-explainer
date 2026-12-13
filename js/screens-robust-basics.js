@@ -25,13 +25,13 @@
       <h3>Что такое выброс</h3>
       <p>${T('spike', 'Выброс')} — единичное резкое значение, которое сильно выбивается из остальных. Причины бывают разные: на рынке случился редкий всплеск, прошла крупная сделка, брокер прислал неверную цену. Спред на мгновение подскочил и сразу вернулся.</p>
       <h3>Как выброс портит «линейку»</h3>
-      <p>Z-score — это отношение: (спред − ${T('mean', 'среднее')}) ÷ ${T('std', 'σ')}. И среднее, и σ считаются по всем дням окна, а значит, выброс участвует в расчёте наравне с обычными днями.</p>
+      <p>Z-score — это отношение ${M('z=\\frac{S_t-\\mu}{\\sigma}')}: в числителе спред минус ${T('mean', 'среднее')}, в знаменателе ${T('std', 'σ')}. И среднее, и σ считаются по всем дням окна, а значит, выброс участвует в расчёте наравне с обычными днями.</p>
       <ul>
         <li><b>Среднее сдвигается</b> в сторону выброса. Центр «обычного уровня» уезжает, хотя обычные дни никуда не ушли.</li>
         <li><b>σ раздувается</b>. Квадрат большого отклонения в расчёте σ перевешивает десятки маленьких. Пока выброс в окне (W дней), σ завышена, и любое нормальное отклонение выглядит скромнее, чем есть.</li>
       </ul>
       <h3>Парадокс: выброс «глушит» сам себя</h3>
-      <p>В день выброса простой z-score не показывает ничего выдающегося: выброс раздул σ, и деление на неё гасит результат. У простого окна из W дней z одного дня вообще не может превысить √(W − 1) (при W = 30 это 5,4), как бы далеко ни улетел спред. А следующие W дней стратегия «оглохшая»: завышенная σ скрывает настоящие сигналы.</p>
+      <p>В день выброса простой z-score не показывает ничего выдающегося: выброс раздул σ, и деление на неё гасит результат. У простого окна из W дней z одного дня вообще не может превысить ${M('\\sqrt{W-1}')} (при ${M('W=30')} это 5,4), как бы далеко ни улетел спред. А следующие W дней стратегия «оглохшая»: завышенная σ скрывает настоящие сигналы.</p>
       <h3>Идея робастного варианта</h3>
       <p>${T('robust', 'Робастность')} — устойчивость к выбросам. Вместо среднего берут ${T('median', 'медиану')}, вместо σ — ${T('mad', 'MAD')}, умноженную на поправочный множитель. Эти две величины почти не замечают единичного выброса. Подробности — на следующих экранах.</p>
       <div class="note warn"><b>Честная оговорка.</b> «Не замечает выбросов» — это не «всегда лучше». Робастная линейка стабильна, но у неё есть цена: она «дёрганее» на обычных данных, а в день выброса z получается огромным и стратегия на него реагирует. Хорошо это или плохо, зависит от природы выброса. Сравнение — на экранах 5 и 8.</div>
@@ -76,7 +76,7 @@
         read.innerHTML =
           '<b>День ' + (t0 + 1) + ': приходит выброс.</b> Среднее окна прыгнуло с ' + f(w.mean[t0 - 1]) + ' до ' + f(w.mean[t0]) + ' (на ' + f(Math.abs(w.mean[t0] - w.mean[t0 - 1])) + '), медиана — с ' + f(r.mean[t0 - 1]) + ' до ' + f(r.mean[t0]) + ' (на ' + f(Math.abs(r.mean[t0] - r.mean[t0 - 1])) + '). σ окна выросла с ' + f(w.std[t0 - 1]) + ' до ' + f(w.std[t0]) + ', робастная σ — с ' + f(r.std[t0 - 1]) + ' до ' + f(r.std[t0]) + '.' +
           '<br><b>Через ' + (mid - t0) + ' дн. выброс всё ещё в окне:</b> σ окна равна ' + f(w.std[mid]) + ', робастная — ' + f(r.std[mid]) + '. Без выброса было бы ' + f(wc.std[mid]) + ' и ' + f(E.robust(clean, n).std[mid]) + ' соответственно.' +
-          '<br><b>Оговорка про сам день выброса:</b> простой z = ' + f(w.z[t0]) + ' (потолок для W = ' + n + ' — √' + (n - 1) + ' = ' + f(Math.sqrt(n - 1)) + '), робастный z = ' + f(r.z[t0]) + '. Простое окно успокоило само себя; робастное — нет, и стратегия на таком z откроет сделку.';
+          '<br><b>Оговорка про сам день выброса:</b> простой z = ' + f(w.z[t0]) + ' (потолок для ' + M(`W=${n}`) + ' — ' + M(`\\sqrt{${n - 1}}=${MN(Math.sqrt(n - 1))}`) + '), робастный z = ' + f(r.z[t0]) + '. Простое окно успокоило само себя; робастное — нет, и стратегия на таком z откроет сделку.';
       }
       sp.addEventListener('input', () => { spikeState.size = parseFloat(sp.value); draw(); });
       A.controls(el.querySelector('#ctl'), [S.n], draw);
@@ -97,7 +97,7 @@
         <li>Выстроить числа по возрастанию (отсортировать).</li>
         <li>Взять то, что стоит ровно посередине.</li>
       </ol>
-      <p>Пример: 58, 61, 66, 70, 100 уже по возрастанию, посередине стоит 66 — это ${T('median', 'медиана')}. Среднее же равно (58 + 61 + 66 + 70 + 100) ÷ 5 = 71,0: оно выше медианы на 5 пунктов, хотя четыре числа из пяти лежат в диапазоне 58–70, а выше среднего оказалось только одно.</p>
+      <p>Пример: 58, 61, 66, 70, 100 уже по возрастанию, посередине стоит 66 — это ${T('median', 'медиана')}. Среднее же равно ${M('\\frac{58+61+66+70+100}{5}=71{,}0')}: оно выше медианы на 5 пунктов, хотя четыре числа из пяти лежат в диапазоне 58–70, а выше среднего оказалось только одно.</p>
       <h3>Если чисел чётное количество</h3>
       <p>«Посередине» оказываются сразу два числа. Тогда медианой считают их среднее: у 10, 20, 30, 40 середина — 20 и 30, медиана 25.</p>
       <h3>Почему выброс почти не мешает</h3>
@@ -136,7 +136,7 @@
         el.querySelector('#sorted').innerHTML = order.map((o, p) => chip(o.v, { mid: mid.indexOf(p) >= 0, bad: o.bad })).join('');
         const mean = shown.reduce((s, v) => s + v, 0) / len, md = E.median(shown);
         const mean0 = med.x.reduce((s, v) => s + v, 0) / len, md0 = E.median(med.x);
-        const kp = [[f(mean), 'среднее', 'сумма ÷ количество'], [f(md), 'медиана', len % 2 ? 'серединное число' : 'среднее двух серединных'], [U.sgn(mean - mean0, 2), 'сдвиг среднего', 'относительно k = 0'], [U.sgn(md - md0, 2), 'сдвиг медианы', 'относительно k = 0']];
+        const kp = [[f(mean), 'среднее', M('\\frac{\\sum x}{N}')], [f(md), 'медиана', len % 2 ? 'серединное число' : 'среднее двух серединных'], [U.sgn(mean - mean0, 2), 'сдвиг среднего', 'относительно ' + M('k=0')], [U.sgn(md - md0, 2), 'сдвиг медианы', 'относительно ' + M('k=0')]];
         el.querySelector('#kp').innerHTML = kp.map((x) => '<div class="kpi"><div class="v">' + x[0] + '</div><div class="l">' + x[1] + '</div><div class="e">' + x[2] + '</div></div>').join('');
         const broken = med.k > (len - 1) / 2;
         el.querySelector('#read').innerHTML = med.k === 0 ? 'Выбросов нет: среднее и медиана близки. Подвигайте ползунок.' :
@@ -192,7 +192,7 @@
       <h3>Как посчитать MAD</h3>
       <ol>
         <li>Найти ${T('median', 'медиану')} чисел.</li>
-        <li>Для каждого числа найти расстояние до медианы без знака, то есть ${T('abs_value', 'модуль')} разности: |число − медиана|.</li>
+        <li>Для каждого числа найти расстояние до медианы без знака, то есть ${T('abs_value', 'модуль')} разности: ${M('\\lvert x-\\mathrm{med}\\rvert')}.</li>
         <li>Взять <b>медиану этих расстояний</b>. Это и есть ${T('mad', 'MAD')} («медианное абсолютное отклонение»).</li>
       </ol>
       <p>Название читается справа налево по шагам: медиана (3) абсолютных (2) отклонений (1) от медианы.</p>
@@ -200,7 +200,7 @@
       <p>Выброс даёт одно очень большое расстояние. Но среди расстояний его ждёт та же участь, что и среди чисел: он просто окажется последним в очереди, а серединное расстояние не изменится.</p>
       <h3>Зачем множитель 1,4826</h3>
       <p>MAD и σ измеряют одно и то же в разных единицах: у колоколообразных данных (${T('normal', 'нормальное распределение')}) MAD составляет примерно 0,6745 от σ. Но в z-score мы делим на σ и сравниваем с порогами вроде «2σ». Чтобы пороги значили то же самое, MAD приводят к «шкале σ» умножением:</p>
-      <span class="formula">σ<sub>робастная</sub> = 1,4826 × MAD<small>1 ÷ 0,6745 ≈ 1,4826 — ${T('mad_scale', 'поправочный множитель')}</small></span>
+      ${MD('\\sigma_{\\text{rob}}=1{,}4826\\cdot\\mathrm{MAD}', `${M('\\frac{1}{0{,}6745}\\approx 1{,}4826')} — ${T('mad_scale', 'поправочный множитель')}`)}
       <div class="note warn"><b>Это договорённость, а не закон.</b> Множитель точен для идеального колокола. У реальных спредов «хвосты» тяжелее (${T('fat_tails', 'толстые хвосты')}), поэтому порог «2σ» у робастной и обычной σ не будет значить в точности одно и то же. Опыт справа это показывает.</div>`,
     mount(el) {
       el.innerHTML = `
@@ -219,13 +219,13 @@
         const mean = x.reduce((s, v) => s + v, 0) / len, sd = Math.sqrt(x.reduce((s, v) => s + (v - mean) * (v - mean), 0) / len);
         const row = (k, title, text, val) => '<div class="row"><div class="n">' + k + '</div><div><b>' + title + '</b><div style="color:var(--muted);font-size:14px">' + text + '</div>' + (val ? '<div class="v" style="display:block;width:fit-content">' + val + '</div>' : '') + '</div></div>';
         calcEl.innerHTML = '<p style="margin:12px 0 4px;color:var(--muted);font-size:14px">Числа по возрастанию:</p>' + ex.sorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
-          '<table class="t" style="margin-top:10px"><tr><th>Число x</th><th>x − медиана</th><th>Расстояние |x − медиана|</th></tr>' +
+          '<table class="t" style="margin-top:10px"><tr><th>Число x</th><th>' + M('x-\\mathrm{med}') + '</th><th>Расстояние ' + M('\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
           ex.rows.map((r) => '<tr><td>' + fi(r.value) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + f(r.abs) + '</td></tr>').join('') + '</table>' +
           '<p style="margin:10px 0 4px;color:var(--muted);font-size:14px">Расстояния по возрастанию:</p>' + ex.absSorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
           '<div class="calc-steps" style="margin-top:10px">' +
           row(1, 'Медиана чисел', len % 2 ? 'Нечётное количество: берём серединное.' : 'Чётное количество: среднее двух серединных.', f(ex.median)) +
           row(2, 'MAD', 'Медиана расстояний (нижний ряд выше).', f(ex.mad)) +
-          row(3, 'Робастная σ', 'Умножаем MAD на 1,4826.', '1,4826 × ' + f(ex.mad) + ' = ' + f(ex.std, 3)) + '</div>' +
+          row(3, 'Робастная σ', 'Умножаем MAD на 1,4826.', M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std, 3)}`)) + '</div>' +
           '<div class="note">Для сравнения, обычное среднее этих чисел — ' + f(mean) + ', обычная σ — ' + f(sd) + '. ' + (sd > 2 * ex.std ? 'Обычная σ получилась больше робастной более чем вдвое: её раздул выброс.' : 'Здесь выбросов нет, и две оценки близки.') + '</div>';
       }
       calcEl.parentNode.querySelectorAll('input[data-i]').forEach((inp) => inp.addEventListener('input', () => { const v = parseFloat(inp.value); mad.x[+inp.dataset.i] = Number.isFinite(v) ? v : 0; drawCalc(); }));
@@ -240,10 +240,10 @@
         const m = E.median(xs), md = E.median(xs.map((v) => Math.abs(v - m)));
         el.querySelector('#tab').innerHTML = '<tr><th>Что измерили</th><th>Значение</th></tr>' +
           '<tr><td>σ (обычная)</td><td>' + f(sd, 3) + '</td></tr><tr><td>MAD</td><td>' + f(md, 3) + '</td></tr>' +
-          '<tr><td>MAD ÷ σ</td><td>' + f(md / sd, 3) + '</td></tr><tr><td>1,4826 × MAD (робастная σ)</td><td>' + f(E.MAD_SCALE * md, 3) + '</td></tr>';
+          '<tr><td>' + M('\\mathrm{MAD}/\\sigma') + '</td><td>' + f(md / sd, 3) + '</td></tr><tr><td>' + M('1{,}4826\\cdot\\mathrm{MAD}') + ' (робастная σ)</td><td>' + f(E.MAD_SCALE * md, 3) + '</td></tr>';
         el.querySelector('#read').innerHTML = exper.bad === 0 ?
-          'Истинная σ этих чисел равна 1. Обычная σ получилась ' + f(sd, 3) + ', а 1,4826 × MAD — ' + f(E.MAD_SCALE * md, 3) + '. Отношение MAD ÷ σ — ' + f(md / sd, 3) + ' при теоретическом 0,6745. ' + (size <= 500 ? 'Выборка небольшая, поэтому числа заметно «гуляют»: сгенерируйте заново или увеличьте размер.' : 'На большой выборке числа почти совпадают с теорией.') :
-          '<b>С выбросами (' + exper.bad + '%):</b> обычная σ выросла до ' + f(sd, 2) + ' (истинная — 1), а 1,4826 × MAD равна ' + f(E.MAD_SCALE * md, 2) + '. ' + (exper.bad >= 30 ? 'Выбросов уже слишком много, робастная σ тоже уплывает.' : 'Робастная оценка почти не поддалась, обычная — раздулась в разы.');
+          'Истинная σ этих чисел равна 1. Обычная σ получилась ' + f(sd, 3) + ', а ' + M('1{,}4826\\cdot\\mathrm{MAD}') + ' — ' + f(E.MAD_SCALE * md, 3) + '. Отношение ' + M('\\mathrm{MAD}/\\sigma') + ' — ' + f(md / sd, 3) + ' при теоретическом 0,6745. ' + (size <= 500 ? 'Выборка небольшая, поэтому числа заметно «гуляют»: сгенерируйте заново или увеличьте размер.' : 'На большой выборке числа почти совпадают с теорией.') :
+          '<b>С выбросами (' + exper.bad + '%):</b> обычная σ выросла до ' + f(sd, 2) + ' (истинная — 1), а ' + M('1{,}4826\\cdot\\mathrm{MAD}') + ' равна ' + f(E.MAD_SCALE * md, 2) + '. ' + (exper.bad >= 30 ? 'Выбросов уже слишком много, робастная σ тоже уплывает.' : 'Робастная оценка почти не поддалась, обычная — раздулась в разы.');
       }
       sz.addEventListener('input', () => { exper.size = parseInt(sz.value, 10); drawExp(); });
       bd.addEventListener('input', () => { exper.bad = parseInt(bd.value, 10); drawExp(); });
@@ -264,41 +264,41 @@
       <h3>Шаг 1. Окно</h3>
       <p>Берём последние W значений спреда, как и в простом z-score. Сегодняшний день входит в окно, будущих данных нет.</p>
       <h3>Шаг 2. ${T('median', 'Медиана')} окна</h3>
-      <span class="formula">M = середина окна по возрастанию<small>нечётное W — серединное число; чётное W — среднее двух серединных</small></span>
+      ${MD('\\mathrm{med}=\\operatorname{median}(x_{t-W+1},\\ldots,x_t)', 'нечётное W — серединное число; чётное W — среднее двух серединных')}
       <h3>Шаг 3. Расстояния до медианы</h3>
-      <span class="formula">d<sub>i</sub> = |x<sub>i</sub> − M|<small>x<sub>i</sub> — спред в i-й день окна</small></span>
+      ${MD('\\mathrm{dist}_i=\\lvert x_i-\\mathrm{med}\\rvert', `${M('x_i')} — спред в ${M('i')}-й день окна`)}
       <h3>Шаг 4. ${T('mad', 'MAD')}</h3>
-      <span class="formula">MAD = медиана из всех d<sub>i</sub></span>
+      ${MD('\\mathrm{MAD}=\\operatorname{median}_i\\,\\mathrm{dist}_i')}
       <h3>Шаг 5. Робастная σ</h3>
-      <span class="formula">σ<sub>р</sub> = 1,4826 × MAD</span>
+      ${MD('\\sigma_{\\text{rob}}=1{,}4826\\cdot\\mathrm{MAD}')}
       <h3>Шаг 6. Z-score</h3>
-      <span class="formula">z = (x<sub>сегодня</sub> − M) ÷ σ<sub>р</sub><small>всё остальное в стратегии (пороги, стоп, издержки) не меняется</small></span>
-      <div class="note"><b>Что заменилось.</b> Было: среднее и σ. Стало: медиана и 1,4826 × MAD. Формула z и правила сделок — те же.</div>
-      <div class="note warn"><b>Особый случай.</b> Если больше половины чисел в окне одинаковы, MAD = 0 и делить не на что: z не определён, и в этот день решения нет. На живых данных такое бывает у малоподвижных инструментов.</div>
+      ${MD('z=\\frac{x_t-\\mathrm{med}}{\\sigma_{\\text{rob}}}', 'всё остальное в стратегии (пороги, стоп, издержки) не меняется')}
+      <div class="note"><b>Что заменилось.</b> Было: среднее и σ. Стало: медиана и ${M('1{,}4826\\cdot\\mathrm{MAD}')}. Формула z и правила сделок — те же.</div>
+      <div class="note warn"><b>Особый случай.</b> Если больше половины чисел в окне одинаковы, ${M('\\mathrm{MAD}=0')} и делить не на что: z не определён, и в этот день решения нет. На живых данных такое бывает у малоподвижных инструментов.</div>
       <p>Справа — расчёт на пяти числах: 1, 2, 3, 4 и выброс 100. Меняйте числа и сверяйте с шагами.</p>`,
     mount(el) {
       el.innerHTML = `
         <div class="viz"><h4>Ручной пример: пять дней</h4><p class="cap">Слева направо от самого старого дня к сегодняшнему.</p>
           <div class="calc-grid" style="grid-template-columns:repeat(5,1fr)">${hand.x.map((v, i) => '<div><label>' + (i === 4 ? 'Сегодня' : (4 - i) + ' дн. назад') + '</label><input type="number" data-i="' + i + '" value="' + v + '" step="1"></div>').join('')}</div>
           <div id="calc"></div></div>
-        <div class="viz"><h4>То же на реальных учебных данных</h4><p class="cap">Медиана и коридор ±1 σ<sub>р</sub>, ±2 σ<sub>р</sub>.</p>
-          <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>медиана</span><span><i style="background:#5aa9ff"></i>± σ<sub>р</sub></span><span><i style="background:#f5a65b"></i>± 2σ<sub>р</sub></span></div><div id="ch"></div><div id="ctl"></div></div>`;
-      const chart = A.mkChart(el.querySelector('#ch'), 250, { tip: (i) => { const r = E.robust(A.data().spread, A.state.params.n); return r.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + f(A.data().spread[i]) + '<br>Медиана: ' + f(r.mean[i]) + ' · σр: ' + f(r.std[i]) + '<br>z: ' + f(r.z[i]); } });
+        <div class="viz"><h4>То же на реальных учебных данных</h4><p class="cap">Медиана и коридор ${M('\\pm 1\\,\\sigma_{\\text{rob}}')}, ${M('\\pm 2\\,\\sigma_{\\text{rob}}')}.</p>
+          <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>медиана</span><span><i style="background:#5aa9ff"></i>${M('\\pm\\,\\sigma_{\\text{rob}}')}</span><span><i style="background:#f5a65b"></i>${M('\\pm 2\\,\\sigma_{\\text{rob}}')}</span></div><div id="ch"></div><div id="ctl"></div></div>`;
+      const chart = A.mkChart(el.querySelector('#ch'), 250, { tip: (i) => { const r = E.robust(A.data().spread, A.state.params.n); return r.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + f(A.data().spread[i]) + '<br>Медиана: ' + f(r.mean[i]) + ' · ' + M('\\sigma_{\\text{rob}}') + ': ' + f(r.std[i]) + '<br>z: ' + f(r.z[i]); } });
       function step(k, title, text, val) { return '<div class="row"><div class="n">' + k + '</div><div><b>' + title + '</b><div style="color:var(--muted);font-size:14px">' + text + '</div><div class="v" style="display:block;width:fit-content">' + val + '</div></div></div>'; }
       function draw() {
         const x = hand.x, len = x.length, t = len - 1, ex = E.explainRobust(x, len, t), mid = midIdx(len);
         const mean = x.reduce((s, v) => s + v, 0) / len, sd = Math.sqrt(x.reduce((s, v) => s + (v - mean) * (v - mean), 0) / len);
         el.querySelector('#calc').innerHTML =
           '<p style="margin:12px 0 4px;color:var(--muted);font-size:14px">Числа по возрастанию:</p>' + ex.sorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
-          '<table class="t" style="margin-top:10px"><tr><th>День</th><th>Спред x</th><th>x − M</th><th>d = |x − M|</th></tr>' +
+          '<table class="t" style="margin-top:10px"><tr><th>День</th><th>Спред x</th><th>' + M('x-\\mathrm{med}') + '</th><th>' + M('\\mathrm{dist}=\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
           ex.rows.map((r, i) => '<tr' + (i === t ? ' class="sel"' : '') + '><td>' + (i === t ? 'сегодня' : (t - i) + ' дн. назад') + '</td><td>' + fi(r.value) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + f(r.abs) + '</td></tr>').join('') + '</table>' +
-          '<p style="margin:10px 0 4px;color:var(--muted);font-size:14px">Расстояния d по возрастанию:</p>' + ex.absSorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
+          '<p style="margin:10px 0 4px;color:var(--muted);font-size:14px">Расстояния ' + M('\\mathrm{dist}') + ' по возрастанию:</p>' + ex.absSorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
           '<div class="calc-steps" style="margin-top:10px">' +
-          step(1, 'Медиана M', 'Серединное в верхнем ряду.', 'M = ' + f(ex.median)) +
-          step(2, 'MAD', 'Серединное в нижнем ряду.', 'MAD = ' + f(ex.mad)) +
-          step(3, 'Робастная σ', '1,4826 × MAD.', 'σр = 1,4826 × ' + f(ex.mad) + ' = ' + f(ex.std, 3)) +
-          step(4, 'Z-score сегодняшнего дня', '(сегодня − M) ÷ σр.', ex.z === null ? 'MAD = 0: делить не на что, z не определён, решения нет' : 'z = (' + fi(x[t]) + ' − ' + f(ex.median) + ') ÷ ' + f(ex.std, 3) + ' = ' + f(ex.z)) + '</div>' +
-          '<div class="note">Для сравнения, обычный z-score тех же чисел: среднее ' + f(mean) + ', σ ' + f(sd) + ', z = ' + (sd > 1e-9 ? f((x[t] - mean) / sd) : '—') + '. ' + (ex.z !== null && sd > 1e-9 && Math.abs(ex.z) > 3 * Math.abs((x[t] - mean) / sd) ? 'Обычная формула не заметила выброса: он сам раздул σ и спрятался. Робастная заметила сразу.' : 'Здесь два способа дают сопоставимые оценки.') + '</div>';
+          step(1, 'Медиана', 'Серединное в верхнем ряду.', M(`\\mathrm{med}=${MN(ex.median)}`)) +
+          step(2, 'MAD', 'Серединное в нижнем ряду.', M(`\\mathrm{MAD}=${MN(ex.mad)}`)) +
+          step(3, 'Робастная σ', M('1{,}4826\\cdot\\mathrm{MAD}'), M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std, 3)}`)) +
+          step(4, 'Z-score сегодняшнего дня', M('\\frac{x_t-\\mathrm{med}}{\\sigma_{\\text{rob}}}'), ex.z === null ? M('\\mathrm{MAD}=0') + ': делить не на что, z не определён, решения нет' : M(`z=\\frac{${MN(x[t], Number.isInteger(x[t]) ? 0 : 2)}-${MN(ex.median, 2, true)}}{${MN(ex.std, 3)}}=${MN(ex.z)}`)) + '</div>' +
+          '<div class="note">Для сравнения, обычный z-score тех же чисел: среднее ' + f(mean) + ', σ ' + f(sd) + ', ' + (sd > 1e-9 ? M(`z=${MN((x[t] - mean) / sd)}`) : 'z не определён') + '. ' + (ex.z !== null && sd > 1e-9 && Math.abs(ex.z) > 3 * Math.abs((x[t] - mean) / sd) ? 'Обычная формула не заметила выброса: он сам раздул σ и спрятался. Робастная заметила сразу.' : 'Здесь два способа дают сопоставимые оценки.') + '</div>';
         const d = A.data().spread, r = E.robust(d, A.state.params.n);
         const band = (k) => r.mean.map((m, i) => (m === null ? null : m + k * r.std[i]));
         chart.render({ n: d.length, series: [{ data: band(2), color: SIM, width: 1, dash: [4, 4] }, { data: band(-2), color: SIM, width: 1, dash: [4, 4] }, { data: band(1), color: '#5aa9ff', width: 1, dash: [4, 4] }, { data: band(-1), color: '#5aa9ff', width: 1, dash: [4, 4] }, { data: r.mean, color: C.mean, width: 2 }, { data: d, color: C.spread }] });
