@@ -87,6 +87,12 @@ for (const n of [3, 30, 120]) {
       assert.strictEqual(r.std[t], 0, `константа ${level}, N=${n}, t=${t}`);
       assert.strictEqual(r.z[t], null);
     }
+    for (const t of [n - 1, 150, 319]) {
+      const ex = E.explainEwma(series, n, t, 12);
+      assert.strictEqual(ex.mean, level);
+      assert.strictEqual(ex.std, 0);
+      assert.strictEqual(ex.z, null);
+    }
     assert.strictEqual(E.backtest(series, {mode:'ewma', n}).trades.length, 0);
   }
   for (const amp of [1e-6, 1e-7, 1e-8, 1e-10]) {

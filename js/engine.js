@@ -158,9 +158,14 @@
   function explainEwma(series, n, t, shown, force) {
     if (t < n - 1 && !force) return null;
     const alpha = alphaOf(n), q = 1 - alpha;
-    let W = 0, Wx = 0;
-    for (let k = 0; k <= t; k++) { const w = Math.pow(q, k); W += w; Wx += w * series[t - k]; }
-    const mean = Wx / W;
+    let W = 0, Wx = 0, centered = 0;
+    const ref = series[t];
+    for (let k = 0; k <= t; k++) {
+      const w = Math.pow(q, k), x = series[t - k];
+      W += w; Wx += w * x; centered += w * (x - ref);
+    }
+    // Центрирование суммы сохраняет точную константу и уменьшает потерю точности (#143).
+    const mean = ref + centered / W;
     const rows = [];
     let Wsq = 0;
     const earlier = { count: 0, w: 0, wx: 0, wsq: 0 };
