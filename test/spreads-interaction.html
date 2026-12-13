@@ -30,11 +30,24 @@ function checkNext() {
           if (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('переполнение страницы: ' + width + ' ' + tab + ' ' + d.documentElement.scrollWidth + '/' + d.documentElement.clientWidth);
           if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка KaTeX: ' + tab);
           if (!d.querySelector('#mx-full-tbl .katex-mathml')) throw Error('в таблице нет формул с MathML: ' + tab);
-          const cell = d.querySelector('#mx-full-tbl td.mx-cell');
-          if (!cell || !cell.dataset.tip || /<span|\{\{/.test(cell.dataset.tip)) throw Error('потерян текст подсказки: ' + tab);
-          cell.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 40, clientY: 40 }));
+          const cells = [...d.querySelectorAll('#mx-full-tbl td.mx-cell')];
+          if (!cells.length || cells.some((cell) => !cell.title || /<span|\{\{|katex/.test(cell.title))) throw Error('потерян текст атрибута title: ' + tab);
+          const needle = { coords: 'ценовой остаток', prep: 'шкалу порогов', cross: 'Базовая связка' }[tab];
+          const cell = cells.find((c) => c.title.includes(needle));
+          if (!cell) throw Error('не найдена подсказка с формулой: ' + tab);
           const tip = d.querySelector('#mx-tip');
-          if (tip.style.display !== 'block' || tip.textContent !== cell.dataset.tip) throw Error('подсказка не открылась: ' + tab);
+          function checkTip(how) {
+            if (tip.style.display !== 'block' || !tip.querySelector('.katex-mathml') || tip.querySelector('.katex-error, .katex-missing')) throw Error('нет формулы в подсказке после ' + how + ': ' + tab);
+            const r = tip.getBoundingClientRect();
+            if (r.left < 0 || r.right > w.innerWidth || r.top < 0 || r.bottom > w.innerHeight) throw Error('подсказка вне окна: ' + tab + ' ' + how + ' ' + [r.left,r.right,r.top,r.bottom,w.innerWidth,w.innerHeight].join('/'));
+          }
+          cell.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 40, clientY: 40 }));
+          checkTip('наведения');
+          cell.focus();
+          checkTip('фокуса');
+          cell.click();
+          checkTip('нажатия');
+          if (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('подсказка расширила страницу');
         }
       }
       frame.remove();
