@@ -65,6 +65,7 @@ jobs:
           node test/practice-formulas.js
           node test/robust-flat-step.js
           node test/robust-nearzero.js
+          node test/robust-window-wording.js
           node test/step-id-navigation.js
           node test/zscore-inline-text.js
           node test/notation-interaction.js
