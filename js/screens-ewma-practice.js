@@ -32,7 +32,7 @@
     mount(el) {
       el.innerHTML = `
         <div class="viz"><h4>Среднее: простое окно и EWMA</h4><div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${WIN}"></i>среднее окна</span><span><i style="background:${EW}"></i>среднее EWMA</span></div><div id="c1"></div></div>
-        <div class="viz"><h4>Z-score: сравнение</h4><div class="legend"><span><i style="background:${WIN}"></i>z окна</span><span><i style="background:${EW}"></i>z EWMA</span></div><div id="c2"></div>
+        <div class="viz"><h4>Z-score: сравнение</h4><div class="legend"><span><i style="background:${WIN}"></i>${M('z')} окна</span><span><i style="background:${EW}"></i>${M('z')} EWMA</span></div><div id="c2"></div>
           <div id="ctl"></div></div>
         <div class="viz"><h4>Цифры по 11 наборам учебных данных</h4><table class="t" id="tab"></table><div class="note" id="read"></div></div>`;
       let w, e, d;
@@ -199,7 +199,7 @@
       el.innerHTML = `
         <div class="note warn"><b>Как читать.</b> Сценарии придуманы мной на синтетических данных и показывают механику, а не доказывают превосходство. Итог зависит от настроек: подвигайте порог входа и W и посмотрите, как меняется картина.</div>
         <div class="viz" style="margin-top:16px"><div class="btns" id="tabs" style="margin:0 0 12px"></div><p id="snote" style="margin:0 0 10px;color:var(--muted)"></p><div id="ctl"></div><div id="sum" class="note" style="margin-top:10px"></div><div class="scroll" style="max-height:none;margin-top:12px"><table class="t" id="tab"></table></div><h4 style="margin:16px 0 6px">Разброс между наборами и разница с базовой линией</h4><div id="spr"></div></div>
-        ${X.protocolBlock({ scenarios: ['Обычные данные: базовый генератор', 'Смена уровня: с 200-го дня к отклонению добавляется дрейф 0,6 п./день', 'Редкие выбросы: в ≈ 3 % дней одиночный всплеск 25–40 п.', 'Не в духе метода: возврата к среднему нет (reversion = 0)'], same: 'пороги входа, выхода, стоп и издержки задаёт панель выше; окно ' + M('W') + ' одно и то же, исполнение по следующему бару', baseline: 'простое скользящее окно (z-score с теми же издержками и исполнением)', split: 'настройки выставляются вручную до просмотра таблицы и не подбираются по этим наборам; отдельного отложенного отрезка здесь нет — это сравнение двух способов расчёта ' + M('\\sigma') + ', а не отбор параметров' })}
+        ${X.protocolBlock({ scenarios: ['Обычные данные: базовый генератор', 'Смена уровня: с 200-го дня к отклонению добавляется дрейф 0,6 п./день', 'Редкие выбросы: в ≈ 3 % дней одиночный всплеск 25–40 п.', 'Не в духе метода: возврата к среднему нет (' + M('\\mathrm{reversion}=0') + ')'], same: 'пороги входа, выхода, стоп и издержки задаёт панель выше; окно ' + M('W') + ' одно и то же, исполнение по следующему бару', baseline: 'простое скользящее окно (z-score с теми же издержками и исполнением)', split: 'настройки выставляются вручную до просмотра таблицы и не подбираются по этим наборам; отдельного отложенного отрезка здесь нет — это сравнение двух способов расчёта ' + M('\\sigma') + ', а не отбор параметров' })}
         <p class="note">EWMA быстрее реагирует на новые бары, но не использует их для пересчёта прошлого. Что получится, если уточнять старую точку по новым данным? Следующая глава: <a href="#smoothing/1" style="color:var(--accent)">«Два времени одной средней»</a>.</p>
         <h3 style="margin:30px 0 14px">Итоги простыми словами</h3>
         <div class="cards" id="cards"></div>`;

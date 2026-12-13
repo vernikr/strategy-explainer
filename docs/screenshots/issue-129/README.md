@@ -10,6 +10,9 @@
 | Z-score: пороги | [320](zscore-4-320.jpg) | [1536](zscore-4-1536.jpg) |
 | EWMA: начало и обозначения | [320](ewma-1-320.jpg) | [1536](ewma-1-1536.jpg) |
 | EWMA: скорость забывания | [320](ewma-4-320.jpg) | [1536](ewma-4-1536.jpg) |
+| Z-score: легенда графика | [320](zscore-3-legends-320.jpg) | [1536](zscore-3-legends-1536.jpg) |
+| EWMA: легенды графиков | [320](ewma-1-legends-320.jpg) | [1536](ewma-1-legends-1536.jpg) |
+| Робастный z-score: легенды графиков | [320](robust-1-legends-320.jpg) | [1536](robust-1-legends-1536.jpg) |
 | EWMA: раскрытый общий протокол | [320](ewma-8-protocol-320.jpg) | [1536](ewma-8-protocol-1536.jpg) |
 | EWMA: сравнение | [320](ewma-5-320.jpg) | [1536](ewma-5-1536.jpg) |
 | Сглаживание | [320](smoothing-1-320.jpg) | [1536](smoothing-1-1536.jpg) |

@@ -45,9 +45,9 @@
         <div class="viz"><h4>Центр: среднее и медиана</h4><p class="cap">Розоватая зона — выброс внутри окна.</p>
           <div class="legend"><span><i style="background:${SIM}"></i>среднее окна</span><span><i style="background:${RB}"></i>медиана окна</span></div><div id="c2"></div></div>
         <div class="viz"><h4>Разброс: σ против робастной σ</h4>
-          <div class="legend"><span><i style="background:${SIM}"></i>σ окна</span><span><i style="background:${RB}"></i>робастная σ (1,4826 × MAD)</span></div><div id="c3"></div></div>
+          <div class="legend"><span><i style="background:${SIM}"></i>${M('\\sigma')} окна</span><span><i style="background:${RB}"></i>робастная ${M('\\sigma')} (${M('1{,}4826\\cdot\\mathrm{MAD}')})</span></div><div id="c3"></div></div>
         <div class="viz"><h4>Z-score: что видит стратегия</h4>
-          <div class="legend"><span><i style="background:${SIM}"></i>z простого окна</span><span><i style="background:${RB}"></i>z робастный</span></div><div id="c4"></div><div class="note" id="read"></div></div>`;
+          <div class="legend"><span><i style="background:${SIM}"></i>${M('z')} простого окна</span><span><i style="background:${RB}"></i>${M('z')} робастный</span></div><div id="c4"></div><div class="note" id="read"></div></div>`;
       const sp = el.querySelector('#spk');
       const mk = (id, h, tip) => A.mkChart(el.querySelector(id), h, { tip });
       let series, w, r;

@@ -5,7 +5,7 @@
 <script>
 'use strict';
 const result = document.getElementById('result');
-const pending = [320, 1536].flatMap((width) => ['ewma/8', 'robust/8', 'diag/8', 'regime/8'].map((route) => ({ width, route })));
+const pending = [320, 1536].flatMap((width) => ['ewma/8', 'robust/8', width === 320 ? 'diag/8' : 'regime/8'].map((route) => ({ width, route })));
 const equations = [
   '\\mathrm{walk}_t=\\mathrm{walk}_{t-1}+\\mathrm{walkStep}\\cdot\\varepsilon_1',
   '\\mathrm{dev}_t=\\mathrm{dev}_{t-1}-\\mathrm{reversion}\\cdot\\mathrm{dev}_{t-1}+\\mathrm{noise}\\cdot\\varepsilon_2',

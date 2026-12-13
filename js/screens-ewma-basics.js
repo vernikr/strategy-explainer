@@ -36,9 +36,9 @@
           <div id="ctl"></div>
           <div class="ctl" style="margin-top:6px"><label><span>Размер выброса, пунктов</span><b id="spv"></b></label><input type="range" id="spk" min="0" max="80" step="5"><div class="hint">0 — выброса нет.</div></div></div>
         <div class="viz"><h4>Разброс σ: простое окно против EWMA</h4><p class="cap">Розоватая зона — выброс внутри окна простого варианта.</p>
-          <div class="legend"><span><i style="background:${WIN}"></i>σ простого окна</span><span><i style="background:${EW}"></i>σ EWMA</span></div><div id="c2"></div></div>
+          <div class="legend"><span><i style="background:${WIN}"></i>${M('\\sigma')} простого окна</span><span><i style="background:${EW}"></i>${M('\\sigma')} EWMA</span></div><div id="c2"></div></div>
         <div class="viz"><h4>Z-score: что видит стратегия</h4>
-          <div class="legend"><span><i style="background:${WIN}"></i>z простого окна</span><span><i style="background:${EW}"></i>z EWMA</span></div><div id="c3"></div><div class="note" id="read"></div></div>`;
+          <div class="legend"><span><i style="background:${WIN}"></i>${M('z')} простого окна</span><span><i style="background:${EW}"></i>${M('z')} EWMA</span></div><div id="c3"></div><div class="note" id="read"></div></div>`;
       const sp = el.querySelector('#spk');
       const mk = (id, h, tip) => A.mkChart(el.querySelector(id), h, { tip });
       let sdW, sdE, zW, zE, series;
@@ -149,7 +149,7 @@
           <div class="calc-grid" style="grid-template-columns:repeat(4,1fr)">${calc.x.map((v, i) => '<div><label>' + (i === 3 ? 'Сегодня' : (3 - i) + ' дн. назад') + '</label><input type="number" data-i="' + i + '" value="' + v + '" step="1"></div>').join('')}</div>
           <div id="ctl"></div><div id="calc"></div></div>
         <div class="viz"><h4>То же на реальных учебных данных</h4><p class="cap">Среднее EWMA и коридор ${M('\\pm 1\\sigma')}, ${M('\\pm 2\\sigma')}.</p>
-          <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>среднее EWMA</span><span><i style="background:#5aa9ff"></i>± σ</span><span><i style="background:#f5a65b"></i>± 2σ</span></div><div id="ch"></div></div>`;
+          <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>среднее EWMA</span><span><i style="background:#5aa9ff"></i>${M('\\pm\\sigma')}</span><span><i style="background:#f5a65b"></i>${M('\\pm 2\\sigma')}</span></div><div id="ch"></div></div>`;
       const chart = A.mkChart(el.querySelector('#ch'), 250, { tip: (i) => { const e = E.ewma(A.data().spread, A.state.params.n); return e.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + U.fmt(A.data().spread[i]) + '<br>Среднее: ' + U.fmt(e.mean[i]) + ' · σ: ' + U.fmt(e.std[i]) + '<br>z: ' + U.fmt(e.z[i]); } });
       function draw() {
         const n = Math.max(2, A.state.params.n);
@@ -203,7 +203,7 @@
     mount(el) {
       el.innerHTML = `
         <div class="viz"><h4>Среднее при разной скорости забывания</h4><p class="cap">Три линии EWMA: быстрая (${M('W=8')}), выбранная вами и медленная (${M('W=80')}).</p>
-          <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:#ffd166"></i>W = 8</span><span><i style="background:${EW}"></i>выбранное W</span><span><i style="background:${C.mean}"></i>W = 80</span></div><div id="c"></div><div id="ctl"></div></div>
+          <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:#ffd166"></i>${M('W=8')}</span><span><i style="background:${EW}"></i>выбранное ${M('W')}</span><span><i style="background:${C.mean}"></i>${M('W=80')}</span></div><div id="c"></div><div id="ctl"></div></div>
         <div class="viz"><h4>Одно и то же разными словами</h4><table class="t" id="tab"></table></div>`;
       const chart = A.mkChart(el.querySelector('#c'), 260, {});
       function draw() {

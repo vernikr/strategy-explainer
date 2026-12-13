@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия формул легенд графиков</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const routes = {
+  'zscore/3': ['\\pm\\sigma', '\\pm 2\\sigma'],
+  'ewma/1': ['\\sigma', '\\sigma', 'z', 'z'],
+  'ewma/3': ['\\pm\\sigma', '\\pm 2\\sigma'],
+  'ewma/4': ['W=8', 'W', 'W=80'],
+  'ewma/5': ['z', 'z'],
+  'ewma/8': [],
+  'robust/1': ['\\sigma', '\\sigma', '1{,}4826\\cdot\\mathrm{MAD}', 'z', 'z'],
+  'robust/5': ['\\sigma', '\\sigma', 'z', 'z'],
+  'robust/8': []
+};
+const pending = [320, 1536].flatMap((width) => Object.keys(routes).map((route) => ({ width, route })));
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: легенды и сценарии'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        const actual = [...d.querySelectorAll('.legend annotation')].map((el) => el.textContent);
+        for (const expected of routes[item.route]) {
+          const index = actual.indexOf(expected);
+          if (index < 0) throw Error('нет обозначения в легенде: ' + expected);
+          actual.splice(index, 1);
+        }
+        if (/^(ewma|robust)\/8$/.test(item.route)) {
+          const details = [...d.querySelectorAll('details')].find((el) => el.querySelector('summary')?.textContent.includes('Протокол проверки'));
+          details.querySelector('summary').click();
+          if (![...details.querySelectorAll('annotation')].some((a) => a.textContent === '\\mathrm{reversion}=0')) throw Error('нет формулы сценария без возврата');
+        }
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + item.route + ' ' + item.width + ': ' + e.message; }
+  });
+  frame.src = '../index.html#' + item.route;
+  document.body.appendChild(frame);
+}
+next();
+</script>

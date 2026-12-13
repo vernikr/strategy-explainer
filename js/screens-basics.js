@@ -153,7 +153,7 @@
     mount(el) {
       el.innerHTML = `<div class="viz"><h4>Спред, его среднее и коридор ±1σ, ±2σ</h4>
         <p class="cap">Нажмите на график, чтобы увидеть, какие дни попали в окно выбранного дня.</p>
-        <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>среднее</span><span><i style="background:#5aa9ff"></i>среднее ± σ</span><span><i style="background:#f5a65b"></i>среднее ± 2σ</span></div>
+        <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>среднее</span><span><i style="background:#5aa9ff"></i>среднее ${M('\\pm\\sigma')}</span><span><i style="background:#f5a65b"></i>среднее ${M('\\pm 2\\sigma')}</span></div>
         <div id="ch"></div><div id="ctl"></div><div class="note" id="read"></div></div>`;
       const bt0 = () => A.backtest();
       let chart;
