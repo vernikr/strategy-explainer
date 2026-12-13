@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия вычисления среднего и разброса</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) {
+    result.dataset.status = 'pass';
+    result.textContent = 'OK: разброс и выбор окна';
+    return;
+  }
+  const frame = document.createElement('iframe');
+  frame.title = 'Среднее и разброс, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      function check() {
+        const p = w.App.state.params;
+        const t = Math.max(w.App.state.bar === null ? 120 : w.App.state.bar, p.n - 1);
+        const ex = w.Engine.explainBar(w.App.data().spread, p.n, t);
+        const expected = '\\sigma=\\mathbf{' + w.MN(ex.std) + '}';
+        if (d.querySelector('#read annotation')?.textContent !== expected) throw Error('неверный разброс: ' + expected);
+        const label = d.querySelector('#ctl input[data-k="n"]').closest('.ctl').querySelector('label annotation');
+        if (label?.textContent !== 'W') throw Error('обозначение окна не отрисовано');
+        if (d.querySelector('.katex-error,.katex-missing')) throw Error('ошибка KaTeX');
+        if (w.innerWidth !== width || d.documentElement.scrollWidth > w.innerWidth || (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('горизонтальное переполнение');
+      }
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        if (d.documentElement.dataset.theme !== theme) throw Error('тема не переключилась');
+        check();
+        const slider = d.querySelector('#ctl input[data-k="n"]');
+        slider.value = theme === 'claude' ? '40' : '70';
+        slider.dispatchEvent(new w.Event('input', { bubbles: true }));
+        check();
+      }
+      frame.remove();
+      next();
+    } catch (e) {
+      result.dataset.status = 'fail';
+      result.textContent = 'FAIL: ' + e.message;
+    }
+  });
+  frame.src = '../index.html#zscore/3';
+  document.body.appendChild(frame);
+}
+next();
+</script>
