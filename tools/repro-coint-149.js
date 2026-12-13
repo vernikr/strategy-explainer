@@ -29,4 +29,4 @@ check('ограничение полувозврата: скользящее о�
 check('пошаговое объяснение совпадает со скользящим фильтром и блокирует вход', !explanation.ok && explanation.ok === rolling.ok[29], explanation.ok);
 check('предварительный отбор с ограничением полувозврата блокирует вход', !pre.prescreen.filterOk, pre.prescreen.filterOk);
 if (failures) { console.log('\nИзвестная ошибка #149: не прошло проверок — ' + failures); process.exitCode = 1; }
-else console.log('\nПримеры #149 прошли; перенесите регрессию в CI после проверки всей цепочки.');
+else console.log('\nПримеры #149 прошли; дополнительные численные и браузерные регрессии входят в CI.');

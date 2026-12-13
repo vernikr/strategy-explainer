@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: '20'
       - run: node test/engine.test.js
+      - run: node test/coint-oscillation.test.js
       - run: node test/chapter-notes.test.js
       - run: node test/protocol-python.js
       - run: node test/protocol-node.js
@@ -55,6 +56,7 @@ jobs:
           node test/spreads-interaction.js
           node test/spreads-overview.js
           node test/smoothing-interaction.js
+          node test/coint-oscillation.js
           node test/smoothing-note.js
           node test/trades-interaction.js
           node test/exit-wording.js

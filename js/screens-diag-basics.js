@@ -240,7 +240,7 @@
       </details>
       <p>Сочетание этих показателей — диагностика, а не доказательство. Оно не доказывает ни случайного блуждания, ни структурного разрыва.</p>
       <h3>${T('halflife_dist', 'Полураспад t½ — это гистограмма, а не точка')}</h3>
-      <span class="formula">t½ = ln(2) ÷ |ln(1 + b)| ≈ 0,693 ÷ |b|<small>пример: если за день гасится 10% отклонения (b = −0,10), половина пути проходится за 0,693 ÷ 0,10 ≈ 6,9 торговых дня</small></span>
+      <span class="formula">t½ = ln(0,5) ÷ ln|1 + b|,   0 &lt; |1 + b| &lt; 1<small>Это срок уменьшения амплитуды вдвое без новых шоков; при отрицательном 1 + b знак чередуется. При 1 + b = 0 отклонение исчезает за следующий шаг (предельное значение t½ равно 0); при |1 + b| ≥ 1 амплитуда не затухает. При малом отрицательном b приближённо t½ ≈ 0,693 ÷ |b|: для b = −0,10 это около 6,9 дня.</small></span>
       <p>Средний полураспад «8 дней» может скрывать, что полгода пара сходилась за 4 дня, а другие полгода зависала на 45 дней. Поэтому полезно смотреть на разброс полупериодов по разным кускам истории.</p>
       <p>Многогоризонтные квантильные границы (их позже разбирает глава <a href="#horizons/4" style="color:var(--accent)">«Горизонты»</a>) измеряют редкость движения, а не здоровье связи. Даже экстремальная точка не заменяет DF/KPSS, CUSUM и другие проверки структурного риска.</p>`,
     mount(el) {
@@ -293,13 +293,16 @@
           '<div class="kpis">' +
             '<div class="kpi"><div class="v" style="color:' + (sm.adfPass ? ME : BAD) + '">' + f(sm.adfTau) + '</div><div class="l">DF без лагов, t_DF (порог ' + f(sm.adfCrit) + ')</div><div class="e">' + (sm.adfPass === null ? 'не оценено' : sm.adfPass ? 'отверг блуждание' : 'не отверг блуждание') + '</div></div>' +
             '<div class="kpi"><div class="v" style="color:' + (sm.kpssPass ? ME : BAD) + '">' + f(sm.kpssStat, 3) + '</div><div class="l">KPSS (порог 0,463)</div><div class="e">' + (sm.kpssPass === null ? 'не оценено' : sm.kpssPass ? 'уровень стабилен' : 'похоже на дрейф уровня') + '</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + (sm.hurst < 0.46 ? ME : BAD) + '">' + f(sm.hurst, 2) + '</div><div class="l">Показатель Хёрста H</div><div class="e">' + (sm.hurst < 0.46 ? 'возвратный (< 0,5)' : 'блуждание / тренд') + '</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + (sm.hurst < 0.46 ? ME : BAD) + '">' + f(sm.hurst, 2) + '</div><div class="l">Показатель Хёрста H</div><div class="e">' + (sm.hurst < 0.46 ? 'возвратный (&lt; 0,5)' : 'блуждание / тренд') + '</div></div>' +
           '</div>';
 
+        const stabilityNote = sm.ar1Stable === false ? '<div class="note warn" data-ar1-warning>Оценка AR(1): |1 + b| ≥ 1. Амплитуда не затухает; пробой порога DF сам по себе не подтверждает стационарность.</div>' : '';
         const cell = (vKey, title, desc) => '<td style="' + (sm.verdict === vKey ? 'background:var(--panel-2);outline:2px solid ' + (vKey === 'confirmed' ? ME : vKey === 'random_walk' ? BAD : GOLD) : 'opacity:0.65') + '"><b>' + title + '</b><br><span style="font-size:13px;color:var(--muted)">' + desc + '</span></td>';
+        el.querySelector('[data-ar1-warning]')?.remove();
+        el.querySelector('#mat3').insertAdjacentHTML('beforebegin', stabilityNote);
         el.querySelector('#mat3').innerHTML =
           '<tr><th>Матрица решений</th><th>KPSS ≤ 0,463 (уровень ровный)</th><th>KPSS &gt; 0,463 (уровень уплывает)</th></tr>' +
-          '<tr><td><b>t_DF ≤ порога</b><br><span style="font-size:13px;color:var(--muted)">есть возврат</span></td>' +
+          '<tr><td><b>t_DF ≤ порога</b><br><span style="font-size:13px;color:var(--muted)">порог DF пройден</span></td>' +
             cell('confirmed', '✓ Оба теста согласны со стационарностью', 'Основание проверять дальше, а не разрешение торговать.') +
             cell('structural_break', '⚠ Тесты расходятся', 'Одна из возможных причин — сдвиг уровня.') + '</tr>' +
           '<tr><td><b>t_DF &gt; порога</b><br><span style="font-size:13px;color:var(--muted)">нет сил отвергнуть RW</span></td>' +
@@ -307,16 +310,16 @@
             cell('random_walk', '✗ Возврат не виден', 'Совместимо с блужданием или трендом; для учебного правила вход закрыт.') + '</tr>';
 
         const bins = [
-          { lbl: '1–5 дн.', lo: 0, hi: 5 },
+          { lbl: '0–5 дн.', lo: 0, hi: 5 },
           { lbl: '5–12 дн.', lo: 5, hi: 12 },
           { lbl: '12–25 дн.', lo: 12, hi: 25 },
           { lbl: '25–59 дн.', lo: 25, hi: 59.5 },
-          { lbl: '≥ 60 / нет возврата', lo: 59.5, hi: 999 }
+          { lbl: '≥ 60 / нет оценки', lo: 59.5, hi: 999 }
         ];
         const counts = bins.map((b) => hl.values.filter((v) => v >= b.lo && v < b.hi).length);
         const mxCnt = Math.max(1, ...counts);
         el.querySelector('#hist3').innerHTML =
-          '<p class="cap">Медиана t½: <b>' + f(hl.median, 1) + ' дн.</b> · Межквартильный размах (25%–75%): <b>' + f(hl.p25, 1) + ' … ' + f(hl.p75, 1) + ' дн.</b> · Отрезков без возврата: <b>' + Math.round(hl.brokenShare * 100) + '%</b></p>' +
+          '<p class="cap">Медиана t½: <b>' + f(hl.median, 1) + ' дн.</b> · Межквартильный размах (25%–75%): <b>' + f(hl.p25, 1) + ' … ' + f(hl.p75, 1) + ' дн.</b> · Отрезков без затухания или без оценки: <b>' + Math.round(hl.brokenShare * 100) + '%</b></p>' +
           bins.map((b, idx) => {
             const pct = Math.round((counts[idx] / mxCnt) * 100);
             const barCol = idx <= 1 ? ME : idx <= 3 ? GOLD : BAD;

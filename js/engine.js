@@ -328,17 +328,19 @@
   /* Простой тест Дики — Фуллера: оцениваем регрессию Δe_t = a + b·e_{t−1}.
      Если работает «резинка», то после ухода вверх (e_{t−1} > 0) шаг чаще вниз (Δe_t < 0), то есть b < 0.
      Статистика t_DF = b ÷ SE(b) показывает, во сколько раз отрицательный наклон больше своей погрешности.
-     Период полувозврата t½ = ln(0,5) ÷ ln(1 + b): за сколько дней отклонение сжимается вдвое. */
+     Для |φ| < 1, φ = 1 + b: период уменьшения амплитуды вдвое t½ = ln(0,5) ÷ ln(|φ|).
+     При отрицательном φ отклонение меняет знак; при |φ| ≥ 1 амплитуда не затухает. */
   function dfTest(series) {
     const n = series.length, m = Math.max(0, n - 1);
-    if (n < 4) return { m, a: null, b: null, se: null, tau: null, halfLife: null, rss: null, sxx: null, sxy: null, mx: null, my: null };
+    if (n < 4) return { m, a: null, b: null, se: null, tau: null, ar1Stable: null, halfLife: null, rss: null, sxx: null, sxy: null, mx: null, my: null };
     const prev = [], step = [];
     for (let i = 1; i < n; i++) { prev.push(series[i - 1]); step.push(series[i] - series[i - 1]); }
     const f = ols(prev, step);
-    if (f.k === null) return { m, a: null, b: null, se: null, tau: null, halfLife: null, rss: null, sxx: f.sxx, sxy: f.sxy, mx: f.mx, my: f.my };
+    if (f.k === null) return { m, a: null, b: null, se: null, tau: null, ar1Stable: null, halfLife: null, rss: null, sxx: f.sxx, sxy: f.sxy, mx: f.mx, my: f.my };
     const tau = f.se !== null && f.se > 1e-12 ? f.k / f.se : null;
-    const halfLife = f.k >= -1e-9 ? null : (1 + f.k <= 1e-6 ? 0 : Math.log(0.5) / Math.log(1 + f.k));
-    return { m, a: f.alpha, b: f.k, se: f.se, tau, halfLife, rss: f.rss, sxx: f.sxx, sxy: f.sxy, mx: f.mx, my: f.my };
+    const phi = 1 + f.k, magnitude = Math.abs(phi), ar1Stable = magnitude < 1;
+    const halfLife = !ar1Stable ? null : magnitude === 0 ? 0 : Math.log(0.5) / Math.log(magnitude);
+    return { m, a: f.alpha, b: f.k, se: f.se, tau, ar1Stable, halfLife, rss: f.rss, sxx: f.sxx, sxy: f.sxy, mx: f.mx, my: f.my };
   }
 
   /* Двухшаговый тест Энгла — Грейнджера для пары (A, B):
@@ -353,15 +355,22 @@
       retR = ols(db, da).r;
     }
     const crit1 = egCrit(n, 1), crit5 = egCrit(n, 5), crit10 = egCrit(n, 10);
-    if (reg.k === null) return { n, k: null, alpha: null, seK: null, r: null, r2: null, retR, res: null, a: null, b: null, se: null, tau: null, halfLife: null, rss: null, sxx: null, sxy: null, mx: null, my: null, m: Math.max(0, n - 1), crit1, crit5, crit10, passed: false };
+    if (reg.k === null) return { n, k: null, alpha: null, seK: null, r: null, r2: null, retR, res: null, a: null, b: null, se: null, tau: null, ar1Stable: null, thresholdPassed: false, halfLife: null, rss: null, sxx: null, sxy: null, mx: null, my: null, m: Math.max(0, n - 1), crit1, crit5, crit10, passed: false };
     const res = a.map((y, i) => y - reg.alpha - reg.k * b[i]);
     const df = dfTest(res);
     return {
       n, k: reg.k, alpha: reg.alpha, seK: reg.se, r: reg.r, r2: reg.r2, retR, res,
-      a: df.a, b: df.b, se: df.se, tau: df.tau, halfLife: df.halfLife,
+      a: df.a, b: df.b, se: df.se, tau: df.tau, ar1Stable: df.ar1Stable, halfLife: df.halfLife,
       rss: df.rss, sxx: df.sxx, sxy: df.sxy, mx: df.mx, my: df.my, m: df.m,
-      crit1, crit5, crit10, passed: df.tau !== null && df.tau <= crit5
+      crit1, crit5, crit10, thresholdPassed: df.tau !== null && df.tau <= crit5,
+      passed: df.ar1Stable === true && df.tau !== null && df.tau <= crit5
     };
+  }
+
+  // Пробой порога DF не исключает взрывную знакопеременную AR(1); это отдельное условие.
+  function cointFilterPass(c, crit, maxHalfLife) {
+    return c.ar1Stable === true && c.tau !== null && c.tau <= crit &&
+      (!maxHalfLife || (c.halfLife !== null && c.halfLife <= maxHalfLife));
   }
 
   /* Скользящая проверка коинтеграции по последним m дням (строго по прошлому, без заглядывания в будущее). */
@@ -370,11 +379,11 @@
     const crit = o.tauMax != null ? o.tauMax : egCrit(m, 5);
     const maxHL = o.maxHalfLife || 0;
     const mk = () => new Array(len).fill(null);
-    const out = { m, crit, maxHalfLife: maxHL, tau: mk(), b: mk(), se: mk(), halfLife: mk(), k: mk(), r2: mk(), ok: new Array(len).fill(false) };
+    const out = { m, crit, maxHalfLife: maxHL, tau: mk(), b: mk(), se: mk(), ar1Stable: mk(), halfLife: mk(), k: mk(), r2: mk(), ok: new Array(len).fill(false) };
     for (let t = m - 1; t < len; t++) {
       const c = cointTest(a.slice(t - m + 1, t + 1), b.slice(t - m + 1, t + 1));
-      out.tau[t] = c.tau; out.b[t] = c.b; out.se[t] = c.se; out.halfLife[t] = c.halfLife; out.k[t] = c.k; out.r2[t] = c.r2;
-      out.ok[t] = c.tau !== null && c.tau <= crit && (!maxHL || (c.halfLife !== null && c.halfLife <= maxHL));
+      out.tau[t] = c.tau; out.b[t] = c.b; out.se[t] = c.se; out.ar1Stable[t] = c.ar1Stable; out.halfLife[t] = c.halfLife; out.k[t] = c.k; out.r2[t] = c.r2;
+      out.ok[t] = cointFilterPass(c, crit, maxHL);
     }
     return out;
   }
@@ -395,7 +404,7 @@
     }
     const crit = o.tauMax != null ? o.tauMax : ct.crit5;
     const maxHL = o.maxHalfLife || 0;
-    const ok = ct.tau !== null && ct.tau <= crit && (!maxHL || (ct.halfLife !== null && ct.halfLife <= maxHL));
+    const ok = cointFilterPass(ct, crit, maxHL);
     const hedge = n > 0 ? explainHedge(a, b, n, t, o) : null;
     return { coint: ct, steps, crit, maxHalfLife: maxHL, ok, hedge };
   }
@@ -477,7 +486,7 @@
     if (p.filterMode === 'prescreen') {
       const m = Math.min(a.length, p.cointWin);
       prescreen = cointTest(a.slice(0, m), b.slice(0, m));
-      const ok = prescreen.tau !== null && prescreen.tau <= crit && (!p.maxHalfLife || (prescreen.halfLife !== null && prescreen.halfLife <= p.maxHalfLife));
+      const ok = cointFilterPass(prescreen, crit, p.maxHalfLife);
       prescreen.filterOk = ok;
       prescreen.critUsed = crit;
       startAt = Math.max(startAt, m);
@@ -1541,7 +1550,7 @@
     }, params || {});
     const len = bkData.a.length;
     const w1Arr = new Array(len).fill(null), w2Arr = new Array(len).fill(null), cArr = new Array(len).fill(0);
-    const tauArr = new Array(len).fill(null), passArr = new Array(len).fill(true);
+    const tauArr = new Array(len).fill(null), passArr = new Array(len).fill(p.basketMode !== 'ols_coint');
     const sigSeries = new Array(len).fill(null);
     const crit3 = basketCrit(3, p.regN);
 
@@ -1564,7 +1573,7 @@
           w1Arr[t] = fit.weights[0]; w2Arr[t] = fit.weights[1]; cArr[t] = fit.c;
           const df = dfTest(fit.resid);
           tauArr[t] = df ? df.tau : null;
-          if (p.basketMode === 'ols_coint') passArr[t] = df !== null && df.tau <= crit3;
+          if (p.basketMode === 'ols_coint') passArr[t] = df.ar1Stable === true && df.tau !== null && df.tau <= crit3;
         }
       }
     }
@@ -1675,7 +1684,7 @@
     const startAt = Math.max(regN - 1, n - 1);
     if (t < startAt) return null;
 
-    let w1, w2, c0 = 0, r2 = null, tau = null;
+    let w1, w2, c0 = 0, r2 = null, tau = null, ar1Stable = null;
     const subY = bkData.a.slice(t - regN + 1, t + 1);
     const subB = bkData.b.slice(t - regN + 1, t + 1);
     const subC = bkData.c.slice(t - regN + 1, t + 1);
@@ -1694,6 +1703,7 @@
       w1 = fit ? fit.weights[0] : 1; w2 = 0; c0 = fit ? fit.c : 0; r2 = fit ? fit.r2 : null;
       const df = fit ? dfTest(fit.resid) : null;
       tau = df ? df.tau : null;
+      ar1Stable = df ? df.ar1Stable : null;
     } else if (o.basketMode === 'fixed') {
       w1 = o.fixedW[0]; w2 = o.fixedW[1]; c0 = 0;
     } else {
@@ -1702,6 +1712,7 @@
       c0 = fit ? fit.c : 0; r2 = fit ? fit.r2 : null;
       const df = fit ? dfTest(fit.resid) : null;
       tau = df ? df.tau : null;
+      ar1Stable = df ? df.ar1Stable : null;
     }
 
     const crit = basketCrit(o.basketMode === 'pair' ? 2 : 3, regN);
@@ -1720,7 +1731,8 @@
     const value = rows[rows.length - 1].value;
     return {
       a: bkData.a[t], b: bkData.b[t], c: bkData.c[t],
-      w1, w2, c0, r2, tau, crit, pass: tau !== null ? tau <= crit : true,
+      w1, w2, c0, r2, tau, ar1Stable, crit,
+      pass: tau !== null ? ar1Stable === true && tau <= crit : o.basketMode !== 'ols_coint',
       mA, mB, mC, sBB, sCC, sBC, sBA, sCA,
       rows, sum, mean, sumSq, variance, std, value, z: std > 1e-9 ? (value - mean) / std : null
     };
@@ -2136,14 +2148,15 @@
     const kpssPass = kp.pass;
     const hurst = hurstExp(series);
     let verdict = 'not_evaluated';
-    if (adfPass !== null && kpssPass !== null) {
+    if (adfPass === true && df.ar1Stable === false) verdict = 'ar1_unstable';
+    else if (adfPass !== null && kpssPass !== null) {
       verdict = 'random_walk';
       if (adfPass && kpssPass) verdict = 'confirmed';
       else if (!adfPass && kpssPass) verdict = 'low_power';
       else if (adfPass && !kpssPass) verdict = 'structural_break';
     }
     return {
-      adfTau: df ? df.tau : null, adfCrit: crit, adfPass, fitted,
+      adfTau: df ? df.tau : null, adfCrit: crit, adfPass, ar1Stable: df.ar1Stable, fitted,
       kpssStat: kp.stat, kpssCrit: kp.crit5, kpssPass,
       hurst, verdict
     };
@@ -2158,9 +2171,8 @@
       total++;
       const sub = series.slice(i, i + w);
       const df = dfTest(sub);
-      if (df && df.b < -0.005 && 1 + df.b > 0.02) {
-        const hl = Math.min(60, -Math.LN2 / Math.log(1 + df.b));
-        vals.push(round2(hl));
+      if (df.halfLife !== null && Number.isFinite(df.halfLife)) {
+        vals.push(round2(Math.min(60, df.halfLife)));
       } else {
         broken++;
         vals.push(60);

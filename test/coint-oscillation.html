@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Колебательный остаток и учебный фильтр</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result=document.getElementById('result');
+const pending=[320,1536].flatMap(width=>['coint/3','coint/6','coint/8','baskets/6','diag/3'].map(route=>({width,route})));
+function next(){
+ const item=pending.shift();if(!item){result.dataset.status='pass';result.textContent='OK: колебания и фильтр';return;}
+ const frame=document.createElement('iframe');frame.title=item.route+' '+item.width;frame.style.cssText='width:'+item.width+'px;height:900px;border:0';
+ frame.addEventListener('load',async()=>{try{
+  const d=frame.contentDocument,w=frame.contentWindow;await d.fonts.ready;
+  const B=[100,101,102,103,104,105];
+  const setPair=(A)=>{for(const [key,vals] of [['b',B],['a',A]])vals.forEach((v,i)=>{const e=d.querySelector(`#inpt input[data-r="${key}"][data-i="${i}"]`);e.value=String(v);e.dispatchEvent(new w.Event('input',{bubbles:true}));});};
+  for(const theme of ['claude','classic']){
+   d.querySelector('[data-theme-val="'+theme+'"]').click();await Promise.resolve();await d.fonts.ready;
+   if(item.route==='coint/6'){
+    setPair([201,201,206,203,213,202]);
+    let c=w.Engine.cointTest([201,201,206,203,213,202],B),text=d.querySelector('#steps').textContent;
+    if(!(c.b< -2&&c.thresholdPassed&&!c.passed&&!c.ar1Stable&&c.halfLife===null))throw Error('расходящийся пример не воспроизведён');
+    if(!text.includes('амплитуда не затухает')||!text.includes('учебный фильтр: не пройден')||!text.includes('→ пройден')||text.includes('переворачивается быстрее'))throw Error('не разделены порог и фильтр');
+    setPair([201,202,204,206,208,210]);
+    c=w.Engine.cointTest([201,202,204,206,208,210],B);text=d.querySelector('#steps').textContent;
+    if(!(c.b< -1&&c.b> -2&&c.ar1Stable&&c.halfLife>0)||!text.includes('знак чередуется, срок относится к амплитуде'))throw Error('устойчивое колебание не описано');
+    d.querySelector('#pr button').click();
+    c=w.Engine.cointTest([260,253,254,255,254,260],[104,101,103,103,102,105]);text=d.querySelector('#steps').textContent;
+    if(!c.ar1Stable||Math.abs(c.halfLife-Math.log(.5)/Math.log(.2))>1e-8||!text.includes('0,43'))throw Error('обычный пример изменился');
+  } else if(item.route==='diag/3') {
+    const original=w.Engine.stationarityMatrix;
+    const residual=Array.from({length:45},(_,t)=>(-1.1)**t+0.1*Math.sin(1.7*t));
+    w.Engine.stationarityMatrix=()=>original(residual);
+    d.querySelector('#b3 button').click();
+    if(!d.querySelector('[data-ar1-warning]')?.textContent.includes('Амплитуда не затухает'))throw Error('нет предупреждения о расходящихся колебаниях');
+    if(d.querySelector('#mat3 [style*=outline]'))throw Error('неустойчивая AR(1) ошибочно попала в ячейку матрицы');
+    w.Engine.stationarityMatrix=original;
+    d.querySelector('#b3 button').click();
+    if(d.querySelector('[data-ar1-warning]'))throw Error('предупреждение не удалено при смене ряда');
+    if(!d.querySelector('#hist3').textContent.includes('без затухания или без оценки'))throw Error('не уточнена гистограмма');
+  } else {
+    const text=d.querySelector('#screen .text').textContent;
+    if(item.route==='coint/3'&&(!text.includes('знак меняется')||!text.includes('амплитуда не затухает')))throw Error('нет границ AR(1)');
+    if(item.route==='coint/8'&&!text.includes('хотя бы одно условие не выполнено'))throw Error('нет описания двух условий');
+    if(item.route==='baskets/6'&&!text.includes('|1 + b| < 1'))throw Error('нет условия корзины');
+  }
+  // Известное десктопное переполнение таблицы ручного экрана отслеживается отдельно в #150.
+  if(d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==item.width||(item.route!=='coint/6'&&d.documentElement.scrollWidth>w.innerWidth)||(item.width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth))throw Error('тема/формула/ширина: '+JSON.stringify({theme:d.documentElement.dataset.theme, expected:theme, inner:w.innerWidth, scroll:d.documentElement.scrollWidth, client:d.documentElement.clientWidth, errors:d.querySelectorAll('.katex-error,.katex-missing').length}));
+  }
+  frame.remove();next();
+ }catch(e){result.dataset.status='fail';result.textContent='FAIL: '+item.route+'/'+item.width+' '+e.message;}});
+ frame.src='../index.html#'+item.route;document.body.appendChild(frame);
+}
+next();
+</script>
