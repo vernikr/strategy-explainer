@@ -26,7 +26,7 @@ jobs:
       - run: node test/registry.js
 
   browser-regression:
-    name: EWMA — интерактивная и мобильная регрессия
+    name: EWMA и матрица спредов — браузерная регрессия
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,3 +40,4 @@ jobs:
           test -n "$CHROME"
           export CHROME CHROME_FLAGS="--headless=new --no-sandbox --disable-dev-shm-usage"
           node test/ewma-interaction.js
+          node test/spreads-interaction.js

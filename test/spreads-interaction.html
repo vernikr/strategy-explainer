@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия матрицы методов спреда</title>
+<output id="result">Ожидание экранов</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+let remaining = 2;
+function fail(e) {
+  result.dataset.status = 'fail';
+  result.textContent = 'FAIL: ' + e.message;
+}
+const widths = [320, 1536];
+function checkNext() {
+  const width = widths.shift();
+  if (!width) return;
+  const frame = document.createElement('iframe');
+  frame.title = 'Матрица, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      if (w.innerWidth !== width) throw Error('неверная ширина окна: ' + w.innerWidth);
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        if (d.documentElement.dataset.theme !== theme) throw Error('тема не переключилась');
+        for (const tab of ['coords', 'prep', 'cross']) {
+          d.querySelector('[data-tab="' + tab + '"]').click();
+          if (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('переполнение страницы: ' + width + ' ' + tab + ' ' + d.documentElement.scrollWidth + '/' + d.documentElement.clientWidth);
+          if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка KaTeX: ' + tab);
+          if (!d.querySelector('#mx-full-tbl .katex-mathml')) throw Error('в таблице нет формул с MathML: ' + tab);
+          const cell = d.querySelector('#mx-full-tbl td.mx-cell');
+          if (!cell || !cell.dataset.tip || /<span|\{\{/.test(cell.dataset.tip)) throw Error('потерян текст подсказки: ' + tab);
+          cell.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 40, clientY: 40 }));
+          const tip = d.querySelector('#mx-tip');
+          if (tip.style.display !== 'block' || tip.textContent !== cell.dataset.tip) throw Error('подсказка не открылась: ' + tab);
+        }
+      }
+      frame.remove();
+      remaining--;
+      if (remaining) checkNext();
+      if (!remaining && result.dataset.status !== 'fail') {
+        result.dataset.status = 'pass';
+        result.textContent = 'OK: вкладки матрицы, формулы и подсказки на 320 и 1536 px';
+      }
+    } catch (e) { fail(e); }
+  });
+  frame.src = '../index.html#spreads/4';
+  document.body.appendChild(frame);
+}
+checkNext();
+</script>

@@ -34,7 +34,7 @@
       const row = (name, days, m) => '<tr><td>' + name + '</td><td>' + days + '</td><td>' + m.count + '</td><td>' + col(m.total) + '</td><td>' + (m.avg === null ? '—' : col(m.avg)) + '</td></tr>';
       el.innerHTML = `
         <div class="viz"><h4>Журнал проверки</h4>
-          <p class="cap">Перебрано вариантов: ${NS.length * ENTRIES.length}. Лучший на прошлом: окно ${best.n} дней, вход ${U.fmt(best.entryZ)}σ.</p>
+          <p class="cap">Перебрано вариантов: ${NS.length * ENTRIES.length}. Лучший на прошлом: окно ${best.n} дней, вход ${M(`${MN(best.entryZ)}\\sigma`)}.</p>
           <table class="t" id="ft"></table>
           <div class="btns" style="margin-top:12px"><button class="b primary" id="open">Открыть отложенный отрезок</button></div>
           <div class="note" id="verdict">Сначала угадайте: итог на новых днях будет лучше, хуже или таким же?</div></div>`;
