@@ -23,6 +23,14 @@ function next(){
     setPair([201,202,204,206,208,210]);
     c=w.Engine.cointTest([201,202,204,206,208,210],B);text=d.querySelector('#steps').textContent;
     if(!(c.b< -1&&c.b> -2&&c.ar1Stable&&c.halfLife>0)||!text.includes('знак чередуется, срок относится к амплитуде'))throw Error('устойчивое колебание не описано');
+    setPair([195,204,208,202,221,200]);
+    c=w.Engine.cointTest([195,204,208,202,221,200],B);text=d.querySelector('#steps').textContent;
+    if(c.b!==-2||c.ar1Stable!==false||c.halfLife!==null||!text.includes('амплитуда не затухает'))throw Error('граница φ = −1');
+    setPair([198,202,207,208,205,210]);
+    c=w.Engine.cointTest([198,202,207,208,205,210],B);text=d.querySelector('#steps').textContent;
+    if(c.b!==-1||c.halfLife!==0||!text.includes('отклонение исчезает за следующий шаг')||!text.includes('предел равен 0'))throw Error('нулевой множитель AR(1)');
+    B.forEach((_,i)=>{const input=d.querySelector(`#inpt input[data-r="b"][data-i="${i}"]`);input.value='100';input.dispatchEvent(new w.Event('input',{bubbles:true}));});
+    if(!d.querySelector('#steps').textContent.includes('Все значения B одинаковы'))throw Error('вырожденная регрессия не описана');
     d.querySelector('#pr button').click();
     c=w.Engine.cointTest([260,253,254,255,254,260],[104,101,103,103,102,105]);text=d.querySelector('#steps').textContent;
     if(!c.ar1Stable||Math.abs(c.halfLife-Math.log(.5)/Math.log(.2))>1e-8||!text.includes('0,43'))throw Error('обычный пример изменился');

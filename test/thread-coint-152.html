@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Сквозная нить: границы полувозврата</title>
+<output id="result">Ожидание</output><script>
+'use strict';
+const result=document.getElementById('result'),widths=[320,1536];
+function next(){const width=widths.shift();if(!width){result.dataset.status='pass';result.textContent='OK: сквозная нить';return;}
+ const frame=document.createElement('iframe');frame.style.cssText='width:'+width+'px;height:900px;border:0';
+ frame.onload=async()=>{try{
+  const d=frame.contentDocument,w=frame.contentWindow;await d.fonts.ready;
+  function sample(phi){const r=Array.from({length:35},(_,t)=>phi**t+.1*Math.sin(1.7*t));const b=r.map((_,t)=>100+t/2),a=r.map((v,t)=>2*b[t]+v);return w.Engine.cointTest(a.slice(0,30),b.slice(0,30));}
+  for(const theme of ['claude','classic']){
+   d.querySelector('[data-theme-val="'+theme+'"]').click();await Promise.resolve();await d.fonts.ready;
+   const box=d.querySelector('.chapter-thread');if(!box)throw Error('нет блока сквозной нити');
+   let text=box.textContent;
+   if(!text.includes('−4,32')||!text.includes('5,6 дн.')||!text.includes('учебный фильтр пройден'))throw Error('изменился основной пример');
+   // Нить кэшируется при загрузке; инъекция результата и вставка её реального HTML в тот же блок проверяют условные ветви и вёрстку.
+   function draw(link){const out=w.THREAD({...w.Engine,cointTest:()=>link});box.innerHTML='<p>'+out.coint+'</p>';if(d.documentElement.scrollWidth>w.innerWidth)throw Error('переполнение условного текста');return box.textContent;}
+   const unstable=sample(-1.1);text=draw(unstable);
+   if(!unstable.thresholdPassed||unstable.ar1Stable!==false||unstable.passed||!text.includes('порог DF пройден')||!text.includes('учебный фильтр не пройден')||!text.includes('амплитуда не затухает')||text.includes('0,0 дн'))throw Error('расходящийся пример');
+   text=draw(sample(-.5));if(!text.includes('знак отклонения чередуется')||!text.includes('0,8 дн.'))throw Error('затухающие колебания');
+   const missing=w.Engine.cointTest([1,2,3,4,5,6],[3,3,3,3,3,3]);text=draw(missing);
+   if(!text.includes('β̂ не оценён')||!text.includes('полувозврат не оценён')||/NaN|undefined|0,0 дн/.test(text))throw Error('не оценено');
+   const zero={...sample(-.5),b:-1,ar1Stable:true,halfLife:0};text=draw(zero);
+   if(!text.includes('исчезает за следующий шаг')||!text.includes('предельный полувозврат равен 0'))throw Error('нулевой предел');
+   text=draw({...zero,b:-1+1e-10,halfLife:.03});if(!text.includes('менее чем за 0,1 дня')||text.includes('0,0 дн'))throw Error('очень короткий ненулевой полувозврат');
+   if(d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||d.documentElement.scrollWidth>w.innerWidth)throw Error('тема, формула или переполнение');
+  }
+  frame.remove();next();
+ }catch(e){result.dataset.status='fail';result.textContent='FAIL '+width+': '+e.message;}};
+ frame.src='../index.html#coint/1';document.body.appendChild(frame);
+}
+next();
+</script>
