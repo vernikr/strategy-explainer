@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>Неустойчивые колебания корзины</title>
+<output id="result">Ожидание</output>
+<script>
+'use strict';
+const output=document.getElementById('result');
+const combinations=[320,1536];
+function next(){
+ const width=combinations.shift();if(!width){output.dataset.status='pass';output.textContent='OK: реальные расчёты корзины';return;}
+ const frame=document.createElement('iframe');frame.style.cssText='width:'+width+'px;height:900px;border:0';
+ frame.onload=async()=>{try{
+  const d=frame.contentDocument,w=frame.contentWindow;await d.fonts.ready;
+  for(const theme of ['claude','classic']){
+   d.querySelector('[data-theme-val="'+theme+'"]').click();await Promise.resolve();await d.fonts.ready;
+   const n=120,res=Array.from({length:n},(_,t)=>(-1.1)**t+.1*Math.sin(1.7*t));
+   const b=res.map((_,t)=>100+t/2),c=res.map((_,t)=>80+2*Math.sin(.73*t)),a=res.map((v,t)=>1.2*b[t]+.7*c[t]+v),data={a,b,c};
+   const original=w.Engine.genBasketScenario;w.Engine.genBasketScenario=()=>data;
+   d.querySelector('#modes [data-i="3"]').click();
+   const slider=d.querySelector('#day');slider.value='74';slider.dispatchEvent(new w.Event('input',{bubbles:true}));
+   const ex=w.Engine.explainBasket(data,75,30,74,{basketMode:'ols_coint'});
+   const bt=w.Engine.backtestBasket(data,{basketMode:'ols_coint',regN:75,n:30});
+   if(!(ex.tau<ex.crit&&!ex.ar1Stable&&!ex.pass&&Math.abs(ex.z)>=2&&!bt.pass[74]&&bt.pos[74]===0))throw Error('синтетический случай не достиг нужных условий');
+   let rows=d.querySelectorAll('#steps .row');
+   if(!rows[2].textContent.includes('фильтр не пройден')||!rows[2].textContent.includes('|1 + b| ≥ 1')||!rows[4].textContent.includes('блокирует вход')||!rows[4].textContent.includes('|1 + b| ≥ 1'))throw Error('экран неверно объяснил блокировку при пройденном пороге');
+   d.querySelector('#modes [data-i="2"]').click();
+   if(d.querySelector('#steps .row:nth-child(5)').textContent.includes('фильтр Маккиннона блокирует вход'))throw Error('фильтр применён к нефильтруемому режиму');
+   d.querySelector('#modes [data-i="1"]').click();
+   if(!d.querySelector('#steps .row:nth-child(3)').textContent.includes('не требуется'))throw Error('фиксированная корзина');
+   const degenerate={a:Array.from({length:n},(_,t)=>100+Math.sin(t)),b:Array(n).fill(100),c:Array(n).fill(100)};
+   w.Engine.genBasketScenario=()=>degenerate;
+   d.querySelector('#modes [data-i="3"]').click();
+   const empty=w.Engine.explainBasket(degenerate,75,30,74,{basketMode:'ols_coint'});
+   const text=d.querySelector('#steps .row:nth-child(3)').textContent;
+   if(empty.tau!==null||empty.pass||!text.includes('не оценена')||text.includes('не требуется'))throw Error('недоступная оценка описана неверно');
+   w.Engine.genBasketScenario=original;
+   if(d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||d.documentElement.scrollWidth>w.innerWidth)throw Error('тема, формула или переполнение');
+  }
+  frame.remove();next();
+ }catch(e){output.dataset.status='fail';output.textContent='FAIL: '+width+' '+e.message;}};
+ frame.src='../index.html#baskets/7';document.body.appendChild(frame);
+}
+next();
+</script>

@@ -63,6 +63,16 @@ assert(df.tau<E.basketCrit(3,30));assert.strictEqual(df.ar1Stable,false);
 const basket=E.backtestBasket(data,{basketMode:'ols_coint',regN:30,n:10,delay:0});
 const bx=E.explainBasket(data,30,10,29,{basketMode:'ols_coint'});
 assert.strictEqual(basket.pass[29],false);assert.strictEqual(bx.ar1Stable,false);assert.strictEqual(bx.pass,basket.pass[29]);
+// Открытая корзина закрывается при смене режима, новые входы не проходят при обеих задержках.
+const rg=E.mulberry32(1), ba=[],bb=[],bc=[];let u=0,v=100,q=80;
+for(let t=0;t<160;t++){v+=rg()-.5;q+=rg()-.5;u=t<90?.85*u+(rg()-.5)*5:-1.25*u+(rg()-.5)*.2;bb.push(v);bc.push(q);ba.push(1.2*v+.7*q+u)}
+for(const delay of [0,1]){
+ const dat={a:ba,b:bb,c:bc},p={basketMode:'ols_coint',regN:20,n:8,entryZ:.75,exitZ:.2,stopZ:4,delay};
+ const r=E.backtestBasket(dat,p),ex=E.explainBasket(dat,20,8,105,{basketMode:'ols_coint'});
+ assert.strictEqual(ex.ar1Stable,false);assert(ex.tau<ex.crit);assert.strictEqual(r.pass[105],false);
+ assert.strictEqual(r.signal[105].type,'close');assert(r.trades.some(tr=>tr.signalOut===105&&tr.exitIdx===105+delay));
+ assert.strictEqual(r.pass[107],false);assert.strictEqual(r.pos[107],0);assert(Math.abs(r.z[107])>p.entryZ);assert(!r.signal[107]);
+}
 // Чистый результат порога DF остаётся виден отдельно; матрица не называет его подтверждением устойчивости.
 const matrix=E.stationarityMatrix(e);
 assert.strictEqual(matrix.adfPass,true);assert.strictEqual(matrix.ar1Stable,false);assert.strictEqual(matrix.verdict,'ar1_unstable');
