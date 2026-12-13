@@ -99,6 +99,11 @@
      Ключи — то, что возвращает symbolKeys() из math.js: x, \\alpha, P_1, \\hat{\\beta}, z_{\\text{entry}}, \\mathrm{SE}.
      Тест test/math.test.js требует, чтобы каждый символ каждой формулы в M()/MD()/словаре был в этом списке. */
   window.NOTATION_ROWS = ROWS;
+  /* Единый способ показать символ реестра в таблице и в начале главы. */
+  window.renderNotationSymbol = (r) => {
+    const tex = r[3] || r[1].join(',\\ ');
+    return tex ? window.M(tex) : r[0];
+  };
   /* номера, а не величины: в «где:» под формулой не расшифровываются каждый раз */
   window.NOTATION_INDEX = ['t', 'k', 'i', 'j', 'l'];
   /* английские слова и единицы, допустимые в \\text{…} отдельно от символа */
@@ -112,7 +117,7 @@
     full: true,
     mount(el) {
       el.innerHTML = '<div class="viz"><table class="t left"><tr><th>Буква</th><th>Смысл</th></tr>' +
-        ROWS.map((r) => '<tr><td><b>' + (r[3] || r[1].length ? window.M(r[3] || r[1].join(',\\ ')) : r[0]) + '</b></td><td>' + window.MT(r[2]) + '</td></tr>').join('') + '</table>' +
+        ROWS.map((r) => '<tr><td><b>' + window.renderNotationSymbol(r) + '</b></td><td>' + window.MT(r[2]) + '</td></tr>').join('') + '</table>' +
         '<div class="note">Индексы <b>' + window.M('t') + '</b> (номер бара) и <b>' + window.M('k') + '</b> (сколько баров назад) — это номера, а не величины. В начале каждой главы есть блок «Обозначения этой главы».</div></div>';
     }
   });

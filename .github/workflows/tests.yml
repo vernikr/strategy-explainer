@@ -53,3 +53,4 @@ jobs:
           node test/robust-interaction.js
           node test/robust-compare.js
           node test/notation-interaction.js
+          node test/chapter-symbols.js

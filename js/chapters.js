@@ -131,7 +131,11 @@
   const box = (cls, html) => { const d = document.createElement('div'); d.className = 'card chapter-frame ' + cls; d.innerHTML = html; return d; };
   function symbols(c) {
     const rows = window.NOTATION_ROWS || [];
-    const items = (c.sym || []).map((k) => { const r = rows.find((x) => x[0] === k); return r ? '<li><b>' + r[0] + '</b> — ' + r[1] + '</li>' : ''; }).join('');
+    const items = (c.sym || []).map((k) => {
+      const r = rows.find((x) => x[0] === k);
+      if (!r) return '';
+      return '<li><b>' + window.renderNotationSymbol(r) + '</b> — ' + window.MT(r[2]) + '</li>';
+    }).join('');
     return items ? '<div class="chapter-sym"><b>Обозначения этой главы:</b><ul>' + items + '</ul><p><a href="#intro/6">Полная таблица обозначений</a></p></div>' : '';
   }
   let thread = null;

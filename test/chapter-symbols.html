@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия расшифровок обозначений глав</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+async function check(frame, width) {
+  const d = frame.contentDocument, w = frame.contentWindow;
+  const routes = w.STRATEGIES.filter((s) => s.ready && w.CHAPTERS[s.id]?.sym?.length).map((s) => s.id);
+  if (routes.length < 20) throw Error('неполный список глав');
+  for (const route of routes) {
+    const changed = new Promise((resolve) => w.addEventListener('hashchange', resolve, { once: true }));
+    w.location.hash = route + '/1';
+    await changed;
+    await new Promise((resolve) => w.setTimeout(resolve, 0));
+    const keys = w.CHAPTERS[route].sym, items = [...d.querySelectorAll('.chapter-open .chapter-sym li')];
+    if (items.length !== keys.length) throw Error(route + ': неверное число обозначений');
+    for (let i = 0; i < keys.length; i++) {
+      const row = w.NOTATION_ROWS.find((r) => r[0] === keys[i]);
+      const item = items[i];
+      if (!row) throw Error(route + ': нет ' + keys[i]);
+      const tex = row[3] || row[1].join(',\\ ');
+      if (tex && item.querySelector('b annotation')?.textContent !== tex) throw Error(route + ': неверная формула ' + keys[i]);
+      const rendered = d.createElement('div');
+      rendered.innerHTML = w.MT(row[2]);
+      const definition = item.cloneNode(true);
+      definition.querySelector('b').remove();
+      if (definition.innerHTML !== ' — ' + rendered.innerHTML) throw Error(route + ': неверная расшифровка ' + keys[i]);
+    }
+    for (const theme of ['claude', 'classic']) {
+      d.querySelector('[data-theme-val="' + theme + '"]').click();
+      if (d.documentElement.dataset.theme !== theme || d.querySelector('.chapter-sym .katex-error,.chapter-sym .katex-missing') || w.innerWidth !== width || d.documentElement.scrollWidth > w.innerWidth || (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error(route + ': ошибка темы, формулы или переполнение');
+    }
+  }
+}
+function next() {
+  const width = widths.shift();
+  if (!width) { result.dataset.status = 'pass'; result.textContent = 'OK: расшифровки обозначений глав'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = 'Обозначения глав, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try { await frame.contentDocument.fonts.ready; await check(frame, width); frame.remove(); next(); }
+    catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + e.message; }
+  });
+  frame.src = '../index.html#intro/1';
+  document.body.appendChild(frame);
+}
+next();
+</script>
