@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>Диагностика AR(1) в здоровье Калмана</title>
+<output id="result">Ожидание</output><script>
+'use strict';
+const result=document.getElementById('result'),widths=[320,1536];
+function next(){const width=widths.shift();if(!width){result.dataset.status='pass';result.textContent='OK: диагностика и здоровье';return;}
+ const frame=document.createElement('iframe');frame.style.cssText='width:'+width+'px;height:900px;border:0';frame.onload=async()=>{try{
+  const d=frame.contentDocument,w=frame.contentWindow;await d.fonts.ready;
+  for(const theme of ['claude','classic']){
+   d.querySelector('[data-theme-val="'+theme+'"]').click();await Promise.resolve();await d.fonts.ready;
+   const rng=w.Engine.mulberry32(27),a=[],b=[];let v=100,x=1;
+   for(let t=0;t<320;t++){v+=rng()-.5;x=-1.00001*x+.01*(rng()-.5);b.push(v);a.push(12+1.2*v+x)}
+   const data={a,b,aExec:a.slice(),bExec:b.slice(),trueBeta:Array(320).fill(1.2),isGlitch:Array(320).fill(false)};
+   const original=w.Engine.genDiagScenario;w.Engine.genDiagScenario=()=>data;
+   d.querySelector('#sc7 button').click();
+   const slider=d.querySelector('#sl7 input[type="range"]');slider.value='50';slider.dispatchEvent(new w.Event('input',{bubbles:true}));
+   const ex=w.Engine.explainDiag(data,40,50),text=d.querySelector('#right7').textContent;
+   if(ex.health!=='broken'||ex.healthCheckLen!==35||ex.stMat.ar1Stable!==false||ex.stMat.adfTau>=ex.stMat.adfCrit)throw Error('нет воспроизведения случая');
+   if(!text.includes('Тревога: вход закрыт')||!text.includes('|1 + b| ≥ 1')||!text.includes('последние 35 инноваций'))throw Error('датчики не соответствуют торговому окну');
+   slider.value='49';slider.dispatchEvent(new w.Event('input',{bubbles:true}));
+   const pre=d.querySelector('#right7').textContent;
+   if(!pre.includes('DF, KPSS и Хёрст ещё не проверены')||!pre.includes('не оценено')||pre.includes('Условия выполнены'))throw Error('прогрев показан как проверка');
+   w.Engine.genDiagScenario=original;
+   if(d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||d.documentElement.scrollWidth>w.innerWidth)throw Error('тема, формула или переполнение');
+  }
+  frame.remove();next();
+ }catch(e){result.dataset.status='fail';result.textContent='FAIL '+width+': '+e.message;}};frame.src='../index.html#diag/7';document.body.appendChild(frame);}
+next();
+</script>

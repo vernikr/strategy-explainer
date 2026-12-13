@@ -17,10 +17,10 @@
   ];
 
   const badgeHtml = (st) => st === 'broken'
-    ? '<span class="pill stop">Связь разорвана</span>'
+    ? '<span class="pill stop">Тревога: вход закрыт</span>'
     : st === 'warn'
-      ? '<span class="pill time">Связь ослабла</span>'
-      : '<span class="pill ok">Связь здорова</span>';
+      ? '<span class="pill time">Внимание: связь не подтверждена</span>'
+      : '<span class="pill ok">Условия выполнены</span>';
 
   /* ---------- 5. Ручной расчёт фильтра Калмана на 6 днях ---------- */
   const s5 = { qBeta: 0.002, obsVar: 4.0, addSpike: false, huberOn: true };
@@ -195,7 +195,7 @@
             '<div class="kpi"><div class="v">' + m.count + '</div><div class="l">сделок</div><div class="e">' + MODES.find((x) => x.id === s6.mode).name + '</div></div>' +
             '<div class="kpi"><div class="v">' + col(m.total, 1) + ' п.</div><div class="l">чистый итог</div><div class="e">после издержек</div></div>' +
             '<div class="kpi"><div class="v">' + f(-m.maxDD, 1) + ' п.</div><div class="l">макс. просадка</div><div class="e">глубина худшей ямы</div></div>' +
-            '<div class="kpi"><div class="v" style="color:' + (brokenDays > 20 ? GOLD : ME) + '">' + brokenDays + ' дн.</div><div class="l">флаг разрыва связи</div><div class="e">дней под блокировкой входов</div></div>' +
+            '<div class="kpi"><div class="v" style="color:' + (brokenDays > 20 ? GOLD : ME) + '">' + brokenDays + ' дн.</div><div class="l">дни тревоги связи</div><div class="e">дней под блокировкой входов</div></div>' +
             '<div class="kpi"><div class="v">' + bt.breakExits + '</div><div class="l">досрочных выходов</div><div class="e">по сигналу распада связи</div></div>' +
           '</div>';
 
@@ -302,7 +302,7 @@
 
       function render7() {
         const ex = E.explainDiag(dg, s7.n, s7.day, { diagMode: 'kalman_health' });
-        const sm = ex.stMat;
+        const sm = ex.stMat || { adfTau: null, adfCrit: null, adfPass: null, ar1Stable: null, kpssStat: null, kpssPass: null, hurst: null };
 
         el.querySelector('#left7').innerHTML =
           '<h4>Шаг Калмана и сверка 4 методов наклона в день #' + (s7.day + 1) + '</h4>' +
@@ -319,11 +319,12 @@
         el.querySelector('#right7').innerHTML =
           '<h4>Паспорт здоровья пары на вечер дня #' + (s7.day + 1) + '</h4>' +
           '<div style="margin:6px 0 12px;display:flex;align-items:center;gap:10px">' + badgeHtml(ex.health) + '<span style="color:var(--muted)">Итоговый z-score сигнала: <b>' + U.sgn(ex.z) + 'σ</b></span></div>' +
+          '<p class="cap">' + (ex.healthCheckLen ? 'Датчики DF, KPSS и Хёрста: те же последние ' + ex.healthCheckLen + ' инноваций, что использует торговый индикатор.' : 'DF, KPSS и Хёрст ещё не проверены: до первого окна индикатор предупреждает, но не блокирует сделки.') + ' ERT использует до 70 последних инноваций. Оценки не доказывают состояние связи.</p>' +
           '<table class="t">' +
             '<tr><th>Датчик диагностики</th><th>Текущее число</th><th>Вердикт датчика</th></tr>' +
-            '<tr><td>Дики — Фуллер без лагов, t_DF (порог для подобранного β̂)</td><td>' + f(sm.adfTau) + ' (порог ' + f(sm.adfCrit) + ')</td><td>' + (sm.adfPass === null ? 'не оценено' : sm.ar1Stable === false ? '<span class="neg">оценка |1 + b| ≥ 1: амплитуда не затухает</span>' : sm.adfPass ? '<span class="pos">✓ порог DF пройден</span>' : '<span class="neg">✗ порог DF не пройден</span>') + '</td></tr>' +
+            '<tr><td>Дики — Фуллер без лагов, t_DF (порог для подобранного β̂)</td><td>' + f(sm.adfTau) + ' (порог ' + f(sm.adfCrit) + ')</td><td>' + (sm.ar1Stable === false ? '<span class="neg">оценка |1 + b| ≥ 1: амплитуда не затухает; тревога</span>' : sm.adfPass === null ? 'не оценено' : sm.adfPass ? '<span class="pos">✓ порог DF пройден</span>' : '<span class="neg">✗ порог DF не пройден</span>') + '</td></tr>' +
             '<tr><td>Зеркальный тест KPSS</td><td>' + f(sm.kpssStat, 3) + ' (порог 0,463)</td><td>' + (sm.kpssPass === null ? 'не оценено' : sm.kpssPass ? '<span class="pos">✓ уровень стабилен</span>' : '<span class="neg">✗ дрейф уровня.</span>') + '</td></tr>' +
-            '<tr><td>Показатель Хёрста H</td><td><b>' + f(sm.hurst, 2) + '</b></td><td>' + (sm.hurst < 0.46 ? '<span class="pos">✓ возвратный ряд (&lt; 0,5)</span>' : '<span class="neg">✗ память тренда / RW</span>') + '</td></tr>' +
+            '<tr><td>Показатель Хёрста H</td><td><b>' + f(sm.hurst, 2) + '</b></td><td>' + (sm.hurst === null ? 'не оценено' : sm.hurst < 0.46 ? '<span class="pos">✓ возвратный ряд (&lt; 0,5)</span>' : '<span class="neg">✗ память тренда / RW</span>') + '</td></tr>' +
             '<tr><td>Счётчик разрыва CUSUM</td><td><b>' + f(ex.cusumScore) + '</b> (пороги 4,0 / 6,5)</td><td>' + (ex.cusumScore >= 6.5 ? '<span class="neg">✗ пробой разрыва.</span>' : ex.cusumScore >= 4.0 ? '<span style="color:' + GOLD + '">⚠ накоплен увод</span>' : '<span class="pos">✓ в норме</span>') + '</td></tr>' +
             '<tr><td>Интервал смен стороны ERT и разброс σ</td><td><b>' + (ex.ertInfo.ert === null ? 'не оценено' : f(ex.ertInfo.ert, 1) + ' дн.') + '</b> · σ = ' + f(ex.ertInfo.sigma) + ' п.</td><td>' + (ex.ertInfo.valid ? '<span class="pos">✓ торгуемый размах</span>' : '<span class="neg">✗ микрошум</span>') + '</td></tr>' +
           '</table>';

@@ -20,6 +20,7 @@ jobs:
           node-version: '20'
       - run: node test/engine.test.js
       - run: node test/coint-oscillation.test.js
+      - run: node test/diag-health-151.test.js
       - run: node test/chapter-notes.test.js
       - run: node test/protocol-python.js
       - run: node test/protocol-node.js
@@ -58,6 +59,7 @@ jobs:
           node test/smoothing-interaction.js
           node test/coint-oscillation.js
           node test/coint-basket-interaction.js
+          node test/diag-health-151.js
           node test/smoothing-note.js
           node test/trades-interaction.js
           node test/exit-wording.js

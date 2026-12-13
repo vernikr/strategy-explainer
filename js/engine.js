@@ -2317,7 +2317,9 @@
     const len = dg.a.length;
     const kEst = new Array(len).fill(null), aEst = new Array(len).fill(null);
     const spread = new Array(len).fill(null), zArr = new Array(len).fill(null);
-    const health = new Array(len).fill('ok');
+    // До первого окна проверки и при недоступной оценке не объявляем связь здоровой.
+    // Предупреждение не блокирует сделки; оценённая неустойчивость — тревога.
+    const health = new Array(len).fill(p.diagMode === 'kalman_health' ? 'warn' : 'ok');
 
     const kf = kalmanHedge(dg.b, dg.a, {
       qAlpha: 0.0001, qBeta: 0.0000035, obsVar: 3.2,
@@ -2377,10 +2379,11 @@
             const kp = kpssTest(innovTail);
             const h = hurstExp(innovTail);
             const stM = dfTest(innovTail);
-            const adfOk = stM && stM.tau !== null && stM.tau <= egCrit(innovTail.length);
+            const adfOk = stM.tau !== null && stM.tau <= egCrit(innovTail.length);
             const nonRev = (!adfOk && !kp.pass) || h > 0.48;
-            if ((cs.status[t] === 'broken' && (!kp.pass || h > 0.42)) || nonRev) health[t] = 'broken';
-            else if (cs.status[t] !== 'ok' || !adfOk || !kp.pass || h > 0.43) health[t] = 'warn';
+            if (stM.ar1Stable === false || (cs.status[t] === 'broken' && (!kp.pass || h > 0.42)) || nonRev) health[t] = 'broken';
+            else if (stM.ar1Stable === null || cs.status[t] !== 'ok' || !adfOk || !kp.pass || h > 0.43) health[t] = 'warn';
+            else health[t] = 'ok';
           }
         } else {
           let m = 0; for (let j = 0; j < p.n; j++) m += inWin[j]; m /= p.n;
@@ -2478,10 +2481,11 @@
     const tlsFit = tls(xWin, yWin);
     const tsFit = theilSen(xWin, yWin);
     const kf = bt.kalman;
-    const checkLen = Math.min(t + 1, 70);
-    const innovTail = kf.innov.slice(t - checkLen + 1, t + 1);
-    const stMat = stationarityMatrix(innovTail, { fitted: true });
-    const ertInfo = calcERT(innovTail);
+    // Те же дни инноваций, что и у торгового датчика; ERT по-прежнему использует до 70 последних.
+    const checkLen = Math.min(t - 15, 70);
+    const healthCheckLen = checkLen >= 35 ? checkLen : 0;
+    const stMat = healthCheckLen ? stationarityMatrix(kf.innov.slice(t - healthCheckLen + 1, t + 1), { fitted: true }) : null;
+    const ertInfo = calcERT(kf.innov.slice(Math.max(0, t - 69), t + 1));
     return {
       t, a: dg.a[t], b: dg.b[t], trueBeta: dg.trueBeta[t], isGlitch: dg.isGlitch[t],
       olsK: olsFit.k, tlsK: tlsFit.k, tsK: tsFit.k,
@@ -2491,7 +2495,7 @@
       gainA: kf.gainA[t], gainB: kf.gainB[t],
       postAlpha: kf.alpha[t], postBeta: kf.beta[t],
       z: bt.z[t], health: bt.health[t], cusumScore: bt.cusum.score[t],
-      stMat, ertInfo
+      healthCheckLen, stMat, ertInfo
     };
   }
 
