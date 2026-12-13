@@ -1,4 +1,4 @@
-/* Формулы: M(tex) — в строке, MD(tex, note, opts) — выносная, MT(text) — текст с маркерами {{tex}}.
+/* Формулы: M(tex) — в строке, MN(число) — число для подстановки в tex, MD(tex, note, opts) — выносная, MT(text) — текст с маркерами {{tex}}.
    Возвращают готовый HTML (KaTeX рендерит синхронно), поэтому годятся в любые шаблоны,
    таблицы, KPI и подсказки. tex пишите в обычной JS-строке: '\\alpha', '\\frac{a}{b}'.
    Подсказка символа внутри формулы: \htmlClass{term}{\htmlData{t=alpha}{\alpha}} (ключ словаря).
@@ -151,7 +151,17 @@
   /* Для данных без доступа к DOM (словарь): «{{x_t}}» → формула в строке. */
   const MT = (text) => String(text).replace(/\{\{([\s\S]+?)\}\}/g, (_, tex) => M(tex));
 
+  /* Число для подстановки в tex: десятичная запятая {,}, обычный минус, тонкий пробел в разрядах.
+     MN(v, d) — число; MN(v, d, true) — отрицательное в скобках: a-(-2{,}5); MN(v, d, 'sign') — с «+» у положительного. */
+  function MN(v, d, paren) {
+    if (v === null || v === undefined || Number.isNaN(v)) return '\\mathrm{n/a}';
+    const s = String(window.UI.fmt(v, d)).replace(/[\s\u00a0\u202f]+/g, '\\,').replace(',', '{,}').replace('\u2212', '-');
+    if (paren === 'sign') return (v > 0 ? '+' : '') + s;
+    return paren && v < 0 ? '(' + s + ')' : s;
+  }
+
   window.M = M;
+  window.MN = MN;
   window.MD = MD;
   window.MT = MT;
   window.symbolKeys = symbolKeys;
