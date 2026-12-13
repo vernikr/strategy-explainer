@@ -68,5 +68,6 @@ jobs:
           node test/robust-window-wording.js
           node test/step-id-navigation.js
           node test/zscore-inline-text.js
+          node test/zscore-small-std.js
           node test/notation-interaction.js
           node test/chapter-symbols.js

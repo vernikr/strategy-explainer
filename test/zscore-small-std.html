@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Нулевой и малый разброс в пошаговом расчёте</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320, 1536].flatMap(width => ['zscore/8', 'ewma/7', 'ewma/3'].map(route => ({width, route})));
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: нулевой и малый разброс'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow, A = w.App, E = w.Engine;
+      await d.fonts.ready;
+      const series = Array(320).fill(0);
+      if (item.route !== 'ewma/3') {
+        A.data = () => ({spread:series});
+        // App.backtest обычно использует внутренний генератор; в тесте расчёт и решение получают один ряд.
+        A.backtest = (over, data) => E.backtest(data || series, A.btParams(over));
+        A.state.params.n = 5; A.state.bar = 49;
+        const changed = new Promise(resolve => w.addEventListener('hashchange', resolve, {once:true}));
+        w.location.hash = item.route; await changed; await new Promise(resolve => w.setTimeout(resolve,0));
+      }
+      const set = (el, value) => { el.value = String(value); el.dispatchEvent(new w.Event('input',{bubbles:true})); };
+      for (const theme of ['claude','classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click(); await d.fonts.ready;
+        for (const [base, amp] of [[0,0],[0,1e-10],[0,1e-7],[100,1e-6],[100,-1e-6]]) {
+          const values = Array.from({length:320}, (_,i) => base + (i % 2 ? amp : -amp));
+          let ex, node, table, day;
+          if (item.route === 'ewma/3') {
+            const inputs = [...d.querySelectorAll('.calc-grid input[data-i]')];
+            const x = values.slice(0,4); x.forEach((v,i) => set(inputs[i],v));
+            ex = E.explainEwma(x, A.state.params.n, 3, 4, true);
+            node = d.querySelector('#calc'); table = node.querySelector('table');
+          } else {
+            series.splice(0, series.length, ...values); day = d.querySelector('#day'); set(day, 50);
+            ex = item.route === 'ewma/7' ? E.explainEwma(series, A.state.params.n, 49, 12) : E.explainBar(series, A.state.params.n, 49);
+            node = d.querySelector('#full #steps'); table = d.querySelector('#win');
+          }
+          const annotations = [...node.querySelectorAll('annotation')].map(x => x.textContent);
+          const zformula = annotations.find(x => /^(\\displaystyle )?z=\\frac/.test(x));
+          if (amp === 0) {
+            if (ex.std !== 0 || ex.z !== null || !annotations.includes('\\sigma=0') || zformula || !node.textContent.includes('делить не на что')) throw Error('точный ноль не объяснён');
+          } else if (amp === 1e-10) {
+            if (!(ex.std > 0 && ex.z === null) || !annotations.includes('0<\\sigma\\le 10^{-9}') || zformula || !node.textContent.includes('слишком мал')) throw Error('малый разброс не объяснён');
+          } else {
+            if (!(ex.std > 1e-9 && ex.z !== null) || !zformula || !zformula.includes('10^{') || zformula.includes('n/a') || !node.textContent.includes('округлены')) throw Error('определённый z при малом разбросе отображён неверно');
+            const digits = item.route === 'ewma/7' ? 2 : 3;
+            const expectedFraction = `\\frac{${w.MN(ex.value-ex.mean,digits,false,true)}}{${w.MN(ex.std,digits,false,true)}}=${w.MN(ex.z,digits,false,true)}`;
+            if (!zformula.includes(expectedFraction)) throw Error('числитель, знак или результат не совпадают с ядром');
+            if (base && !table.textContent.includes(String(base + amp).replace('.', ','))) throw Error('в таблице потеряна точность исходных значений');
+          }
+          if (/n\/a|NaN|Infinity/.test(node.textContent)) throw Error('нечисловой результат');
+          if (item.route !== 'ewma/3' && ex.z === null && !node.textContent.includes('решение не принимается')) throw Error('нет пояснения решения');
+          if (d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка формулы или переполнение: ' + JSON.stringify({base,amp,theme,errors:d.querySelectorAll('.katex-error,.katex-missing').length, inner:w.innerWidth,scroll:d.documentElement.scrollWidth,client:d.documentElement.clientWidth}));
+        }
+        if (d.documentElement.dataset.theme !== theme) throw Error('тема не переключилась');
+      }
+      frame.remove(); next();
+    } catch(e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + item.route + ' ' + item.width + ' ' + e.message; }
+  });
+  frame.src = '../index.html#' + (item.route === 'ewma/3' ? item.route : 'intro/1');
+  document.body.appendChild(frame);
+}
+next();
+</script>

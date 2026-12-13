@@ -28,7 +28,7 @@ function next() {
           if (inputs.length !== 4) throw Error('нет четырёх полей');
           inputs.forEach((input) => set(input, '0'));
           let calc = d.querySelector('#calc'), tex = [...calc.querySelectorAll('annotation')].map((x) => x.textContent);
-          if (!tex.includes('\\sum') || tex.filter((x) => x === 'z').length < 2 || !tex.includes('\\sigma\\le 10^{-9}') || !calc.textContent.includes('не определён') || /n\/a|NaN|Infinity/.test(calc.textContent)) throw Error('нулевой разброс не объяснён');
+          if (!tex.includes('\\sum') || tex.filter((x) => x === 'z').length < 2 || !tex.includes('\\sigma=0') || !calc.textContent.includes('не определён') || /n\/a|NaN|Infinity/.test(calc.textContent)) throw Error('нулевой разброс не объяснён');
           [1, 2, 3, 4].forEach((v, i) => set(inputs[i], String(v)));
           calc = d.querySelector('#calc');
           const ex = w.Engine.explainEwma([1, 2, 3, 4], w.App.state.params.n, 3, 4, true);

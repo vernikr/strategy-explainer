@@ -208,6 +208,17 @@
     return { cls: '', html: h };
   }
 
+  // При малом разбросе фиксированное округление превращает разные данные в одинаковые (#144).
+  A.fmtFine = (v, digits, std) => std > 0 && std < 0.005 && typeof v === 'number' && Number.isFinite(v)
+    ? String(v).replace('.', ',').replace(/-/g, '−') : U.fmt(v, digits);
+  A.sgnFine = (v, digits, std) => std > 0 && std < 0.005 && typeof v === 'number' && Number.isFinite(v)
+    ? (v > 0 ? '+' : '') + A.fmtFine(v, digits, std) : U.sgn(v, digits);
+  A.undefinedZ = (std) => std === 0
+    ? M('\\sigma=0') + ': делить не на что, ' + M('z') + ' не определён'
+    : M('0<\\sigma\\le 10^{-9}') + ': разброс слишком мал для деления, ' + M('z') + ' не определён';
+  A.fineNote = (std) => std > 0 && std < 0.005
+    ? '<p class="cap">Промежуточные значения в формулах округлены; в числителе используется рассчитанное отклонение.</p>' : '';
+
   A.decisionText = decisionText;
   A.zLines = zLines;
 
@@ -219,7 +230,7 @@
     mount(el) {
       if (window.__stepTimer) clearInterval(window.__stepTimer);
       el.innerHTML = `
-        <div style="display:grid;grid-template-columns:560px 1fr;gap:28px;align-items:start">
+        <div style="display:grid;grid-template-columns:560px minmax(0,1fr);gap:28px;align-items:start">
           <div>
             <div class="viz"><h4>Выбор дня: <span id="dayv"></span></h4><input type="range" id="day" style="margin-top:8px">
               <div class="btns"><button class="b" id="bp">◀ День назад</button><button class="b" id="bn">День вперёд ▶</button><button class="b" id="bs">К следующему сигналу</button><button class="b primary" id="play">▶ Автопроигрывание</button></div></div>
@@ -261,10 +272,10 @@
         const dec = decisionText(t, b, p);
         el.querySelector('#steps').innerHTML =
           row(1, 'Берём окно', 'Последние ' + M(`W=${MN(p.n, 0)}`) + ' значений спреда: дни с ' + (t - p.n + 2) + ' по ' + (t + 1) + '. Они в таблице справа.') +
-          row(2, 'Среднее', 'Складываем все значения и делим на ' + M('W') + '.', M(`\\sum_{i=0}^{W-1}S_{t-i}=${MN(ex.sum)}`) + ';  ' + M(`\\mu=\\frac{${MN(ex.sum)}}{${MN(p.n, 0)}}=${MN(ex.mean, 3)}`)) +
-          row(3, 'Отклонения и квадраты', 'У каждого дня: значение − среднее, затем в квадрат (столбцы таблицы справа). Складываем квадраты.', M(`\\sum_{i=0}^{W-1}(S_{t-i}-\\mu)^2=${MN(ex.sumSq, 2)}`)) +
-          row(4, 'Дисперсия и ' + M('\\sigma'), 'Делим сумму квадратов на ' + M('W') + ', затем извлекаем корень.', M(`\\sigma^2=\\frac{${MN(ex.sumSq, 2)}}{${MN(p.n, 0)}}=${MN(ex.variance, 3)}`) + ';  ' + M(`\\sigma=\\sqrt{${MN(ex.variance, 3)}}=${MN(ex.std, 3)}`)) +
-          row(5, 'Z-score', 'Берём сегодняшний спред, вычитаем среднее, делим на ' + M('\\sigma') + '.', M(`z=\\frac{${MN(ex.value)}-${MN(ex.mean, 3, true)}}{${MN(ex.std, 3)}}=${MN(ex.z, 3)}`)) +
+          row(2, 'Среднее', 'Складываем все значения и делим на ' + M('W') + '.', M(`\\sum_{i=0}^{W-1}S_{t-i}=${MN(ex.sum, 2, false, true)}`) + ';  ' + M(`\\mu=\\frac{${MN(ex.sum, 2, false, true)}}{${MN(p.n, 0)}}=${MN(ex.mean, 3, false, true)}`)) +
+          row(3, 'Отклонения и квадраты', 'У каждого дня: значение − среднее, затем в квадрат (столбцы таблицы справа). Складываем квадраты.', M(`\\sum_{i=0}^{W-1}(S_{t-i}-\\mu)^2=${MN(ex.sumSq, 2, false, true)}`)) +
+          row(4, 'Дисперсия и ' + M('\\sigma'), 'Делим сумму квадратов на ' + M('W') + ', затем извлекаем корень.', M(`\\sigma^2=\\frac{${MN(ex.sumSq, 2, false, true)}}{${MN(p.n, 0)}}=${MN(ex.variance, 3, false, true)}`) + ';  ' + M(`\\sigma=\\sqrt{${MN(ex.variance, 3, false, true)}}=${MN(ex.std, 3, false, true)}`)) +
+          row(5, 'Z-score', 'Берём сегодняшний спред, вычитаем среднее, делим на ' + M('\\sigma') + '.', ex.z === null ? A.undefinedZ(ex.std) : ex.std < 0.005 ? M(`z=\\frac{${MN(ex.value - ex.mean, 3, false, true)}}{${MN(ex.std, 3, false, true)}}=${MN(ex.z, 3, false, true)}`) : M(`z=\\frac{${MN(ex.value)}-${MN(ex.mean, 3, true)}}{${MN(ex.std, 3, false, true)}}=${MN(ex.z, 3)}`)) + A.fineNote(ex.std) +
           '<div class="row"><div class="n">6</div><div><b>Решение</b><div class="decision ' + dec.cls + '">' + dec.html + '</div></div></div>';
         const band = (k) => b.mean.map((m, i) => (m === null ? null : m + k * b.std[i]));
         c1.render({
@@ -274,8 +285,8 @@
         const lim = Math.max(4.5, p.stopZ + 0.5);
         c2.render({ n, series: [{ data: b.z, color: C.z }], hlines: zLines(p), cursor: t, markers: A.tradeMarkers(b, (i) => b.z[i]), yMin: -lim, yMax: lim });
         el.querySelector('#win').innerHTML = '<tr><th>День</th><th>Спред</th><th>Отклонение</th><th>Квадрат</th></tr>' +
-          ex.rows.map((r) => '<tr' + (r.idx === t ? ' class="sel"' : '') + '><td>' + (r.idx + 1) + '</td><td>' + U.fmt(r.value) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + U.fmt(r.sq, 2) + '</td></tr>').join('') +
-          '<tr><td><b>' + M('\\sum') + '</b></td><td><b>' + U.fmt(ex.sum) + '</b></td><td></td><td><b>' + U.fmt(ex.sumSq, 2) + '</b></td></tr>';
+          ex.rows.map((r) => '<tr' + (r.idx === t ? ' class="sel"' : '') + '><td>' + (r.idx + 1) + '</td><td>' + A.fmtFine(r.value, 2, ex.std) + '</td><td>' + A.sgnFine(r.dev, 2, ex.std) + '</td><td>' + A.fmtFine(r.sq, 2, ex.std) + '</td></tr>').join('') +
+          '<tr><td><b>' + M('\\sum') + '</b></td><td><b>' + A.fmtFine(ex.sum, 2, ex.std) + '</b></td><td></td><td><b>' + A.fmtFine(ex.sumSq, 2, ex.std) + '</b></td></tr>';
         const sc = el.querySelector('.scroll'); sc.scrollTop = sc.scrollHeight;
       }
       function row(k, title, text, val) {
