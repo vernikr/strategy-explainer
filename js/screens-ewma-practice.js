@@ -19,7 +19,7 @@
     lead: 'Формулы z-score и правила сделок у обеих стратегий одинаковые. Отличается только способ, которым считаются среднее и σ. Посмотрим, к чему это приводит на практике.',
     text: () => `
       <h3>Что одинаково</h3>
-      <p>Спред, формула z = (спред − среднее) ÷ σ, пороги входа и выхода, стоп, издержки — всё то же самое. Меняются только два числа: среднее и σ.</p>
+      <p>Спред, формула ${M('z=\\frac{x_0-\\mu}{\\sigma}')}, пороги входа и выхода, стоп, издержки — всё то же самое. Меняются только два числа: среднее и σ.</p>
       <h3>Что видно на графиках</h3>
       <ul>
         <li><b>Среднее EWMA</b> быстрее разворачивается вслед за спредом: свежие дни в нём весят больше.</li>
@@ -78,7 +78,7 @@
         <li>z ушёл за стоп → закрыть с убытком;</li>
         <li>одна позиция за раз.</li>
       </ol>
-      <p>Подробности каждого правила — на <a href="#zscore/5" style="color:var(--accent)">экране «Правила» простого z-score</a>. Результат сделки считается так же: направление × (спред на выходе − спред на входе) − издержки.</p>
+      <p>Подробности каждого правила — на <a href="#zscore/5" style="color:var(--accent)">экране «Правила» простого z-score</a>. Результат сделки считается так же: ${M('\\mathrm{PnL}=\\mathrm{dir}\\cdot(S_{\\text{exit}}-S_{\\text{entry}})-C')}.</p>
       <h3>Что меняется</h3>
       <p>Меняются моменты, когда z пересекает пороги: среднее и σ у EWMA другие, поэтому и сигналы появляются в другие дни. Справа обе стратегии работают с <b>одними и теми же настройками</b> на одних и тех же данных.</p>
       <div class="note warn"><b>Помните про разные шкалы.</b> Как показал прошлый экран, одинаковые пороги дают разную частоту сигналов. Если у EWMA мало сделок, это не «плохая» или «хорошая» стратегия, а повод посмотреть на порог.</div>
@@ -162,17 +162,17 @@
         const dec = A.decisionText(t, b, b.params);
         const q = 1 - ex.alpha;
         el.querySelector('#steps').innerHTML =
-          row(1, 'Скорость забывания', 'W = ' + p.n + ', поэтому α = 2 ÷ (' + p.n + ' + 1), а каждый день в прошлом весит в (1 − α) раз меньше предыдущего.', 'α = ' + f(ex.alpha, 4) + ';  1 − α = ' + f(q, 4)) +
-          row(2, 'Веса', 'Сегодня вес 1, вчера ' + f(q) + ', позавчера ' + f(q * q) + ' и так далее (столбец «Вес» справа). Доля веса дней старше показанных — ' + pct(ex.earlierShare) + '.', 'W = Σ весов = ' + f(ex.W)) +
-          row(3, 'Взвешенное среднее', 'Умножаем каждый спред на его вес, складываем и делим на W.', 'Σ(w·x) = ' + f(ex.Wx) + ';  ' + f(ex.Wx) + ' ÷ ' + f(ex.W) + ' = ' + f(ex.mean)) +
-          row(4, 'Взвешенная дисперсия и σ', 'Для каждого дня: вес × (спред − среднее)², складываем, делим на W, берём корень.', 'Σ = ' + f(ex.Wsq) + ';  ' + f(ex.Wsq) + ' ÷ ' + f(ex.W) + ' = ' + f(ex.variance) + ';  √ = ' + f(ex.std)) +
-          row(5, 'Z-score', 'Сегодняшний спред минус среднее, делённый на σ.', 'z = (' + f(ex.value, 2) + ' − ' + f(ex.mean) + ') ÷ ' + f(ex.std) + ' = ' + f(ex.z)) +
+          row(1, 'Скорость забывания', M(`W=${p.n}`) + ', поэтому ' + M(`\\alpha=\\frac{2}{${p.n}+1}`) + ', а каждый день в прошлом весит в ' + M('1-\\alpha') + ' раз меньше предыдущего.', M(`\\alpha=${MN(ex.alpha, 4)}`) + ';  ' + M(`1-\\alpha=${MN(q, 4)}`)) +
+          row(2, 'Веса', 'Сегодня вес 1, вчера ' + f(q) + ', позавчера ' + f(q * q) + ' и так далее (столбец «Вес» справа). Доля веса дней старше показанных — ' + pct(ex.earlierShare) + '.', M(`w_\\Sigma=${MN(ex.W)}`)) +
+          row(3, 'Взвешенное среднее', 'Умножаем каждый спред на его вес, складываем и делим на сумму весов.', M(`\\sum_k w_k x_k=${MN(ex.Wx)}`) + ';  ' + M(`\\mu=\\frac{${MN(ex.Wx)}}{${MN(ex.W)}}=${MN(ex.mean)}`)) +
+          row(4, 'Взвешенная дисперсия и σ', 'Для каждого дня: ' + M('w_k(x_k-\\mu)^2') + ', складываем, делим на сумму весов, берём корень.', M(`\\sigma^2=\\frac{${MN(ex.Wsq)}}{${MN(ex.W)}}=${MN(ex.variance)}`) + ';  ' + M(`\\sigma=\\sqrt{${MN(ex.variance)}}=${MN(ex.std)}`)) +
+          row(5, 'Z-score', 'Сегодняшний спред минус среднее, делённый на σ.', M(`z=\\frac{${MN(ex.value, 2)}-${MN(ex.mean, 3, true)}}{${MN(ex.std)}}=${MN(ex.z)}`)) +
           '<div class="row"><div class="n">6</div><div><b>Решение</b><div class="decision ' + dec.cls + '">' + dec.html + '</div></div></div>';
         const band = (k) => b.mean.map((m, i) => (m === null ? null : m + k * b.std[i]));
         c1.render({ n, series: [{ data: band(p.entryZ), color: WIN, width: 1, dash: [4, 4] }, { data: band(-p.entryZ), color: WIN, width: 1, dash: [4, 4] }, { data: b.mean, color: C.mean, width: 1.6 }, { data: d, color: C.spread }], cursor: t, markers: A.tradeMarkers(b, (i) => d[i]) });
         const lim = Math.max(4.5, p.stopZ + 0.5);
         c2.render({ n, series: [{ data: b.z, color: C.z }], hlines: A.zLines(p), cursor: t, markers: A.tradeMarkers(b, (i) => b.z[i]), yMin: -lim, yMax: lim });
-        el.querySelector('#win').innerHTML = '<tr><th>Дней назад</th><th>День</th><th>Спред x</th><th>Вес w</th><th>Доля веса</th><th>w · x</th><th>x − среднее</th><th>w · (x − ср.)²</th></tr>' +
+        el.querySelector('#win').innerHTML = '<tr><th>Дней назад</th><th>День</th><th>Спред x</th><th>Вес w</th><th>Доля веса</th><th>' + M('w_k x_k') + '</th><th>' + M('x_k-\\mu') + '</th><th>' + M('w_k(x_k-\\mu)^2') + '</th></tr>' +
           ex.rows.slice().reverse().map((r) => '<tr' + (r.k === 0 ? ' class="sel"' : '') + '><td>' + r.k + '</td><td>' + (r.idx + 1) + '</td><td>' + f(r.value, 2) + '</td><td>' + f(r.w) + '</td><td>' + pct(r.share) + '</td><td>' + f(r.wx) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + f(r.wsq, 2) + '</td></tr>').join('') +
           (ex.earlier.count ? '<tr><td colspan="2">ещё ' + ex.earlier.count + ' более старых дн.</td><td></td><td>' + f(ex.earlier.w) + '</td><td>' + pct(ex.earlierShare) + '</td><td>' + f(ex.earlier.wx) + '</td><td></td><td>' + f(ex.earlier.wsq, 2) + '</td></tr>' : '') +
           '<tr><td colspan="2"><b>Σ</b></td><td></td><td><b>' + f(ex.W) + '</b></td><td><b>100%</b></td><td><b>' + f(ex.Wx) + '</b></td><td></td><td><b>' + f(ex.Wsq, 2) + '</b></td></tr>';

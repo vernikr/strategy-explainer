@@ -161,7 +161,7 @@
         const g = (v, d) => f(v, d).replace(',', '{,}');
         el.querySelector('#calc').innerHTML =
           '<p style="margin:12px 0 4px">' + M(`\\alpha=\\frac{2}{${n}+1}=\\mathbf{${g(ex.alpha)}}`) + '; множитель убывания ' + M(`1-\\alpha=\\mathbf{${g(1 - ex.alpha)}}`) + '</p>' +
-          '<table class="t"><tr><th>Дней назад k</th><th>Спред x</th><th>Вес w</th><th>w · x</th><th>x − среднее</th><th>w · (x − среднее)²</th></tr>' +
+          '<table class="t"><tr><th>Дней назад ' + M('k') + '</th><th>Спред ' + M('x_k') + '</th><th>Вес ' + M('w_k') + '</th><th>' + M('w_k x_k') + '</th><th>' + M('x_k-\\mu') + '</th><th>' + M('w_k(x_k-\\mu)^2') + '</th></tr>' +
           ex.rows.map((r) => '<tr' + (r.k === 0 ? ' class="sel"' : '') + '><td>' + r.k + '</td><td>' + f(r.value, 1) + '</td><td>' + f(r.w) + '</td><td>' + f(r.wx) + '</td><td>' + U.sgn(r.dev, 3) + '</td><td>' + f(r.wsq) + '</td></tr>').join('') +
           '<tr><td><b>Σ</b></td><td></td><td><b>' + f(ex.W) + '</b></td><td><b>' + f(ex.Wx) + '</b></td><td></td><td><b>' + f(ex.Wsq) + '</b></td></tr></table>' +
           '<div class="calc-steps" style="margin-top:8px">' +
