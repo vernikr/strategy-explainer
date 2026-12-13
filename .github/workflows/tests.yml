@@ -24,6 +24,9 @@ jobs:
       # Без CHROME smoke проверяет только исходники, браузерная часть запускается отдельно.
       - run: node test/smoke.js
       - run: node test/registry.js
+      - run: node test/acceptance.js
+      - run: node test/facts.js
+      - run: node test/screener.js
 
   browser-regression:
     name: Интерактивная и мобильная регрессия

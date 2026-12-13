@@ -3,6 +3,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const root = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const intro = read('js/screens-intro.js');
@@ -23,7 +24,16 @@ pass('причинный порядок данных → сигнал → зая
 pass('сглаженная оценка не выдаётся за доступную задним числом', /заглядывание в будущее/.test(smoothing) && /известно на 11/.test(smoothing));
 
 // 3. Конкретный контрпример: высокий z может быть редким, но не обещает прибыль.
-pass('объяснена ограниченность интерпретации z=3', /z = 3 на практике — не/.test(zscore));
+// Проверяем реальный текст экрана после вызова text(), а не формат литерала
+// в исходнике: M('z=3') и прежний Unicode-текст должны означать одно и то же.
+const chapter = { App: { T: (key, label) => label || key }, UI: { COLORS: {} }, Engine: {} };
+vm.runInNewContext(zscore, { window: chapter, M: (tex) => tex, MD: () => '' }, { filename: 'screens-basics.js' });
+const zscreen = chapter.ZSCREENS.find((screen) => screen.id === 'zscore');
+const caveat = (text) => /z\s*=\s*3\s+на практике — не/.test(text.replace(/<[^>]*>/g, ''));
+assert(caveat('Поэтому z = 3 на практике — не событие'));
+assert(!caveat('Поэтому z = 3 на практике гарантирует успех'));
+assert(!caveat('Поэтому z = 2 на практике — не событие'));
+pass('объяснена ограниченность интерпретации z=3', Boolean(zscreen && caveat(zscreen.text())));
 pass('в книге есть конкретный убыточный реальный прогон', /−309 п\./.test(cases) && /−365 и −111/.test(cases));
 
 // 4. Фактический источник/тип реальных данных и их ограничения.
