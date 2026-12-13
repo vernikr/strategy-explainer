@@ -1,6 +1,7 @@
 /* Извлечение исходных TeX-строк из реальных вызовов M()/MD(), без исполнения экранов. */
 'use strict';
 const acorn = require('./vendor/acorn/acorn.js');
+const { find } = require('../js/math-markers');
 
 function walk(node, visit) {
   if (!node || typeof node !== 'object') return;
@@ -28,7 +29,7 @@ function maskMath(source) {
   const ranges = [];
   function markers(start, end) {
     const fragment = source.slice(start, end);
-    for (const m of fragment.matchAll(/\{\{[\s\S]+?\}\}/g)) ranges.push([start + m.index, start + m.index + m[0].length]);
+    for (const m of find(fragment, true)) ranges.push([start + m.start, start + m.end]);
   }
   walk(ast, (node) => {
     if (node.type === 'Literal' && typeof node.value === 'string') markers(node.start + 1, node.end - 1);

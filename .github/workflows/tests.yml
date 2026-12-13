@@ -20,6 +20,7 @@ jobs:
           node-version: '20'
       - run: node test/engine.test.js
       - run: node test/math.test.js
+      - run: node test/math-markers.test.js
       - run: node test/smoke-helpers.test.js
       # Без CHROME smoke проверяет только исходники, браузерная часть запускается отдельно.
       - run: node test/smoke.js

@@ -18,7 +18,7 @@ const fail = (m) => { failed++; console.log('  ✗ ' + m); };
 /* ---------- окружение: KaTeX, math.js, реестр, словарь ---------- */
 const win = { katex: require(path.join(root, 'vendor/katex/katex.min.js')), App: { T: () => '' }, INSCREENS: [] };
 const ctx = vm.createContext({ window: win });
-['js/screens-notation.js', 'js/math.js', 'js/glossary.js'].forEach((f) => vm.runInContext(read(f), ctx, { filename: f }));
+['js/screens-notation.js', 'js/math-markers.js', 'js/math.js', 'js/glossary.js'].forEach((f) => vm.runInContext(read(f), ctx, { filename: f }));
 const ROWS = win.NOTATION_ROWS;
 const GLOSSARY = win.GLOSSARY || {};
 // Подстановка сгруппированных чисел: запятая разрядного \\, не должна
@@ -62,7 +62,6 @@ function check(tex, opts = {}) {
 }
 
 /* ---------- чтение литералов из исходников ---------- */
-const decode = (raw) => raw.replace(/\$\{[^}]*\}/g, '0').replace(/\\(.)/g, (_, c) => (c === "'" || c === '"' || c === '`' || c === '$' || c === '\\' ? c : '\\' + c));
 const lineOf = (src, idx) => src.slice(0, idx).split('\n').length;
 
 
@@ -82,15 +81,26 @@ jsFiles.forEach((f) => {
 });
 {
   const src = read('js/glossary.js');
-  [...src.matchAll(/\{\{([\s\S]+?)\}\}/g)].forEach((m) => {
-    total++;
-    check(decode(m[1])).forEach((p) => fail('glossary.js:' + lineOf(src, m.index) + ': ' + p + '  ←  ' + m[1].slice(0, 70)));
+  Object.entries(GLOSSARY).forEach(([key, entry]) => {
+    const pos = src.search(new RegExp('^\\s*' + key + ':', 'm'));
+    entry.filter((part) => typeof part === 'string').forEach((part) => {
+      const parsed = win.MathMarkers.scan(part), at = 'glossary.js:' + lineOf(src, pos < 0 ? 0 : pos) + ' (' + key + '): ';
+      parsed.errors.forEach((e) => fail(at + e.reason));
+      parsed.markers.forEach((m) => {
+        total++;
+        check(m.tex).forEach((p) => fail(at + p + '  ←  ' + m.tex.slice(0, 70)));
+      });
+    });
   });
 }
 console.log('Формул проверено: ' + total);
 
 /* ---------- реестр ---------- */
-ROWS.forEach((r) => [...String(r[2]).matchAll(/\{\{([\s\S]+?)\}\}/g)].forEach((m) => check(m[1]).forEach((p) => fail('реестр «' + r[0] + '»: ' + p + '  ←  ' + m[1]))));
+ROWS.forEach((r) => {
+  const parsed = win.MathMarkers.scan(r[2]);
+  parsed.errors.forEach((e) => fail('реестр «' + r[0] + '»: ' + e.reason));
+  parsed.markers.forEach((m) => check(m.tex).forEach((p) => fail('реестр «' + r[0] + '»: ' + p + '  ←  ' + m.tex)));
+});
 // Явное представление в таблице — тоже формула, даже если отдельного ключа нет.
 ROWS.forEach((r) => { if (r[3]) check(r[3]).forEach((p) => fail('реестр «' + r[0] + '»: отображение: ' + p)); });
 ROWS.forEach((r) => (r[1] || []).forEach((k) => {

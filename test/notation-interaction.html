@@ -29,7 +29,7 @@ function next() {
           const cells = htmlRows[i].querySelectorAll('td');
           const tex = row[3] || row[1].join(',\\ ');
           if (tex && cells[0].querySelector('annotation')?.textContent !== tex) throw Error('неверное отображение «' + row[0] + '»');
-          const expected = [...row[2].matchAll(/\{\{([\s\S]+?)\}\}/g)].map((m) => m[1]);
+          const expected = w.MathMarkers.find(row[2]).map((m) => m.tex);
           const actual = [...cells[1].querySelectorAll('annotation')].map((a) => a.textContent);
           if (JSON.stringify(expected) !== JSON.stringify(actual)) throw Error('неверные формулы описания «' + row[0] + '»');
         });

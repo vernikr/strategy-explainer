@@ -149,7 +149,13 @@
   const M = (tex) => render(tex, false);
   const MD = (tex, note, opts) => '<span class="formula">' + render(tex, true) + (note ? '<small>' + note + '</small>' : '') + (opts && opts.where === false ? '' : where(tex)) + '</span>';
   /* Для данных без доступа к DOM (словарь): «{{x_t}}» → формула в строке. */
-  const MT = (text) => String(text).replace(/\{\{([\s\S]+?)\}\}/g, (_, tex) => M(tex));
+  function MT(text) {
+    text = String(text);
+    const markers = window.MathMarkers.find(text);
+    let html = '', from = 0;
+    markers.forEach((m) => { html += text.slice(from, m.start) + M(m.tex); from = m.end; });
+    return html + text.slice(from);
+  }
 
   /* Число для подстановки в tex: десятичная запятая {,}, обычный минус, тонкий пробел в разрядах.
      MN(v, d) — число; MN(v, d, true) — отрицательное в скобках: a-(-2{,}5); MN(v, d, 'sign') — с «+» у положительного. */
