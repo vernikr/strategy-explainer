@@ -1,0 +1,26 @@
+name: Проверки учебника
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    name: Движок, формулы и статические проверки
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node test/engine.test.js
+      - run: node test/math.test.js
+      - run: node test/smoke-helpers.test.js
+      # Без CHROME smoke проверяет только исходники, браузерная часть запускается отдельно.
+      - run: node test/smoke.js
+      - run: node test/registry.js
