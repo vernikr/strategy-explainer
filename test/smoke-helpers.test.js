@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('assert');
+const { visibleHtml, hasKatexError, hasInvalidNumber } = require('./smoke-helpers');
+assert(hasKatexError('<span class="other katex-error" title="bad">x</span>'));
+assert(hasKatexError("<code class='katex-missing'>x</code>"));
+assert(!hasKatexError('<span class="katex-error-detail">x</span>'));
+assert(!hasKatexError('<span class="katex">ok</span>'));
+assert(hasInvalidNumber('<p>NaN</p>'));
+assert(hasInvalidNumber('<p>undefined Infinity</p>'));
+assert(!hasInvalidNumber('<math><annotation>undefined NaN Infinity</annotation></math><span>42</span>'));
+assert(!hasInvalidNumber('<script>const x = undefined;</script><span>42</span>'));
+assert.strictEqual(visibleHtml('<math><mi>x</mi></math><b>visible</b>').replace(/<[^>]*>/g, ''), 'visible');
+console.log('OK: проверки DOM smoke защищены от ложного срабатывания и пропуска ошибок KaTeX');

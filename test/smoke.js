@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
+const { visibleHtml, hasKatexError, hasInvalidNumber } = require('./smoke-helpers');
 
 const root = path.resolve(__dirname, '..');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -34,7 +35,7 @@ const keys = [...fs.readFileSync(path.join(root, 'js/glossary.js'), 'utf8').matc
 const dups = keys.filter((k, i) => keys.indexOf(k) !== i);
 if (dups.length) fail('словарь: дубли ключей: ' + dups.join(', '));
 const allSrc = fs.readdirSync(path.join(root, 'js')).filter((f) => f !== 'glossary.js').map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
-const orphans = Object.keys(gl).filter((k) => !new RegExp("\\bT\\(\\s*['\"`]" + k + "['\"`]").test(allSrc) && !allSrc.includes('data-t="' + k + '"'));
+const orphans = Object.keys(gl).filter((k) => !new RegExp("\\bT\\(\\s*['\"`]" + k + "['\"`]").test(allSrc) && !allSrc.includes('data-t="' + k + '"') && !allSrc.includes('\\htmlData{t=' + k + '}'));
 if (orphans.length) fail('словарь: термины без ссылок: ' + orphans.join(', '));
 
 /* редакционные дефекты (#94): ссылки «§X.Y» на несуществующие параграфы, сырая LaTeX-разметка и Markdown в тексте экранов */
@@ -102,13 +103,16 @@ fs.readdirSync(path.join(root, 'js')).filter((f) => /^(screens-.*|glossary|strat
 
 /* ---------- 2. экраны в браузере ---------- */
 if (!fs.existsSync(CHROME)) {
-  console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');
+  if (process.env.CHROME) fail('Chrome не найден (' + CHROME + '): заданный браузер обязателен');
+  else console.log('Chrome не найден (' + CHROME + '), браузерная часть пропущена');
 } else {
   const dump = (hash) => {
     const baseFlags = process.env.CHROME_FLAGS ? process.env.CHROME_FLAGS.split(/\s+/).filter(Boolean) : ['--headless=new'];
     const r = spawnSync(CHROME, [...baseFlags, '--disable-gpu', '--enable-logging=stderr', '--v=0',
       '--virtual-time-budget=4000', '--dump-dom', 'file://' + root + '/index.html#' + hash], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const errs = (r.stderr || '').split('\n').filter((l) => /CONSOLE/.test(l) && /(Uncaught|Error|error)/.test(l));
+    const processError = r.error ? r.error.message : (r.status !== 0 ? 'код ' + r.status + (r.signal ? ', сигнал ' + r.signal : '') : '');
+    if (processError) errs.push('Chrome: ' + processError + '; ' + (r.stderr || '').slice(-500));
     return { dom: r.stdout || '', errs };
   };
   const onlyList = process.env.ONLY ? process.env.ONLY.split(',') : null;
@@ -117,7 +121,7 @@ if (!fs.existsSync(CHROME)) {
     const first = dump(id + '/1');
     const titles = [...first.dom.matchAll(/<button class="step[^"]*" data-i="\d+"><span class="num">\d+<\/span><span>([^<]*)<\/span>/g)].map((x) => x[1]);
     console.log(id + ': экранов ' + titles.length);
-    if (!titles.length) { fail(id + ': в меню нет экранов'); return; }
+    if (!titles.length) { fail(id + ': в меню нет экранов' + (first.errs.length ? ' — ' + first.errs[0] : '')); return; }
     titles.forEach((title, i) => {
       const r = i === 0 ? first : dump(id + '/' + (i + 1));
       const h1 = (r.dom.match(/<h1>([^<]*)<\/h1>/) || [])[1];
@@ -125,13 +129,14 @@ if (!fs.existsSync(CHROME)) {
       let viz = vizStart >= 0 ? r.dom.slice(vizStart) : '';
       const navAt = viz.indexOf('nav-bottom');
       if (navAt > 0) viz = viz.slice(0, navAt);
-      const vizText = viz.replace(/<[^>]*>/g, '').trim();
+      const vizText = visibleHtml(viz).replace(/<[^>]*>/g, '').trim();
       const label = id + '/' + (i + 1) + ' «' + title + '»';
       const bad = [];
       if (r.errs.length) bad.push('ошибки консоли: ' + r.errs[0].slice(0, 200));
       if (h1 !== title) bad.push('заголовок «' + h1 + '»');
       if (!/<canvas|<table|<svg/.test(viz) && vizText.length < 80) bad.push('правая часть пуста (mount не отработал)');
-      if (/NaN|undefined|Infinity/.test(r.dom.replace(/<script[\s\S]*?<\/script>/g, ''))) bad.push('в тексте NaN/undefined/Infinity');
+      if (hasInvalidNumber(r.dom)) bad.push('в тексте NaN/undefined/Infinity');
+      if (hasKatexError(r.dom)) bad.push('ошибка KaTeX или отсутствует KaTeX');
       if (bad.length) fail(label + ' — ' + bad.join('; '));
       else console.log('  ✓ ' + label);
     });
