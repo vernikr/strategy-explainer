@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия формул журнала сделок</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) {
+    result.dataset.status = 'pass';
+    result.textContent = 'OK: формулы выбранной сделки и пустой журнал';
+    return;
+  }
+  const frame = document.createElement('iframe');
+  frame.title = 'Журнал сделок, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      const app = w.App;
+      function checkTrade(index) {
+        if (index < 0) throw Error('нет сделки нужного типа');
+        const t = app.backtest().trades[index];
+        const row = d.querySelector('#tbl tr[data-k="' + index + '"]');
+        if (!row) throw Error('нет строки выбранной сделки');
+        row.click();
+        const detail = d.querySelector('#detail');
+        const tex = [...detail.querySelectorAll('annotation')].map((e) => e.textContent);
+        const MN = w.MN;
+        const expected = `${MN(t.dir, 0, 'sign')}\\cdot(${MN(t.exitS)}-${MN(t.entryS, 2, true)})-${MN(t.cost)}=${MN(t.dir * (t.exitS - t.entryS), 2, 'sign')}-${MN(t.cost)}=`;
+        if (tex.length !== 2 || tex[0] !== expected || tex[1] !== MN(t.net, 2, 'sign')) throw Error('подстановка не совпадает со сделкой ' + index);
+        if (!detail.querySelector(t.net >= 0 ? 'b.pos .katex' : 'b.neg .katex')) throw Error('потерян цвет результата');
+        if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка KaTeX');
+        if (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('формула сделки расширила страницу');
+      }
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        if (d.documentElement.dataset.theme !== theme) throw Error('тема не переключилась');
+        const trades = app.backtest().trades;
+        for (const i of [trades.findIndex((t) => t.net > 0), trades.findIndex((t) => t.net < 0), trades.findIndex((t) => t.dir === 1), trades.findIndex((t) => t.dir === -1)]) checkTrade(i);
+      }
+      // Спреды могут быть отрицательными. Меняем только учебные данные в тестовом iframe.
+      app.data().spread.forEach((v, i, a) => { a[i] = v - 1000; });
+      d.querySelector('#lots').dispatchEvent(new w.Event('input', { bubbles: true }));
+      const neg = app.backtest().trades.findIndex((t) => t.entryS < 0 && t.exitS < 0);
+      checkTrade(neg);
+      const tex = d.querySelector('#detail annotation').textContent;
+      if (!/-\(-/.test(tex)) throw Error('отрицательное значение вычитается без скобок');
+      app.state.params.entryZ = 1000000;
+      d.querySelector('#lots').dispatchEvent(new w.Event('input', { bubbles: true }));
+      if (!d.querySelector('#detail').textContent.includes('сделок нет')) throw Error('пустой журнал не обработан');
+      frame.remove();
+      next();
+    } catch (e) {
+      result.dataset.status = 'fail';
+      result.textContent = 'FAIL: ' + e.message;
+    }
+  });
+  frame.src = '../index.html#zscore/7';
+  document.body.appendChild(frame);
+}
+next();
+</script>

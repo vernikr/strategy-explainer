@@ -174,7 +174,7 @@
           spans: [{ i0: t.entryIdx, i1: t.exitIdx, color: t.dir === 1 ? '#35d07f18' : '#ff6b6b18' }],
           markers: A.tradeMarkers({ trades: [t] }, (i) => d.spread[i])
         });
-        el.querySelector('#detail').innerHTML = '<b>Сделка ' + (A.state.trade + 1) + ' (' + dirName(t.dir) + ', ' + t.bars + ' дн.).</b> Чистый результат = ' + (t.dir === 1 ? '+1' : '−1') + ' × (' + U.fmt(t.exitS) + ' − ' + U.fmt(t.entryS) + ') − ' + U.fmt(t.cost) + ' = ' + U.sgn(t.dir * (t.exitS - t.entryS), 2) + ' − ' + U.fmt(t.cost) + ' = <b>' + col(t.net, 2) + '</b>. Причина выхода: ' + A.REASON[t.reason] + '.';
+        el.querySelector('#detail').innerHTML = '<b>Сделка ' + (A.state.trade + 1) + ' (' + dirName(t.dir) + ', ' + t.bars + ' дн.).</b> Чистый результат: ' + M(`${MN(t.dir, 0, 'sign')}\\cdot(${MN(t.exitS)}-${MN(t.entryS, 2, true)})-${MN(t.cost)}=${MN(t.dir * (t.exitS - t.entryS), 2, 'sign')}-${MN(t.cost)}=`) + ' <b class="' + (t.net >= 0 ? 'pos' : 'neg') + '">' + M(`${MN(t.net, 2, 'sign')}`) + '</b>. Причина выхода: ' + A.REASON[t.reason] + '.';
       }
       draw();
     }
