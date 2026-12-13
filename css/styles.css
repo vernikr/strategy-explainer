@@ -509,7 +509,8 @@ html[data-theme="claude"] .formula {
   margin-top: 4px; font-family: var(--font-ui);
 }
 /* KaTeX: цвет от текста, выносная формула слева и с прокруткой (на 320 px не ломает страницу) */
-.katex { font-size: 1.08em; color: inherit; }
+/* Абсолютный MathML остаётся внутри формулы и не раздвигает страницу у прокручиваемых таблиц. */
+.katex { position: relative; font-size: 1.08em; color: inherit; }
 .formula .katex-display { margin: 0; text-align: left; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .formula .katex-display > .katex { text-align: left; }
 .katex-error { color: #ff6b6b; font-family: var(--font-mono); font-size: 0.9em; }

@@ -11,4 +11,4 @@ if (result.error || result.status !== 0 || !/<output id="result" data-status="pa
   console.error(result.error || (result.stdout || '').match(/<output id="result"[^>]*>[^<]*/)?.[0] || (result.stderr || '').slice(-1000));
   process.exit(1);
 }
-console.log('OK: интерактивная проверка EWMA: нулевой разброс и отрицательные значения');
+console.log('OK: интерактивная проверка EWMA: ввод и мобильная раскладка в обеих темах');

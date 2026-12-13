@@ -28,8 +28,35 @@ frame.addEventListener('load', () => {
     if (negative.textContent.includes('z не определён')) throw Error('конечный z не посчитан');
     const tex = [...negative.querySelectorAll('annotation')].map((e) => e.textContent).join('\n');
     if (!/z=\\frac\{.*-\(-/.test(tex)) throw Error('отрицательное среднее не заключено в скобки');
-    result.dataset.status = 'pass';
-    result.textContent = 'OK: нулевой разброс и отрицательные значения EWMA';
+    // Вторая страница в узком iframe проверяет, что скрытый MathML в прокручиваемой
+    // таблице не создаёт горизонтальную прокрутку всей страницы.
+    const layoutFrame = document.createElement('iframe');
+    layoutFrame.title = 'EWMA на узком экране';
+    layoutFrame.style.cssText = 'width:320px;height:900px;border:0';
+    layoutFrame.addEventListener('load', async () => {
+      try {
+        const d = layoutFrame.contentDocument;
+        await d.fonts.ready;
+        const root = d.documentElement;
+        if (layoutFrame.contentWindow.innerWidth !== 320) throw Error('ширина тестового окна не 320 px');
+        for (const theme of ['claude', 'classic']) {
+          d.querySelector('[data-theme-val="' + theme + '"]').click();
+          if (root.dataset.theme !== theme) throw Error('не переключилась тема ' + theme);
+          const slider = d.querySelector('#day');
+          slider.value = Number(slider.value) + 1;
+          slider.dispatchEvent(new layoutFrame.contentWindow.Event('input', { bubbles: true }));
+          if (root.scrollWidth > root.clientWidth) throw Error('страница шире экрана в теме ' + theme + ': ' + root.scrollWidth);
+          if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка формулы после перерисовки');
+        }
+        result.dataset.status = 'pass';
+        result.textContent = 'OK: ввод EWMA и мобильная раскладка в двух темах';
+      } catch (e) {
+        result.dataset.status = 'fail';
+        result.textContent = 'FAIL: ' + e.message;
+      }
+    });
+    layoutFrame.src = '../index.html#ewma/7';
+    document.body.appendChild(layoutFrame);
   } catch (e) {
     result.dataset.status = 'fail';
     result.textContent = 'FAIL: ' + e.message;
