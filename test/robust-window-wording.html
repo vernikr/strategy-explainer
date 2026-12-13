@@ -22,6 +22,10 @@ function next() {
         d.querySelector('[data-theme-val="' + theme + '"]').click();
         const scope = item.route === 'robust/1' ? d.querySelector('#screen .text') : [...d.querySelectorAll('.card')].find(x => x.querySelector('h4')?.textContent === (item.route === 'robust/8' ? 'Что робастность реально даёт' : 'Робастный z-score'));
         if (!scope || !scope.textContent.includes('пока') && !scope.textContent.includes('Пока') || !scope.textContent.includes('в окне длиной') || ![...scope.querySelectorAll('annotation')].some(x => x.textContent === 'W')) throw Error('не указан срок через окно W');
+        if (item.route === 'zscore/11') {
+          const moex = [...d.querySelectorAll('.card')].find(x => x.querySelector('h4')?.textContent === 'Микроструктура срочного рынка MOEX');
+          if (![...scope.querySelectorAll('annotation')].some(x => x.textContent === '\\mathrm{MAD}') || !moex || ![...moex.querySelectorAll('annotation')].some(x => x.textContent === 'm')) throw Error('не оформлены обозначения MAD и m');
+        }
         if (scope.textContent.includes('следующие') || [...scope.querySelectorAll('annotation')].some(x => x.textContent === 'h')) throw Error('старое обозначение или неточный срок');
         if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
       }

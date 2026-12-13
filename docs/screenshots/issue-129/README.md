@@ -5,6 +5,8 @@
 | Глава / экран | 320 px | 1536 px |
 |---|---|---|
 | Вход: сделка | [320](intro-3-320.jpg) | [1536](intro-3-1536.jpg) |
+| Вход: обозначения и формулы в расшифровках | [320](intro-6-notation-inline-320.jpg) | [1536](intro-6-notation-inline-1536.jpg) |
+| Z-score: формулы в карточках маршрута | [320](zscore-11-notation-inline-320.jpg) | [1536](zscore-11-notation-inline-1536.jpg) |
 | Вход: таблица обозначений | [320](intro-6-320.jpg) | [1536](intro-6-1536.jpg) |
 | Z-score: среднее и разброс | [320](zscore-3-320.jpg) | [1536](zscore-3-1536.jpg) |
 | Z-score: пороги | [320](zscore-4-320.jpg) | [1536](zscore-4-1536.jpg) |

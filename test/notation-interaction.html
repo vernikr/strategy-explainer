@@ -36,6 +36,17 @@ function next() {
         if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка KaTeX');
         if (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('таблица шире страницы');
       }
+      const expectedDefinitions = {
+        't, k': ['t', 'k', 'i', 'j', 'l'],
+        'e (число)': ['\\approx 2{,}71828'],
+        'q_β': ['\\beta'],
+        'σ_rob': ['\\sigma', '1{,}4826\\cdot\\mathrm{MAD} '],
+        'R': ['R', 'R^2']
+      };
+      for (const [label, expected] of Object.entries(expectedDefinitions)) {
+        const row = rows.find(r => r[0] === label);
+        if (!row || JSON.stringify(w.MathMarkers.find(row[2]).map(m => m.tex)) !== JSON.stringify(expected)) throw Error('пропущены формулы в расшифровке «' + label + '»');
+      }
       const copula = rows.findIndex((r) => r[0] === '∂C/∂v');
       if (copula < 0 || !htmlRows[copula].querySelector('td annotation') || !rows.some((r) => r[1].includes('v'))) throw Error('не описаны обозначения копулы');
       frame.remove();
