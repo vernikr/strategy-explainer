@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 const { maskMath } = require('./formula-source');
-const { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles, hasRawLatex, hasExclamation } = require('./smoke-helpers');
+const { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles, hasRawLatex, hasExclamation, hasOldReversion, hasOldStats, hasOldNotation, chapterNotationErrors } = require('./smoke-helpers');
 assert(hasKatexError('<span class="other katex-error" title="bad">x</span>'));
 assert(hasKatexError("<code class='katex-missing'>x</code>"));
 assert(!hasKatexError('<span class="katex-error-detail">x</span>'));
@@ -32,4 +32,18 @@ assert(hasExclamation(maskMath('const s = "M(\'Ура!\')";')));
 assert(hasExclamation(maskMath("const g = '{{n!}}'; const s = 'Опасно!';")));
 assert(!hasExclamation(maskMath("const ok = a !== b;")));
 assert.strictEqual(maskMath("M(`a\nb`);\nconst x = 1;").split('\n').length, 3);
+// Старые регрессионные правила #112–#114 и сама сверка реестра глав.
+['T½', 'ln( 1+φ )', '<b>s = 1</b>'].forEach((s) => assert(hasOldReversion(s), s));
+['t½', 'ln(1+b)', '<b>z = 1</b>'].forEach((s) => assert(!hasOldReversion(s), s));
+['τ', 'σ_ш', 'σ<sub>ш', 'σ_ou', 'σ_eq', 'se ( b )', '«тау»'].forEach((s) => assert(hasOldStats(s), s));
+['τ_K', 'η', 'SE(b)'].forEach((s) => assert(!hasOldStats(s), s));
+['T_conv', 'α_t', 'K_t'].forEach((s) => assert(hasOldNotation(s), s));
+['t½', 'α', 'g'].forEach((s) => assert(!hasOldNotation(s), s));
+const rows = [['α', ['\\alpha'], 'скорость'], ['W', ['W'], 'окно']];
+assert.deepStrictEqual(chapterNotationErrors(rows, { ewma: { sym: ['α', 'W'] } }), []);
+assert(chapterNotationErrors(rows, { ewma: { sym: ['отсутствует'] } }).some((s) => s.includes('отсутствует')));
+assert(chapterNotationErrors([...rows, rows[0]], { ewma: { sym: ['α'] } }).some((s) => s.includes('дубль')));
+assert(chapterNotationErrors([], { ewma: { sym: ['α'] } }).length);
+assert(chapterNotationErrors(rows, { ewma: { sym: [] } }).length);
+assert(chapterNotationErrors(rows, { ewma: { sym: 'α' } }).length);
 console.log('OK: проверки DOM smoke защищены от ложного срабатывания и пропуска ошибок KaTeX');

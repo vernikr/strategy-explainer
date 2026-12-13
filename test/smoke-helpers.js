@@ -27,4 +27,36 @@ function hasRawLatex(source) {
 function hasExclamation(line) {
   return /[А-Яа-яё»"')\d%]\s*!(?![=\w])/.test(line);
 }
-module.exports = { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles, hasRawLatex, hasExclamation };
+function hasOldReversion(source) {
+  return /T½|ln\(\s*1\s*\+\s*φ\s*\)|<(?:b|code)>\s*s\s*=\s*/.test(source);
+}
+function hasOldStats(source) {
+  return /τ(?!_K)|σ_ш|σ<sub>ш|σ_ou|σ_eq|\bse\s*\(\s*b\s*\)|«тау»/.test(source);
+}
+function hasOldNotation(source) {
+  return /(?<![\w.$])T_conv|α_t|K_t\b/.test(source);
+}
+// sym в chapters.js ссылается на первую (читаемую) колонку реестра, не на TeX-ключи.
+function chapterNotationErrors(rows, chapters) {
+  const errors = [];
+  if (!Array.isArray(rows) || !rows.length) return ['таблица обозначений пуста или отсутствует'];
+  if (!chapters || typeof chapters !== 'object' || !Object.keys(chapters).length) return ['реестр глав пуст или отсутствует'];
+  const labels = new Set();
+  for (const row of rows) {
+    if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[0]) { errors.push('некорректная строка таблицы обозначений'); continue; }
+    if (labels.has(row[0])) errors.push('таблица обозначений: дубль «' + row[0] + '»');
+    labels.add(row[0]);
+  }
+  let references = 0;
+  for (const [id, chapter] of Object.entries(chapters)) {
+    if (!chapter || chapter.sym === undefined) continue;
+    if (!Array.isArray(chapter.sym)) { errors.push('chapters.js: sym главы ' + id + ' не массив'); continue; }
+    for (const label of chapter.sym) {
+      references++;
+      if (typeof label !== 'string' || !labels.has(label)) errors.push('chapters.js: в главе ' + id + ' обозначения «' + label + '» нет в таблице');
+    }
+  }
+  if (!references) errors.push('chapters.js: не найдены ссылки sym на обозначения');
+  return errors;
+}
+module.exports = { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles, hasRawLatex, hasExclamation, hasOldReversion, hasOldStats, hasOldNotation, chapterNotationErrors };
