@@ -16,6 +16,8 @@ function next() {
     try {
       const d = frame.contentDocument, w = frame.contentWindow;
       await d.fonts.ready;
+      const explanation = d.querySelector('#screen .text').textContent;
+      if (!explanation.includes('в тех же единицах') || !explanation.includes('нормального распределения и округлён') || !explanation.includes('на конечной выборке две оценки могут различаться') || explanation.includes('в разных единицах') || explanation.includes('Множитель точен')) throw Error('неверная оговорка о нормировке MAD');
       const set = (el, value) => { el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
       function checkCalc() {
         const inputs = [...d.querySelectorAll('input[data-i]')];
