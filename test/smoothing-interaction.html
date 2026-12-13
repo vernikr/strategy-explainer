@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия двух времён сглаживания</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) { result.dataset.status = 'pass'; result.textContent = 'OK: два времени средней'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = 'Два времени средней, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      let control;
+      const setBar = (n) => { control.value = n; control.dispatchEvent(new w.Event('input', { bubbles: true })); };
+      function checkRow(expected) {
+        const row = [...d.querySelectorAll('#viz table tr')].find((r) => r.textContent.includes('Полное окно для бара 9'));
+        if (!row || !row.cells[1].textContent.includes(expected)) throw Error('неверна доступность окна на баре ' + control.value + ': ' + (row?.outerHTML || 'строка отсутствует')); 
+        if (d.querySelector('#viz table th annotation')?.textContent !== 't') throw Error('обозначение бара не отрисовано');
+      }
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        control = d.querySelector('#viz input[type="range"]');
+        setBar(9); checkRow('—');
+        setBar(11); checkRow('7,60');
+        d.querySelector('#viz [data-step="-1"]').click(); checkRow('—');
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== width || d.documentElement.scrollWidth > w.innerWidth || (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + e.message; }
+  });
+  frame.src = '../index.html#smoothing/1';
+  document.body.appendChild(frame);
+}
+next();
+</script>

@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия обзора методов спреда</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320, 1536].flatMap((width) => ['spreads/2', 'spreads/3'].map((route) => ({ width, route })));
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: совместимость и обзорная матрица'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      const annotations = (root) => [...root.querySelectorAll('annotation')].map((a) => a.textContent);
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        if (item.route === 'spreads/2') {
+          if (!annotations(d.querySelector('#screen .text')).includes('\\theta')) throw Error('нет формулы силы возврата');
+          d.querySelector('#compat-btns [data-c="horizons"]').click();
+          const values = annotations(d.querySelector('#compat-out'));
+          if (!values.includes('h') || !values.includes('\\Delta')) throw Error('нет формул в динамической карточке горизонтов');
+          d.querySelector('#compat-btns [data-c="z"]').click();
+          if (!d.querySelector('#compat-out').textContent.includes('нормализация')) throw Error('карточка не переключается');
+        } else {
+          const values = annotations(d.querySelector('#matrix-tbl'));
+          if (values.filter((x) => x === '\\sigma').length < 4 || !values.includes('\\theta') || !values.includes('h') || !values.includes('\\Delta')) throw Error('нет формул в обзорной матрице');
+        }
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + e.message; }
+  });
+  frame.src = '../index.html#' + item.route;
+  document.body.appendChild(frame);
+}
+next();
+</script>
