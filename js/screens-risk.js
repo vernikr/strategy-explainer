@@ -181,9 +181,11 @@
     mount(el) {
       const items = Object.keys(window.GLOSSARY).map((k) => window.GLOSSARY[k]).sort((a, b) => a[0].localeCompare(b[0], 'ru'));
       el.innerHTML = '<input type="search" id="q" placeholder="Начните вводить слово…" style="width:420px;margin-bottom:16px;background:var(--surface-inset);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:9px 12px;font:inherit"><div class="cards" id="list"></div>';
+      /* для поиска: текст записи без маркеров формул {{tex}} (#128) */
+      const plain = (t) => t.replace(/\{\{([\s\S]+?)\}\}/g, '$1').toLowerCase();
       function draw() {
         const q = el.querySelector('#q').value.trim().toLowerCase();
-        el.querySelector('#list').innerHTML = items.filter((g) => !q || g[0].toLowerCase().includes(q) || g[1].toLowerCase().includes(q)).map((g) => '<div class="card"><h4>' + g[0] + '</h4><p>' + g[1] + '</p></div>').join('') || '<p style="color:var(--muted)">Ничего не найдено.</p>';
+        el.querySelector('#list').innerHTML = items.filter((g) => !q || g[0].toLowerCase().includes(q) || plain(g[1]).includes(q)).map((g) => '<div class="card"><h4>' + window.MT(g[0]) + '</h4><p>' + window.MT(g[1]) + '</p></div>').join('') || '<p style="color:var(--muted)">Ничего не найдено.</p>';
       }
       el.querySelector('#q').addEventListener('input', draw);
       draw();
