@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Формулы практических экранов EWMA и robust</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320, 1536].flatMap((width) => ['ewma/5', 'ewma/6', 'ewma/7', 'ewma/8', 'robust/5', 'robust/6', 'robust/7', 'robust/8'].map((route) => ({ width, route })));
+const annotations = (el) => [...el.querySelectorAll('annotation')].map((x) => x.textContent);
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: практические экраны'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow, A = w.App, E = w.Engine, U = w.UI;
+      await d.fonts.ready;
+      const [chapter, number] = item.route.split('/'), robust = chapter === 'robust';
+      const set = (el, value) => { el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        await d.fonts.ready;
+        if (number === '5') {
+          const lead = annotations(d.querySelector('.lead'));
+          if (!lead.includes(robust ? 'z' : '\\sigma')) throw Error('нет формулы во вступлении');
+          if (robust) {
+            const tex = annotations(d.querySelector('.text'));
+            if (!tex.includes('W') || !tex.includes('z') || !tex.includes('\\mathrm{MAD}')) throw Error('нет обозначений в сравнении');
+          }
+        }
+        if (number === '6') {
+          const rules = [...d.querySelectorAll('.text ol li')];
+          if (rules.length !== 5 || annotations(rules[2])[0] !== 'z' || annotations(rules[3])[0] !== 'z') throw Error('потеряны обозначения в правилах выхода');
+          for (const reason of ['target', 'stop']) {
+            const b = { z: [1.2], pos: [1], signal: [{ type: 'close', reason }], executed: [null] };
+            const decision = A.decisionText(0, b, { delay: 0, exitZ: 0.5, stopZ: 3.5 });
+            const div = d.createElement('div'); div.innerHTML = decision.html;
+            if (decision.cls !== 'close' || !annotations(div).includes('z') || !div.textContent.includes('закрыть позицию')) throw Error('неверная расшифровка решения ' + reason);
+          }
+        }
+        if (number === '7') {
+          set(d.querySelector('#ctl input[data-k="n"]'), '40');
+          set(d.querySelector('#day'), '200');
+          const t = Number(d.querySelector('#day').value) - 1, n = A.state.params.n, data = A.data().spread;
+          const ex = robust ? E.explainRobust(data, n, t) : E.explainEwma(data, n, t, 12);
+          const steps = annotations(d.querySelector('#full #steps')), headers = annotations(d.querySelector('#win'));
+          const expected = robust ? `\\mathrm{MAD}=${w.MN(ex.mad)}` : `\\mu=\\frac{${w.MN(ex.Wx)}}{${w.MN(ex.W)}}=${w.MN(ex.mean)}`;
+          if (!steps.includes(expected) || !steps.includes('\\sigma') || !headers.includes('x')) throw Error('нет формулы или расчёт не совпал с ядром');
+          if (!robust && (!headers.includes('w') || !headers.includes('\\sum'))) throw Error('нет веса или суммы в таблице');
+          if (robust && (!steps.includes('\\mathrm{MAD}') || !steps.includes(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${w.MN(ex.mad)}=${w.MN(ex.std)}`))) throw Error('нет обозначений робастного разброса');
+          const selected = d.querySelector('#win tr.sel');
+          if (!selected || !selected.textContent.includes(U.fmt(data[t], 2))) throw Error('день или значение в таблице не пересчитаны');
+          if (d.querySelector('#full #steps').textContent.includes('n/a')) throw Error('нечисловой результат расчёта');
+        }
+        if (number === '8') {
+          if (!annotations(d.querySelector('#full .note.warn')).includes('W')) throw Error('нет окна в предупреждении');
+          if (!annotations(d.querySelector('#cards')).includes(robust ? 'W' : 'z')) throw Error('нет формулы в итоговых карточках');
+          d.querySelector('#tabs button[data-i="1"]').click();
+          const row = d.querySelectorAll('#tab tr')[2], cells = row.querySelectorAll('td');
+          const series = E.generate({ seed: 1, breakAt: 200 }).spread;
+          const modes = robust ? ['sma', 'ewma', 'robust'] : ['sma', 'ewma'];
+          for (let i = 0; i < modes.length; i++) {
+            const m = E.backtest(series, A.btParams({ mode: modes[i] })).metrics;
+            if (cells[1 + i * 3].textContent !== String(m.count) || cells[2 + i * 3].textContent !== U.sgn(m.total, 1)) throw Error('итоги сценария не совпали с ядром');
+          }
+        }
+        await d.fonts.ready;
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + item.route + ' ' + item.width + ': ' + e.message; }
+  });
+  frame.src = '../index.html#' + item.route;
+  document.body.appendChild(frame);
+}
+next();
+</script>

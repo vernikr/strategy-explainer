@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Нулевой MAD в пошаговом расчёте</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result'), widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) { result.dataset.status = 'pass'; result.textContent = 'OK: постоянный ряд'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = 'Робастный расчёт, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      const series = Array(320).fill(5);
+      w.App.data = () => ({ spread: series });
+      w.App.state.bar = 50;
+      const changed = new Promise((resolve) => w.addEventListener('hashchange', resolve, { once: true }));
+      w.location.hash = 'robust/7'; await changed;
+      await new Promise((resolve) => w.setTimeout(resolve, 0));
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        await d.fonts.ready;
+        const steps = d.querySelector('#full #steps'), tex = [...steps.querySelectorAll('annotation')].map((x) => x.textContent);
+        if (!tex.includes('\\mathrm{MAD}=0') || !tex.includes('z') || !steps.textContent.includes('не определён') || !steps.textContent.includes('решение не принимается')) throw Error('нулевой MAD или отсутствие решения не объяснены');
+        if (/n\/a|NaN|Infinity/.test(steps.textContent)) throw Error('нечисловой результат');
+        if (w.Engine.backtest(series, w.App.btParams({ mode: 'robust' })).metrics.count !== 0) throw Error('сделка на постоянном ряду');
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== width || d.documentElement.scrollWidth > w.innerWidth || (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + e.message; }
+  });
+  frame.src = '../index.html#intro/1';
+  document.body.appendChild(frame);
+}
+next();
+</script>
