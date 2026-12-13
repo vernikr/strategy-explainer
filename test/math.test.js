@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { extractFormulas } = require('./formula-source');
+const { extractFormulas, formulaTitles } = require('./formula-source');
 
 const root = path.resolve(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -51,7 +51,7 @@ function check(tex, opts = {}) {
   // #110: две ноги как цены P_1/P_2, не A/B; корзины и строки с C — исключения, как в старом smoke.
   if (opts.priceNotation && !/\bC\b/.test(tex) && /\bA-(?:(?:\\hat\{\\beta\}|\\beta|k)(?:\\cdot|\\times)?)?B\b(?![-+])/.test(compact)) bad.push('разность цен через A и B вместо P_1 и P_2');
   if (/T_(?:\{1\/2\}|1\/2)|\\ln\(1\+\\varphi\)/.test(compact)) bad.push('старое обозначение силы возврата');
-  if (/\\tau(?![A-Za-z]|_(?:K|\{K\}))|\\mathrm\{se\}\(b\)/.test(compact)) bad.push('старое обозначение статистики');
+  if (/\\tau(?![A-Za-z]|_(?:K|\{K\}))|\\mathrm\{se\}/.test(compact)) bad.push('старое обозначение статистики');
   if (/\\alpha_(?:t|\{t\})|K_(?:t|\{t\})/.test(compact)) bad.push('старое обозначение фильтра');
   let keys = [];
   try { keys = win.symbolKeys(tex); } catch (e) { bad.push('KaTeX не разобрал: ' + String(e.message).split('\n')[0].slice(0, 120)); return bad; }
@@ -73,6 +73,7 @@ const jsFiles = fs.readdirSync(path.join(root, 'js')).filter((f) => /\.js$/.test
 let total = 0;
 jsFiles.forEach((f) => {
   const src = read('js/' + f);
+  if (/^screens-/.test(f)) formulaTitles(src).forEach((line) => fail(f + ':' + line + ': формула в title экрана — заголовки должны оставаться текстом'));
   extractFormulas(src).forEach((l) => {
     total++;
     if (l.err) return fail(f + ':' + l.at + ': ' + l.err);
@@ -133,6 +134,19 @@ ROWS.forEach((r) => (r[1] || []).forEach((k) => {
   Object.entries(mustFail).forEach(([name, tex]) => { if (!check(tex).length) fail('тест на тесте: запись «' + name + '» не поймана'); });
   const mustPass = ['\\htmlClass{term}{\\htmlData{t=alpha}{\\alpha}}=\\frac{2}{W+1}', 'z=\\frac{x-\\mu}{\\sigma}', 'w_k=(1-\\alpha)^k', '\\alpha=\\frac{2}{W+1}', '\\tau_K', '\\tau_{K}', 't_{1/2}'];
   mustPass.forEach((tex) => { const p = check(tex); if (p.length) fail('тест на тесте: хорошая запись «' + tex + '» отвергнута: ' + p.join('; ')); });
+  // Недостаточно, чтобы пример не прошёл проверку реестра: должен сработать
+  // именно запрет старой нотации, иначе правило незаметно перестанет работать.
+  [
+    ['T_{1/2}', 'старое обозначение силы возврата'],
+    ['\\ln(1+\\varphi)', 'старое обозначение силы возврата'],
+    ['\\tau', 'старое обозначение статистики'],
+    ['\\mathrm{se}(b)', 'старое обозначение статистики'],
+    ['\\mathrm{se}', 'старое обозначение статистики'],
+    ['\\alpha_t', 'старое обозначение фильтра'],
+    ['K_t', 'старое обозначение фильтра']
+  ].forEach(([tex, rule]) => {
+    if (!check(tex).includes(rule)) fail('тест на тесте: не сработало правило «' + rule + '» для ' + tex);
+  });
   // #110: негативные варианты, разрешённая запись и оба исключения.
   ['A-B', 'A-\\beta\\cdot B', 'A-\\hat{\\beta}\\times B', 'A-k B'].forEach((tex) => {
     if (!check(tex, { priceNotation: true }).some((p) => p.includes('разность цен'))) fail('тест на тесте #110: не поймано ' + tex);
@@ -145,6 +159,8 @@ ROWS.forEach((r) => (r[1] || []).forEach((k) => {
   if (ls.length !== 5 || ls[0].tex !== 'x' || ls[1].tex !== 'z=0' || !ls[2].err || !ls[3].err || !ls[4].err) fail('тест на тесте: разбор вызовов работает неверно: ' + JSON.stringify(ls));
   const nested = extractFormulas('const s = "M(\'bad\')"; M(`z=${MN((v ? {a: 1} : {a: 2}).a)}`)');
   if (nested.length !== 1 || nested[0].tex !== 'z=0') fail('тест на тесте: вложенные фигурные скобки в подстановке: ' + JSON.stringify(nested));
+  const titleTest = formulaTitles("({title: `Формула ${M('z')}`}); ({title: flag ? window.M('z') : 'x'}); ({title: 'M(текст)'}); ({text: M('z')})");
+  if (titleTest.length !== 2) fail('тест на тесте: формула в title не распознана: ' + JSON.stringify(titleTest));
   const named = extractFormulas("window.M('Q'); globalThis['MD']('x');");
   if (named.length !== 2 || named[0].tex !== 'Q' || named[1].tex !== 'x') fail('тест на тесте: вызовы API через глобальный объект: ' + JSON.stringify(named));
 }

@@ -68,4 +68,19 @@ function extractFormulas(source) {
   });
   return out;
 }
-module.exports = { extractFormulas, maskMath };
+// Заголовки экранов остаются обычным текстом: DOM smoke сравнивает их с h1.
+// Обход AST находит M()/MD() и внутри шаблонов/тернарных выражений title.
+function formulaTitles(source) {
+  const ast = acorn.parse(source, { ecmaVersion: 'latest', locations: true });
+  const lines = [];
+  walk(ast, (node) => {
+    if (node.type !== 'Property' || node.computed || !node.key ||
+        !((node.key.type === 'Identifier' && node.key.name === 'title') ||
+          (node.key.type === 'Literal' && node.key.value === 'title'))) return;
+    let found = false;
+    walk(node.value, (part) => { if (isMathCall(part)) found = true; });
+    if (found) lines.push(node.loc.start.line);
+  });
+  return lines;
+}
+module.exports = { extractFormulas, maskMath, formulaTitles };
