@@ -52,5 +52,6 @@ jobs:
           node test/exit-wording.js
           node test/robust-interaction.js
           node test/robust-compare.js
+          node test/robust-mad.js
           node test/notation-interaction.js
           node test/chapter-symbols.js

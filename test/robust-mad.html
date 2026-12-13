@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия MAD и опыта с выбросами</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) { result.dataset.status = 'pass'; result.textContent = 'OK: MAD и опыт с выбросами'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = 'MAD и выбросы, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      const set = (el, value) => { el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+      function checkCalc() {
+        const inputs = [...d.querySelectorAll('input[data-i]')];
+        const values = inputs.map((input) => Number(input.value));
+        const ex = w.Engine.explainRobust(values, values.length, values.length - 1);
+        const formula = `\\sigma_{\\text{rob}}=1{,}4826\\cdot${w.MN(ex.mad)}=${w.MN(ex.std, 3)}`;
+        if (![...d.querySelectorAll('#calc annotation')].some((a) => a.textContent === formula)) throw Error('ручной MAD рассчитан неверно');
+        if (![...d.querySelectorAll('#calc annotation')].some((a) => a.textContent === '\\sigma')) throw Error('обычный разброс не отрисован');
+      }
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        checkCalc();
+        const inputs = [...d.querySelectorAll('input[data-i]')];
+        inputs.forEach((input) => set(input, '5'));
+        checkCalc();
+        set(inputs[6], '150'); checkCalc();
+        set(d.querySelector('#bd'), '0');
+        if (!d.querySelector('#read').textContent.includes('Истинная') || d.querySelectorAll('#read annotation').length < 4) throw Error('не описан чистый опыт');
+        set(d.querySelector('#bd'), '30');
+        if (!d.querySelector('#read').textContent.includes('Выбросов уже слишком много') || d.querySelectorAll('#read annotation').length < 3) throw Error('не описан опыт с выбросами');
+        if (d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== width || d.documentElement.dataset.theme !== theme || d.documentElement.scrollWidth > w.innerWidth || (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + e.message; }
+  });
+  frame.src = '../index.html#robust/3';
+  document.body.appendChild(frame);
+}
+next();
+</script>
