@@ -48,5 +48,6 @@ jobs:
           node test/ewma-interaction.js
           node test/spreads-interaction.js
           node test/trades-interaction.js
+          node test/exit-wording.js
           node test/robust-interaction.js
           node test/notation-interaction.js
