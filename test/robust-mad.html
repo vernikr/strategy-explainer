@@ -17,6 +17,8 @@ function next() {
       const d = frame.contentDocument, w = frame.contentWindow;
       await d.fonts.ready;
       const explanation = d.querySelector('#screen .text').textContent;
+      const explanationTex = [...d.querySelectorAll('#screen .text annotation')].map(x => x.textContent);
+      if (explanationTex.filter(x => x === '\\mathrm{MAD}').length < 4) throw Error('обозначения MAD в пояснении не отрисованы');
       if (!explanation.includes('в тех же единицах') || !explanation.includes('нормального распределения и округлён') || !explanation.includes('на конечной выборке две оценки могут различаться') || explanation.includes('в разных единицах') || explanation.includes('Множитель точен')) throw Error('неверная оговорка о нормировке MAD');
       const set = (el, value) => { el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
       function checkCalc() {
