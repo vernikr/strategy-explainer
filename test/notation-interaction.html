@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия таблицы обозначений</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) {
+    result.dataset.status = 'pass';
+    result.textContent = 'OK: таблица обозначений и расшифровки';
+    return;
+  }
+  const frame = document.createElement('iframe');
+  frame.title = 'Обозначения, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      const rows = w.NOTATION_ROWS, htmlRows = [...d.querySelectorAll('table.t.left tr')].slice(1);
+      if (w.innerWidth !== width || htmlRows.length !== rows.length) throw Error('неполная таблица');
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        if (d.documentElement.dataset.theme !== theme) throw Error('тема не переключилась');
+        rows.forEach((row, i) => {
+          const cells = htmlRows[i].querySelectorAll('td');
+          const tex = row[3] || row[1].join(',\\ ');
+          if (tex && cells[0].querySelector('annotation')?.textContent !== tex) throw Error('неверное отображение «' + row[0] + '»');
+          const expected = [...row[2].matchAll(/\{\{([\s\S]+?)\}\}/g)].map((m) => m[1]);
+          const actual = [...cells[1].querySelectorAll('annotation')].map((a) => a.textContent);
+          if (JSON.stringify(expected) !== JSON.stringify(actual)) throw Error('неверные формулы описания «' + row[0] + '»');
+        });
+        if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка KaTeX');
+        if (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('таблица шире страницы');
+      }
+      const copula = rows.findIndex((r) => r[0] === '∂C/∂v');
+      if (copula < 0 || !htmlRows[copula].querySelector('td annotation') || !rows.some((r) => r[1].includes('v'))) throw Error('не описаны обозначения копулы');
+      frame.remove();
+      next();
+    } catch (e) {
+      result.dataset.status = 'fail';
+      result.textContent = 'FAIL: ' + e.message;
+    }
+  });
+  frame.src = '../index.html#intro/6';
+  document.body.appendChild(frame);
+}
+next();
+</script>

@@ -46,3 +46,4 @@ jobs:
           node test/spreads-interaction.js
           node test/trades-interaction.js
           node test/robust-interaction.js
+          node test/notation-interaction.js

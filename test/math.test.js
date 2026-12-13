@@ -91,6 +91,8 @@ console.log('Формул проверено: ' + total);
 
 /* ---------- реестр ---------- */
 ROWS.forEach((r) => [...String(r[2]).matchAll(/\{\{([\s\S]+?)\}\}/g)].forEach((m) => check(m[1]).forEach((p) => fail('реестр «' + r[0] + '»: ' + p + '  ←  ' + m[1]))));
+// Явное представление в таблице — тоже формула, даже если отдельного ключа нет.
+ROWS.forEach((r) => { if (r[3]) check(r[3]).forEach((p) => fail('реестр «' + r[0] + '»: отображение: ' + p)); });
 ROWS.forEach((r) => (r[1] || []).forEach((k) => {
   let got = [];
   try { got = win.symbolKeys(k); } catch (e) { return fail('реестр «' + r[0] + '»: ключ «' + k + '» не разбирается: ' + String(e.message).split('\n')[0]); }
