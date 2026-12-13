@@ -21,4 +21,10 @@ function stepTitles(html) {
   const titles = [...html.matchAll(/<button class="step(?:\s[^"]*)?" data-i="\d+"><span class="num">\d+<\/span><span>([^<]*)<\/span>/g)].map((m) => m[1]);
   return { buttons, titles };
 }
-module.exports = { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles };
+function hasRawLatex(source) {
+  return /\$[A-Za-z][A-Za-z_\\{}0-9^]*\$/.test(source);
+}
+function hasExclamation(line) {
+  return /[А-Яа-яё»"')\d%]\s*!(?![=\w])/.test(line);
+}
+module.exports = { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles, hasRawLatex, hasExclamation };

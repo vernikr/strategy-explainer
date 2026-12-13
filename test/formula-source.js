@@ -12,17 +12,41 @@ function walk(node, visit) {
     else if (value && typeof value === 'object') walk(value, visit);
   }
 }
+function isMathCall(node) {
+  if (node.type !== 'CallExpression') return false;
+  const callee = node.callee;
+  const direct = callee.type === 'Identifier' && ['M', 'MD'].includes(callee.name);
+  const member = callee.type === 'MemberExpression' && callee.object.type === 'Identifier' && ['window', 'globalThis'].includes(callee.object.name)
+    && ((callee.computed && callee.property.type === 'Literal' && ['M', 'MD'].includes(callee.property.value))
+        || (!callee.computed && callee.property.type === 'Identifier' && ['M', 'MD'].includes(callee.property.name)));
+  return direct || member;
+}
+// Оставляет код, пояснения MD и подстановки шаблона на месте; скрывает только
+// статические части TeX и маркеры данных {{…}}. Переводы строк сохраняются.
+function maskMath(source) {
+  const ast = acorn.parse(source, { ecmaVersion: 'latest', locations: true });
+  const ranges = [];
+  function markers(start, end) {
+    const fragment = source.slice(start, end);
+    for (const m of fragment.matchAll(/\{\{[\s\S]+?\}\}/g)) ranges.push([start + m.index, start + m.index + m[0].length]);
+  }
+  walk(ast, (node) => {
+    if (node.type === 'Literal' && typeof node.value === 'string') markers(node.start + 1, node.end - 1);
+    if (node.type === 'TemplateElement') markers(node.start, node.end);
+    if (!isMathCall(node)) return;
+    const arg = node.arguments[0];
+    if (arg && arg.type === 'Literal' && typeof arg.value === 'string') ranges.push([arg.start + 1, arg.end - 1]);
+    if (arg && arg.type === 'TemplateLiteral') arg.quasis.forEach((q) => ranges.push([q.start, q.end]));
+  });
+  const chars = source.split('');
+  for (const [start, end] of ranges) for (let i = start; i < end; i++) if (chars[i] !== '\n' && chars[i] !== '\r') chars[i] = ' ';
+  return chars.join('');
+}
 function extractFormulas(source) {
   const ast = acorn.parse(source, { ecmaVersion: 'latest', locations: true });
   const out = [];
   walk(ast, (node) => {
-    if (node.type !== 'CallExpression') return;
-    const callee = node.callee;
-    const direct = callee.type === 'Identifier' && ['M', 'MD'].includes(callee.name);
-    const member = callee.type === 'MemberExpression' && callee.object.type === 'Identifier' && ['window', 'globalThis'].includes(callee.object.name)
-      && ((callee.computed && callee.property.type === 'Literal' && ['M', 'MD'].includes(callee.property.value))
-          || (!callee.computed && callee.property.type === 'Identifier' && ['M', 'MD'].includes(callee.property.name)));
-    if (!direct && !member) return;
+    if (!isMathCall(node)) return;
     const at = node.loc.start.line, arg = node.arguments[0];
     if (arg && arg.type === 'Literal' && typeof arg.value === 'string') {
       out.push({ at, tex: arg.value });
@@ -44,4 +68,4 @@ function extractFormulas(source) {
   });
   return out;
 }
-module.exports = { extractFormulas };
+module.exports = { extractFormulas, maskMath };

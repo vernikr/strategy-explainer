@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('assert');
-const { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles } = require('./smoke-helpers');
+const { maskMath } = require('./formula-source');
+const { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles, hasRawLatex, hasExclamation } = require('./smoke-helpers');
 assert(hasKatexError('<span class="other katex-error" title="bad">x</span>'));
 assert(hasKatexError("<code class='katex-missing'>x</code>"));
 assert(!hasKatexError('<span class="katex-error-detail">x</span>'));
@@ -16,4 +17,19 @@ assert.deepStrictEqual(stepTitles(goodStep), { buttons: 1, titles: ['Назва�
 assert.deepStrictEqual(stepTitles(goodStep + badStep), { buttons: 2, titles: ['Название'] });
 assert.deepStrictEqual(stepTitles('<button class="stepper" data-i="2">'), { buttons: 0, titles: [] });
 assert.deepStrictEqual(stepTitles('<button data-i="2" class="aux step on">'), { buttons: 1, titles: [] });
+// #94 и #95: формат математических литералов и обычный текст проверяются отдельно.
+const mathSource = "M('(n+1)!'); MD('n!', 'подпись'); const g = '{{(n+1)!}}'; const price = '$/унция и $10';";
+assert(!hasExclamation(maskMath(mathSource)));
+assert(!hasRawLatex(maskMath(mathSource)));
+assert(!hasExclamation(maskMath("M(`(n+${MN(v)})!`);")));
+assert(!hasExclamation(maskMath("window['MD']('(n+1)!');")));
+assert(!hasRawLatex(maskMath("M('$x$');"))); // валидность TeX внутри M отдельно проверяет math.test.js
+assert(hasRawLatex(maskMath("const s = 'сырой $x$';")));
+assert(hasRawLatex(maskMath('const s = `${"сырой $x$"}`;')));
+assert(hasExclamation(maskMath("M('(n+1)!'); const s = 'Ура!';")));
+assert(hasExclamation(maskMath("MD('(n+1)!', 'Опасно!');")));
+assert(hasExclamation(maskMath('const s = "M(\'Ура!\')";')));
+assert(hasExclamation(maskMath("const g = '{{n!}}'; const s = 'Опасно!';")));
+assert(!hasExclamation(maskMath("const ok = a !== b;")));
+assert.strictEqual(maskMath("M(`a\nb`);\nconst x = 1;").split('\n').length, 3);
 console.log('OK: проверки DOM smoke защищены от ложного срабатывания и пропуска ошибок KaTeX');
