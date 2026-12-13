@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Обозначения в тексте и примерах EWMA</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320, 1536].flatMap((width) => ['ewma/1', 'ewma/3', 'ewma/4'].map((route) => ({ width, route })));
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: текст и примеры EWMA'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        const set = (el, value) => { el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+        if (item.route === 'ewma/1') {
+          set(d.querySelector('#ctl input[data-k="n"]'), '40'); set(d.querySelector('#spk'), '40');
+          const read = d.querySelector('#read'), tex = [...read.querySelectorAll('annotation')].map((x) => x.textContent);
+          if (tex.filter((x) => x === 'z').length !== 3 || tex.filter((x) => x === '\\sigma').length !== 2 || !read.textContent.includes('День 141')) throw Error('нет обозначений в пояснении выброса');
+        } else if (item.route === 'ewma/3') {
+          const inputs = [...d.querySelectorAll('.calc-grid input[data-i]')];
+          if (inputs.length !== 4) throw Error('нет четырёх полей');
+          inputs.forEach((input) => set(input, '0'));
+          let calc = d.querySelector('#calc'), tex = [...calc.querySelectorAll('annotation')].map((x) => x.textContent);
+          if (!tex.includes('\\sum') || tex.filter((x) => x === 'z').length < 2 || !tex.includes('\\sigma\\le 10^{-9}') || !calc.textContent.includes('не определён') || /n\/a|NaN|Infinity/.test(calc.textContent)) throw Error('нулевой разброс не объяснён');
+          [1, 2, 3, 4].forEach((v, i) => set(inputs[i], String(v)));
+          calc = d.querySelector('#calc');
+          const ex = w.Engine.explainEwma([1, 2, 3, 4], w.App.state.params.n, 3, 4, true);
+          tex = [...calc.querySelectorAll('annotation')].map((x) => x.textContent);
+          if (!tex.includes(`\\displaystyle z=\\frac{${w.MN(4, 1)}-${w.MN(ex.mean, 3, true)}}{${w.MN(ex.std, 3)}}=${w.MN(ex.z, 3)}`) || !calc.textContent.includes(w.UI.fmt(2.5, 3)) || !tex.includes('\\sum')) throw Error('пример EWMA не соответствует ядру');
+        } else {
+          const term = d.querySelector('.text .term[data-t="equiv_n"]');
+          if (term?.querySelector('annotation')?.textContent !== 'W') throw Error('нет формулы внутри термина окна');
+          term.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true }));
+          if (d.querySelector('#glossary-tip').hidden) throw Error('подсказка эквивалентной длины не открылась');
+          if ([...d.querySelectorAll('.text annotation')].filter((x) => x.textContent === 'W').length < 6) throw Error('нет обозначений окна в тексте');
+        }
+        await d.fonts.ready;
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + item.route + ' ' + item.width + ': ' + e.message; }
+  });
+  frame.src = '../index.html#' + item.route;
+  document.body.appendChild(frame);
+}
+next();
+</script>

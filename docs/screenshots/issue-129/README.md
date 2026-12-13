@@ -16,6 +16,8 @@
 | Z-score: подсказка графика | [320](zscore-3-tip-320.jpg) | [1536](zscore-3-tip-1536.jpg) |
 | EWMA: подсказка графика | [320](ewma-1-tip-320.jpg) | [1536](ewma-1-tip-1536.jpg) |
 | Робастный z-score: подсказка графика | [320](robust-5-tip-320.jpg) | [1536](robust-5-tip-1536.jpg) |
+| EWMA: нулевой разброс в ручном примере | [320](ewma-3-inline-320.jpg) | [1536](ewma-3-inline-1536.jpg) |
+| EWMA: эквивалентная длина окна | [320](ewma-4-inline-320.jpg) | [1536](ewma-4-inline-1536.jpg) |
 | EWMA: раскрытый общий протокол | [320](ewma-8-protocol-320.jpg) | [1536](ewma-8-protocol-1536.jpg) |
 | EWMA: сравнение | [320](ewma-5-320.jpg) | [1536](ewma-5-1536.jpg) |
 | Сглаживание | [320](smoothing-1-320.jpg) | [1536](smoothing-1-1536.jpg) |
