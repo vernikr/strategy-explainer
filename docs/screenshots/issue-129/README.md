@@ -22,6 +22,9 @@
 | EWMA: сценарий смены уровня | [320](ewma-8-practice-320.jpg) | [1536](ewma-8-practice-1536.jpg) |
 | Робастный z-score: пошаговый расчёт, день 200 | [320](robust-7-practice-320.jpg) | [1536](robust-7-practice-1536.jpg) |
 | Робастный z-score: сценарий смены уровня | [320](robust-8-practice-320.jpg) | [1536](robust-8-practice-1536.jpg) |
+| Z-score: правила входа и выхода | [320](zscore-5-inline-320.jpg) | [1536](zscore-5-inline-1536.jpg) |
+| Z-score: карта чувствительности | [320](zscore-6-inline-320.jpg) | [1536](zscore-6-inline-1536.jpg) |
+| Z-score: пошаговый расчёт, день 200 | [320](zscore-8-inline-320.jpg) | [1536](zscore-8-inline-1536.jpg) |
 | EWMA: раскрытый общий протокол | [320](ewma-8-protocol-320.jpg) | [1536](ewma-8-protocol-1536.jpg) |
 | EWMA: сравнение | [320](ewma-5-320.jpg) | [1536](ewma-5-1536.jpg) |
 | Сглаживание | [320](smoothing-1-320.jpg) | [1536](smoothing-1-1536.jpg) |

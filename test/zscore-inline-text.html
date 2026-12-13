@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Обозначения в тексте и примерах z-score</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320, 1536].flatMap((width) => [3, 4, 5, 6, 8].map((number) => ({ width, number })));
+const tex = (el) => [...el.querySelectorAll('annotation')].map((a) => a.textContent);
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: формулы и интерактивность z-score'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = 'z-score/' + item.number + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow, A = w.App, E = w.Engine, U = w.UI;
+      await d.fonts.ready;
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        const set = (el, value) => { el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+        if (item.number === 3 && !tex(d.querySelector('.lead')).includes('W')) throw Error('нет W во вступлении');
+        if (item.number === 4) {
+          const p = [...d.querySelectorAll('.text p')].find((el) => el.textContent.includes('вероятностное чтение порогов'));
+          if (!p || tex(p).filter((x) => x === 'z').length < 3) throw Error('нет z в пояснении частот');
+        }
+        if (item.number === 5) {
+          const text = d.querySelector('.text'), count = tex(text).filter((x) => x === 'z').length;
+          if (count < 7 || !text.textContent.includes('не гарантирует плюс')) throw Error('нет z или предостережения о результате');
+          const term = text.querySelector('.term[data-t="entry_threshold"]');
+          term.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true }));
+          if (d.querySelector('#glossary-tip').hidden) throw Error('подсказка порога не открылась');
+        }
+        if (item.number === 6) {
+          const header = d.querySelector('#heat tr:first-child td:first-child');
+          if (JSON.stringify(tex(header)) !== JSON.stringify(['W', '\\sigma'])) throw Error('нет обозначений в заголовке карты');
+          d.querySelector('#heat td[data-n="40"][data-e="2.5"]').click();
+          if (A.state.params.n !== 40 || A.state.params.entryZ !== 2.5 || !d.querySelector('#heat td[data-n="40"][data-e="2.5"].cur')) throw Error('клетка карты не применяет параметры');
+          const v = E.backtest(A.data().spread, A.btParams()).metrics.total;
+          if (d.querySelector('#heat td[data-n="40"][data-e="2.5"]').textContent !== U.fmt(v, 0)) throw Error('ячейка карты не совпадает с ядром');
+        }
+        if (item.number === 8) {
+          if (!tex(d.querySelector('.lead')).includes('z') || !tex(d.querySelector('.lead')).includes('\\sigma')) throw Error('нет обозначений во вступлении');
+          set(d.querySelector('#ctl input[data-k="n"]'), '40'); set(d.querySelector('#day'), '200');
+          const t = Number(d.querySelector('#day').value) - 1, n = A.state.params.n;
+          const ex = E.explainBar(A.data().spread, n, t), steps = tex(d.querySelector('#full #steps'));
+          if (!steps.includes('W') || !steps.includes('\\sigma') || !steps.includes(`\\mu=\\frac{${w.MN(ex.sum)}}{${w.MN(n, 0)}}=${w.MN(ex.mean, 3)}`)) throw Error('шаги расчёта не совпадают с ядром');
+          const last = d.querySelector('#win tr:last-child');
+          if (!tex(last).includes('\\sum') || !last.cells[1].textContent.includes(U.fmt(ex.sum)) || !last.cells[3].textContent.includes(U.fmt(ex.sumSq, 2))) throw Error('неверная итоговая строка');
+          const selected = d.querySelector('#win tr.sel');
+          if (!selected || !selected.textContent.includes(U.fmt(A.data().spread[t]))) throw Error('выбранный день не пересчитан');
+        }
+        await d.fonts.ready;
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: zscore/' + item.number + ' ' + item.width + ': ' + e.message; }
+  });
+  frame.src = '../index.html#zscore/' + item.number;
+  document.body.appendChild(frame);
+}
+next();
+</script>
