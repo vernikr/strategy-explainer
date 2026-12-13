@@ -5,7 +5,7 @@
 <script>
 'use strict';
 const result=document.getElementById('result');
-const pending=[320,1536].flatMap(width=>['ewma/8','robust/8','spreads/4','zscore/12','smoothing/6','data/11','intro/6','moex/12','costs/8'].map(route=>({width,route})));
+const pending=[320,1536].flatMap(width=>['ewma/8','robust/8','spreads/4','zscore/12','smoothing/6','data/11','intro/6','moex/12','costs/8','hedge/8','coint/10','baskets/8'].map(route=>({width,route})));
 const tex=el=>[...el.querySelectorAll('annotation')].map(x=>x.textContent);
 function next(){
  const item=pending.shift();if(!item){result.dataset.status='pass';result.textContent='OK: итоги и ответы глав';return;}
@@ -26,7 +26,10 @@ function next(){
     'data/11':['A','B'],
     'intro/6':['(70-62)\\cdot 10-20=+60'],
     'moex/12':['(1006-1000)\\cdot 10','-60'],
-    'costs/8':['200-280=-80']
+    'costs/8':['200-280=-80'],
+    'hedge/8':['P_1','P_2','\\hat{\\beta}=1{,}8','a=1{,}2','10-1{,}2-1{,}8\\cdot 5=-0{,}2'],
+    'coint/10':['b=-0{,}5','t_{1/2}','b=-0{,}2','0{,}8\\cdot 0{,}8\\cdot 0{,}8\\approx 0{,}51'],
+    'baskets/8':['P_1','P_2','P_3','P_1-0{,}5\\cdot P_2-0{,}5\\cdot P_3']
    }[item.route]||[];
    for(const x of expect)if(!all.includes(x))throw Error('нет формулы '+x);
    const labels=['Пример вручную','Что известно на баре','Допущения','Простая альтернатива','Чего это не доказывает','Проверьте себя'];
@@ -45,6 +48,9 @@ function next(){
    if(item.route==='intro/6'&&!tex(answer).includes('(70-62)\\cdot 10-20=+60'))throw Error('неверный ответ сделки');
    if(item.route==='moex/12'&&!tex(answer).includes('-60'))throw Error('неверный ответ короткой позиции');
    if(item.route==='costs/8'&&!tex(answer).includes('200-280=-80'))throw Error('неверный ответ с расходами');
+   if(item.route==='hedge/8'&&!answerText.includes('9'))throw Error('неверное число контрактов');
+   if(item.route==='coint/10'&&(!tex(answer).includes('0{,}8\\cdot 0{,}8\\cdot 0{,}8\\approx 0{,}51')||!answerText.includes('3 дней')))throw Error('неверный полувозврат');
+   if(item.route==='baskets/8'&&!answerText.includes('2'))throw Error('неверные веса корзины');
    details.querySelector('summary').click();
    if(details.open||d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==item.width||d.documentElement.scrollWidth>w.innerWidth||(item.width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth))throw Error('ошибка темы, формулы или переполнение');
   }
