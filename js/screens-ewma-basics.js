@@ -83,7 +83,7 @@
         <li><b>EWMA:</b> вес плавно убывает вглубь прошлого. Ступеньки нет.</li>
       </ul>
       <h3>Как именно убывает вес</h3>
-      <p>Выбирается число ${T('alpha', 'α («альфа»)')} от 0 до 1. Сегодняшний день весит 1, а каждый следующий день в прошлом весит в ${M('1-\\alpha')} раз меньше предыдущего:</p>
+      <p>Выбирается число ${T('alpha', M('\\alpha') + ' («альфа»)')} от 0 до 1. Сегодняшний день весит 1, а каждый следующий день в прошлом весит в ${M('1-\\alpha')} раз меньше предыдущего:</p>
       ${MD('w_k=(1-\\alpha)^k', `${M('k')} — сколько дней назад был день: ${M('k=0')} — сегодня, ${M('k=1')} — вчера и так далее`)}
       <p>Пример при ${M('\\alpha=0{,}1')}: сегодня 1, вчера 0,9, позавчера 0,81, ещё день назад 0,729… Каждый день вес умножается на 0,9. Он никогда не станет ровно нулём, но очень быстро становится ничтожным. Слово «экспоненциальное» в названии как раз об этом: вес падает в одно и то же число раз за каждый шаг.</p>
       <h3>Период полураспада</h3>
@@ -110,7 +110,7 @@
         chart.render({ n: K + 1, series: [{ data: wSma, color: WIN, width: 2 }, { data: wE, color: EW, width: 2.4 }], yMin: 0, yMax: 1.05, hlines: [{ y: 0.5, color: '#ffffff30', label: 'вес 0,5' }] });
         const a = E.alphaOf(n), h = E.halfLife(n);
         const kp = [[U.fmt(a, 3), M('\\alpha') + ' (скорость забывания)', M('=\\frac{2}{W+1}')], [U.fmt(q, 3), M('1-\\alpha'), 'во столько раз каждый день весит меньше предыдущего'], [U.fmt(h, 1) + ' дн.', 'период полураспада', 'через столько дней вес вдвое меньше'],
-          [U.fmt(E.weightShare(n, n) * 100, 0) + '%', 'веса в последних W днях', 'остальное приходится на более старые дни'], [U.fmt(a * 100, 1) + '%', 'доля сегодняшнего дня', 'у простого окна: ' + U.fmt(100 / n, 1) + '%'], [U.fmt(Math.pow(q, n), 3), 'вес дня W дней назад', 'у простого окна: 0 (уже вылетел)']];
+          [U.fmt(E.weightShare(n, n) * 100, 0) + '%', 'веса в последних ' + M('W') + ' днях', 'остальное приходится на более старые дни'], [U.fmt(a * 100, 1) + '%', 'доля сегодняшнего дня', 'у простого окна: ' + U.fmt(100 / n, 1) + '%'], [U.fmt(Math.pow(q, n), 3), 'вес дня ' + M('W') + ' дней назад', 'у простого окна: 0 (уже вылетел)']];
         el.querySelector('#kp').innerHTML = kp.map((x) => '<div class="kpi"><div class="v">' + x[0] + '</div><div class="l">' + x[1] + '</div><div class="e">' + x[2] + '</div></div>').join('');
         const rows = [0, 1, 2, 5, 10, Math.round(n / 2), n, 2 * n].filter((v, i, arr) => arr.indexOf(v) === i).sort((x, y) => x - y);
         el.querySelector('#tab').innerHTML = '<tr><th>Дней назад</th><th>Вес в простом окне</th><th>Вес в EWMA</th></tr>' + rows.map((k) => '<tr><td>' + k + (k === n ? ' (' + M('=W') + ')' : '') + '</td><td>' + (k < n ? '1' : '0') + '</td><td>' + U.fmt(Math.pow(q, k), 4) + '</td></tr>').join('');
@@ -165,9 +165,9 @@
           '<tr><td><b>Σ</b></td><td></td><td><b>' + f(ex.W) + '</b></td><td><b>' + f(ex.Wx) + '</b></td><td></td><td><b>' + f(ex.Wsq) + '</b></td></tr></table>' +
           '<div class="calc-steps" style="margin-top:8px">' +
           step(1, 'Среднее', M(`\\displaystyle \\mu=\\frac{\\sum w x}{w_\\Sigma}=\\frac{${MN(ex.Wx, 3)}}{${MN(ex.W, 3)}}=${MN(ex.mean, 3)}`)) +
-          step(2, 'Дисперсия и σ', M(`\\displaystyle \\sigma^2=\\frac{${MN(ex.Wsq, 3)}}{${MN(ex.W, 3)}}=${MN(ex.variance, 3)};\\ \\sigma=\\sqrt{${MN(ex.variance, 3)}}=${MN(ex.std, 3)}`)) +
+          step(2, 'Дисперсия и ' + M('\\sigma'), M(`\\displaystyle \\sigma^2=\\frac{${MN(ex.Wsq, 3)}}{${MN(ex.W, 3)}}=${MN(ex.variance, 3)};\\ \\sigma=\\sqrt{${MN(ex.variance, 3)}}=${MN(ex.std, 3)}`)) +
           step(3, 'Z-score сегодняшнего дня', ex.z === null ? M('\\sigma\\le 10^{-9}') + ': z не определён, разброс равен нулю или слишком мал для деления.' : M(`\\displaystyle z=\\frac{${MN(x[t], 1)}-${MN(ex.mean, 3, true)}}{${MN(ex.std, 3)}}=${MN(ex.z, 3)}`)) + '</div>' +
-          '<div class="note">Для сравнения, простое среднее этих четырёх дней — ' + f(plainMean) + ', σ — ' + f(plainSd) + (plainSd > 1e-9 ? ', z — ' + f((x[t] - plainMean) / plainSd) : ', z не определён при нулевом или слишком малом разбросе') + '. EWMA «ближе» к недавним дням, поэтому её среднее смещено в сторону свежих значений.</div>';
+          '<div class="note">Для сравнения, простое среднее этих четырёх дней — ' + f(plainMean) + ', ' + M('\\sigma') + ' — ' + f(plainSd) + (plainSd > 1e-9 ? ', z — ' + f((x[t] - plainMean) / plainSd) : ', z не определён при нулевом или слишком малом разбросе') + '. EWMA «ближе» к недавним дням, поэтому её среднее смещено в сторону свежих значений.</div>';
         const d = A.data().spread, e = E.ewma(d, A.state.params.n);
         const band = (k) => e.mean.map((m, i) => (m === null ? null : m + k * e.std[i]));
         chart.render({ n: d.length, series: [{ data: band(2), color: WIN, width: 1, dash: [4, 4] }, { data: band(-2), color: WIN, width: 1, dash: [4, 4] }, { data: band(1), color: EW, width: 1, dash: [4, 4] }, { data: band(-1), color: EW, width: 1, dash: [4, 4] }, { data: e.mean, color: C.mean, width: 2 }, { data: d, color: C.spread }] });
@@ -187,7 +187,7 @@
     text: () => `
       <h3>Три способа сказать одно и то же</h3>
       <ul>
-        <li>${T('alpha', 'α')}: «насколько быстро забываем»; чем больше, тем быстрее. Каждый день в прошлом весит в ${M('1-\\alpha')} раз меньше предыдущего.</li>
+        <li>${T('alpha', M('\\alpha'))}: «насколько быстро забываем»; чем больше, тем быстрее. Каждый день в прошлом весит в ${M('1-\\alpha')} раз меньше предыдущего.</li>
         <li>${T('halflife', 'Период полураспада')}: через сколько дней вес вдвое меньше. Наглядно.</li>
         <li>${T('equiv_n', 'Эквивалентная длина окна W')}: «сколько дней примерно помнит стратегия». С ней удобнее всего сравнивать EWMA с простым окном.</li>
       </ul>
@@ -212,7 +212,7 @@
         const ns = [5, 10, 20, 30, 60, 120];
         if (ns.indexOf(n) < 0) ns.push(n);
         ns.sort((a, b) => a - b);
-        el.querySelector('#tab').innerHTML = '<tr><th>W</th><th>α</th><th>Полураспад, дней</th><th>Доля сегодняшнего дня</th><th>Доля веса в последних W днях</th><th>Средний возраст данных, дней (на длинной истории)</th></tr>' +
+        el.querySelector('#tab').innerHTML = '<tr><th>' + M('W') + '</th><th>' + M('\\alpha') + '</th><th>Полураспад, дней</th><th>Доля сегодняшнего дня</th><th>Доля веса в последних ' + M('W') + ' днях</th><th>Средний возраст данных, дней (на длинной истории)</th></tr>' +
           ns.map((v) => '<tr' + (v === n ? ' class="sel"' : '') + '><td>' + v + '</td><td>' + U.fmt(E.alphaOf(v), 3) + '</td><td>' + U.fmt(E.halfLife(v), 1) + '</td><td>' + U.fmt(E.alphaOf(v) * 100, 1) + '%</td><td>' + U.fmt(E.weightShare(v, v) * 100, 0) + '%</td><td>' + U.fmt((v - 1) / 2, 1) + '</td></tr>').join('');
       }
       A.controls(el.querySelector('#ctl'), [window.SPECS.nE], draw);

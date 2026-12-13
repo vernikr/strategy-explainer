@@ -226,7 +226,7 @@
           '<div class="calc-steps" style="margin-top:10px">' +
           row(1, 'Медиана чисел', len % 2 ? 'Нечётное количество: берём серединное.' : 'Чётное количество: среднее двух серединных.', f(ex.median)) +
           row(2, 'MAD', 'Медиана расстояний (нижний ряд выше).', f(ex.mad)) +
-          row(3, 'Робастная σ', 'Умножаем MAD на 1,4826.', M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std, 3)}`)) + '</div>' +
+          row(3, 'Робастная ' + M('\\sigma'), 'Умножаем MAD на 1,4826.', M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std, 3)}`)) + '</div>' +
           '<div class="note">Для сравнения, обычное среднее этих чисел — ' + f(mean) + ', обычная ' + M('\\sigma') + ' — ' + f(sd) + '. ' + (sd > 2 * ex.std ? 'Обычная ' + M('\\sigma') + ' получилась больше робастной более чем вдвое: её раздул выброс.' : 'Здесь выбросов нет, и две оценки близки.') + '</div>';
       }
       calcEl.parentNode.querySelectorAll('input[data-i]').forEach((inp) => inp.addEventListener('input', () => { const v = parseFloat(inp.value); mad.x[+inp.dataset.i] = Number.isFinite(v) ? v : 0; drawCalc(); }));
@@ -263,9 +263,9 @@
     wide: true,
     text: () => `
       <h3>Шаг 1. Окно</h3>
-      <p>Берём последние W значений спреда, как и в простом z-score. Сегодняшний день входит в окно, будущих данных нет.</p>
+      <p>Берём последние ${M('W')} значений спреда, как и в простом z-score. Сегодняшний день входит в окно, будущих данных нет.</p>
       <h3>Шаг 2. ${T('median', 'Медиана')} окна</h3>
-      ${MD('\\mathrm{med}=\\operatorname{median}(x_{t-W+1},\\ldots,x_t)', 'нечётное W — серединное число; чётное W — среднее двух серединных')}
+      ${MD('\\mathrm{med}=\\operatorname{median}(x_{t-W+1},\\ldots,x_t)', `нечётное ${M('W')} — серединное число; чётное ${M('W')} — среднее двух серединных`)}
       <h3>Шаг 3. Расстояния до медианы</h3>
       ${MD('\\mathrm{dist}_i=\\lvert x_i-\\mathrm{med}\\rvert', `${M('x_i')} — спред в ${M('i')}-й день окна`)}
       <h3>Шаг 4. ${T('mad', 'MAD')}</h3>
@@ -274,7 +274,7 @@
       ${MD('\\sigma_{\\text{rob}}=1{,}4826\\cdot\\mathrm{MAD}')}
       <h3>Шаг 6. Z-score</h3>
       ${MD('z=\\frac{x_t-\\mathrm{med}}{\\sigma_{\\text{rob}}}', 'всё остальное в стратегии (пороги, стоп, издержки) не меняется')}
-      <div class="note"><b>Что заменилось.</b> Было: среднее и σ. Стало: медиана и ${M('1{,}4826\\cdot\\mathrm{MAD}')}. Формула z и правила сделок — те же.</div>
+      <div class="note"><b>Что заменилось.</b> Было: среднее и ${M('\\sigma')}. Стало: медиана и ${M('1{,}4826\\cdot\\mathrm{MAD}')}. Формула z и правила сделок — те же.</div>
       <div class="note warn"><b>Особый случай.</b> Если больше половины чисел в окне одинаковы, ${M('\\mathrm{MAD}=0')} и делить не на что: z не определён, и в этот день решения нет. На живых данных такое бывает у малоподвижных инструментов.</div>
       <p>Справа — расчёт на пяти числах: 1, 2, 3, 4 и выброс 100. Меняйте числа и сверяйте с шагами.</p>`,
     mount(el) {
@@ -291,15 +291,15 @@
         const mean = x.reduce((s, v) => s + v, 0) / len, sd = Math.sqrt(x.reduce((s, v) => s + (v - mean) * (v - mean), 0) / len);
         el.querySelector('#calc').innerHTML =
           '<p style="margin:12px 0 4px;color:var(--muted);font-size:14px">Числа по возрастанию:</p>' + ex.sorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
-          '<table class="t" style="margin-top:10px"><tr><th>День</th><th>Спред x</th><th>' + M('x-\\mathrm{med}') + '</th><th>' + M('\\mathrm{dist}=\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
+          '<table class="t" style="margin-top:10px"><tr><th>День</th><th>Спред ' + M('x') + '</th><th>' + M('x-\\mathrm{med}') + '</th><th>' + M('\\mathrm{dist}=\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
           ex.rows.map((r, i) => '<tr' + (i === t ? ' class="sel"' : '') + '><td>' + (i === t ? 'сегодня' : (t - i) + ' дн. назад') + '</td><td>' + fi(r.value) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + f(r.abs) + '</td></tr>').join('') + '</table>' +
           '<p style="margin:10px 0 4px;color:var(--muted);font-size:14px">Расстояния ' + M('\\mathrm{dist}') + ' по возрастанию:</p>' + ex.absSorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
           '<div class="calc-steps" style="margin-top:10px">' +
           step(1, 'Медиана', 'Серединное в верхнем ряду.', M(`\\mathrm{med}=${MN(ex.median)}`)) +
           step(2, 'MAD', 'Серединное в нижнем ряду.', M(`\\mathrm{MAD}=${MN(ex.mad)}`)) +
-          step(3, 'Робастная σ', M('1{,}4826\\cdot\\mathrm{MAD}'), M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std, 3)}`)) +
+          step(3, 'Робастная ' + M('\\sigma'), M('1{,}4826\\cdot\\mathrm{MAD}'), M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std, 3)}`)) +
           step(4, 'Z-score сегодняшнего дня', M('\\frac{x_t-\\mathrm{med}}{\\sigma_{\\text{rob}}}'), ex.z === null ? M('\\mathrm{MAD}=0') + ': делить не на что, z не определён, решения нет' : M(`z=\\frac{${MN(x[t], Number.isInteger(x[t]) ? 0 : 2)}-${MN(ex.median, 2, true)}}{${MN(ex.std, 3)}}=${MN(ex.z)}`)) + '</div>' +
-          '<div class="note">Для сравнения, обычный z-score тех же чисел: среднее ' + f(mean) + ', σ ' + f(sd) + ', ' + (sd > 1e-9 ? M(`z=${MN((x[t] - mean) / sd)}`) : 'z не определён') + '. ' + (ex.z !== null && sd > 1e-9 && Math.abs(ex.z) > 3 * Math.abs((x[t] - mean) / sd) ? 'Обычная формула не заметила выброса: он сам раздул σ и спрятался. Робастная заметила сразу.' : 'Здесь два способа дают сопоставимые оценки.') + '</div>';
+          '<div class="note">Для сравнения, обычный z-score тех же чисел: среднее ' + f(mean) + ', ' + M('\\sigma') + ' ' + f(sd) + ', ' + (sd > 1e-9 ? M(`z=${MN((x[t] - mean) / sd)}`) : 'z не определён') + '. ' + (ex.z !== null && sd > 1e-9 && Math.abs(ex.z) > 3 * Math.abs((x[t] - mean) / sd) ? 'Обычная формула не заметила выброса: он сам раздул ' + M('\\sigma') + ' и спрятался. Робастная заметила сразу.' : 'Здесь два способа дают сопоставимые оценки.') + '</div>';
         const d = A.data().spread, r = E.robust(d, A.state.params.n);
         const band = (k) => r.mean.map((m, i) => (m === null ? null : m + k * r.std[i]));
         chart.render({ n: d.length, series: [{ data: band(2), color: SIM, width: 1, dash: [4, 4] }, { data: band(-2), color: SIM, width: 1, dash: [4, 4] }, { data: band(1), color: '#5aa9ff', width: 1, dash: [4, 4] }, { data: band(-1), color: '#5aa9ff', width: 1, dash: [4, 4] }, { data: r.mean, color: C.mean, width: 2 }, { data: d, color: C.spread }] });

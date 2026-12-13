@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия примеров EWMA и робастного z-score</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320, 1536].flatMap((width) => ['ewma/2', 'ewma/4', 'robust/4'].map((route) => ({ width, route })));
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: примеры EWMA и робастного z-score'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      const set = (el, value) => { el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        if (item.route === 'ewma/2') {
+          const term = d.querySelector('.text .term[data-t="alpha"]');
+          if (term?.querySelector('annotation')?.textContent !== '\\alpha') throw Error('нет формулы альфа в термине');
+          term.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true }));
+          if (d.querySelector('#glossary-tip').hidden) throw Error('не открылась подсказка альфа');
+          const kp = [...d.querySelectorAll('#kp annotation')].map((e) => e.textContent);
+          if (kp.filter((x) => x === 'W').length < 2) throw Error('потеряно окно в показателях');
+        } else if (item.route === 'ewma/4') {
+          set(d.querySelector('#ctl input[data-k="n"]'), '47');
+          const headers = [...d.querySelectorAll('#tab th annotation')].map((e) => e.textContent);
+          if (!headers.includes('W') || !headers.includes('\\alpha')) throw Error('нет формул в заголовках таблицы');
+          const cells = d.querySelector('#tab tr.sel')?.cells;
+          if (!cells || cells[0].textContent !== '47' || cells[1].textContent !== w.UI.fmt(w.Engine.alphaOf(47), 3)) throw Error('значение альфа не пересчитано');
+        } else {
+          const inputs = [...d.querySelectorAll('#viz input[data-i]')];
+          if (inputs.length !== 5) throw Error('нет полей примера');
+          inputs.forEach((el) => set(el, '5'));
+          if (!d.querySelector('#calc').textContent.includes('делить не на что') || d.querySelector('#calc').textContent.includes('n/a')) throw Error('нулевой MAD не объяснён');
+          [1, 2, 3, 4, 100].forEach((v, i) => set(inputs[i], String(v)));
+          const ex = w.Engine.explainRobust([1, 2, 3, 4, 100], 5, 4);
+          const tex = [...d.querySelectorAll('#calc annotation')].map((a) => a.textContent);
+          if (!tex.includes('x') || !tex.includes('\\sigma') || !tex.includes(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${w.MN(ex.mad)}=${w.MN(ex.std, 3)}`)) throw Error('робастные расчёты и подписи расходятся');
+        }
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + e.message; }
+  });
+  frame.src = '../index.html#' + item.route;
+  document.body.appendChild(frame);
+}
+next();
+</script>
