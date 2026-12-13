@@ -25,6 +25,8 @@ function next(){
   };
   for(const theme of ['claude','classic']){
    d.querySelector('[data-theme-val="'+theme+'"]').click();await d.fonts.ready;
+   const marks=[...d.querySelector('#nums').parentNode.querySelectorAll('annotation')].map(x=>x.textContent);
+   if(marks.filter(x=>x==='k').length<2)throw Error('нет обозначения числа замен');
    if(!d.querySelector('#screen .text').textContent.includes('ровно половины')||!d.querySelector('#nums').parentNode.textContent.includes('не обязательно крайнее'))throw Error('нет оговорки о чётном ряде и вводе');
    check([58,61,63,66,69,72],3,'ровно половина');
    check([58,61,63,66,69,72],4,'больше половины');

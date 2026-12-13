@@ -40,6 +40,9 @@
 | Робастный z-score | [320](robust-1-320.jpg) | [1536](robust-1-1536.jpg) |
 | Робастный z-score: MAD, встроенные обозначения | [320](robust-3-inline-320.jpg) | [1536](robust-3-inline-1536.jpg) |
 | Робастный z-score: расчёт, встроенные обозначения | [320](robust-4-inline-320.jpg) | [1536](robust-4-inline-1536.jpg) |
+| Робастный z-score: медиана и число замен | [320](robust-2-symbols-inline-320.jpg) | [1536](robust-2-symbols-inline-1536.jpg) |
+| Робастный z-score: обозначения во вступлении к MAD | [320](robust-3-symbols-inline-320.jpg) | [1536](robust-3-symbols-inline-1536.jpg) |
+| EWMA: веса, альфа и граница окна | [320](ewma-2-symbols-inline-320.jpg) | [1536](ewma-2-symbols-inline-1536.jpg) |
 | Робастный z-score: MAD | [320](robust-3-320.jpg) | [1536](robust-3-1536.jpg) |
 | Робастный z-score: ручной расчёт | [320](robust-4-320.jpg) | [1536](robust-4-1536.jpg) |
 | Робастный z-score: сравнение | [320](robust-5-320.jpg) | [1536](robust-5-1536.jpg) |

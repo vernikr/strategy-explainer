@@ -5,7 +5,7 @@
 <script>
 'use strict';
 const result = document.getElementById('result');
-const pending = [320, 1536].flatMap((width) => ['ewma/1', 'ewma/3', 'ewma/4'].map((route) => ({ width, route })));
+const pending = [320, 1536].flatMap((width) => ['ewma/1', 'ewma/2', 'ewma/3', 'ewma/4'].map((route) => ({ width, route })));
 function next() {
   const item = pending.shift();
   if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: текст и примеры EWMA'; return; }
@@ -23,6 +23,13 @@ function next() {
           set(d.querySelector('#ctl input[data-k="n"]'), '40'); set(d.querySelector('#spk'), '40');
           const read = d.querySelector('#read'), tex = [...read.querySelectorAll('annotation')].map((x) => x.textContent);
           if (tex.filter((x) => x === 'z').length !== 3 || tex.filter((x) => x === '\\sigma').length !== 2 || !read.textContent.includes('День 141')) throw Error('нет обозначений в пояснении выброса');
+        } else if (item.route === 'ewma/2') {
+          set(d.querySelector('#ctl input[data-k="n"]'), '47');
+          const notes = [...d.querySelectorAll('#kp annotation')].map(x => x.textContent);
+          const rows = [...d.querySelectorAll('#tab tr')];
+          const row = rows.find(r => [...r.querySelectorAll('annotation')].some(a => a.textContent === '47=W'));
+          if (!row || row.cells[1].textContent !== '0' || row.cells[2].textContent !== w.UI.fmt(Math.pow(1-w.Engine.alphaOf(47),47),4)) throw Error('граница окна или вес не пересчитаны');
+          if (!notes.includes('\\alpha=\\frac{2}{W+1}') || ![...d.querySelectorAll('.text annotation')].some(x => x.textContent === '\\ln')) throw Error('неполные обозначения альфа или логарифма');
         } else if (item.route === 'ewma/3') {
           const inputs = [...d.querySelectorAll('.calc-grid input[data-i]')];
           if (inputs.length !== 4) throw Error('нет четырёх полей');

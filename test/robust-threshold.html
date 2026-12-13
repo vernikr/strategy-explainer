@@ -16,6 +16,7 @@ function next() {
       const set=(el,value)=>{el.value=String(value);el.dispatchEvent(new w.Event('input',{bubbles:true}));};
       for(const theme of ['claude','classic']) {
         d.querySelector('[data-theme-val="'+theme+'"]').click(); await d.fonts.ready;
+        if (![...d.querySelectorAll('#screen .text .note.warn annotation')].some(x => x.textContent === 'z')) throw Error('не оформлено z в оговорке');
         A.state.seed=1; A.state.params.entryZ=2;
         set(d.querySelector('#ctl input[data-k="n"]'),60);
         const slider=d.querySelector('#spk'), read=d.querySelector('#read');

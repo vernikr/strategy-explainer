@@ -16,6 +16,8 @@ function next() {
     try {
       const d = frame.contentDocument, w = frame.contentWindow;
       await d.fonts.ready;
+      const leadTex = [...d.querySelectorAll('#screen .lead annotation')].map(x => x.textContent);
+      if (!leadTex.includes('\\sigma') || !leadTex.includes('\\mathrm{MAD}')) throw Error('не оформлены обозначения во вступлении');
       const explanation = d.querySelector('#screen .text').textContent;
       const explanationTex = [...d.querySelectorAll('#screen .text annotation')].map(x => x.textContent);
       if (explanationTex.filter(x => x === '\\mathrm{MAD}').length < 4) throw Error('обозначения MAD в пояснении не отрисованы');
