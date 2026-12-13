@@ -1,0 +1,1069 @@
+{
+  "description": "Без ограничения maxHalfLife, rolling; одинаковая версия Node и среды.",
+  "node": "v20.20.2",
+  "aggregate": {
+    "windows": 34012,
+    "stableOscillatory": 6,
+    "explosiveOscillatory": 0,
+    "acceptedStableOscillatory": 6,
+    "acceptedExplosiveOscillatory": 0
+  },
+  "rows": [
+    {
+      "scenario": "true",
+      "seed": 1,
+      "window": 30,
+      "sha256": "748efe3bbbae1ca3d9c54426c5ba079391cbcfaa308447677baa66699c333cac",
+      "trades": 2,
+      "total": 3.153164001312007
+    },
+    {
+      "scenario": "true",
+      "seed": 1,
+      "window": 60,
+      "sha256": "9f97dc94830275c8a6db1249039303741b7fadb094323bc3950d4af6134ac9a3",
+      "trades": 1,
+      "total": 1.8268086419418523
+    },
+    {
+      "scenario": "true",
+      "seed": 1,
+      "window": 100,
+      "sha256": "bcb69dbbdd02df3ad8958cf27defc5ac8909387d3b85bc585c28af81586cdfd4",
+      "trades": 4,
+      "total": 10.337109673226905
+    },
+    {
+      "scenario": "true",
+      "seed": 2,
+      "window": 30,
+      "sha256": "6e3b8c615ac5ebdee47b7537adc8fca1c3a2d80629e31b0c8e75908f6840662d",
+      "trades": 1,
+      "total": 4.826845708375004
+    },
+    {
+      "scenario": "true",
+      "seed": 2,
+      "window": 60,
+      "sha256": "ab3568796cc8d5922ad46e5f8501c12cdf4f8964529e14d916bf499e71c16c7d",
+      "trades": 3,
+      "total": 2.5349089748751794
+    },
+    {
+      "scenario": "true",
+      "seed": 2,
+      "window": 100,
+      "sha256": "e2f0b74071bc6de9a626771dfcf24af52ce6f412b7d1aaa4c62adac7ffc4aa39",
+      "trades": 6,
+      "total": 19.206365009283672
+    },
+    {
+      "scenario": "true",
+      "seed": 3,
+      "window": 30,
+      "sha256": "152e48c3f5c0fc59b9daa45a0e14ac7d9846e30bf13f42b79dd02056736ff5ed",
+      "trades": 4,
+      "total": -3.0632459186829237
+    },
+    {
+      "scenario": "true",
+      "seed": 3,
+      "window": 60,
+      "sha256": "e9c2252aa842f67d9a4c120626dcbeb1a80e0e2f19fb3e4ce579e7db78e7e02e",
+      "trades": 3,
+      "total": 4.559790203316197
+    },
+    {
+      "scenario": "true",
+      "seed": 3,
+      "window": 100,
+      "sha256": "23211d148aea1cde685239f39c5df55050e186a548a2b5cf4be763ae28efad46",
+      "trades": 8,
+      "total": -3.111788637837094
+    },
+    {
+      "scenario": "true",
+      "seed": 4,
+      "window": 30,
+      "sha256": "3e2472b098f641955616741b6699f8722a245da3603e4109b4a2044500529bc4",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "true",
+      "seed": 4,
+      "window": 60,
+      "sha256": "51c1c3ef78384f5483b4d3589fba43c042ce8751e0e9316d8071884b005ca62a",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "true",
+      "seed": 4,
+      "window": 100,
+      "sha256": "676ef615f5302128f6f4f181d882d7b4c43958d383cb483e3cffa99a16cbb21f",
+      "trades": 2,
+      "total": 17.57980402693761
+    },
+    {
+      "scenario": "true",
+      "seed": 5,
+      "window": 30,
+      "sha256": "b96d548589f789b66ef2577b7633ed37cd64b0c848eef99639dc73c83d9010b3",
+      "trades": 1,
+      "total": 6.489364972881731
+    },
+    {
+      "scenario": "true",
+      "seed": 5,
+      "window": 60,
+      "sha256": "ceaeae982fff878b203fc8ac5f9ffa43bf05a01e09bcace48e7d2ce3624eb813",
+      "trades": 1,
+      "total": 0.09084966370915026
+    },
+    {
+      "scenario": "true",
+      "seed": 5,
+      "window": 100,
+      "sha256": "382d4c527f6292e0a67b1e5c667dfa3abecacb654822a6b2864f784a375045f4",
+      "trades": 7,
+      "total": 27.44475719512741
+    },
+    {
+      "scenario": "true",
+      "seed": 6,
+      "window": 30,
+      "sha256": "bbeb367f64a4a859d7bf62f6a3d78eb6149b20b36c546e157f0cbd935923dd5e",
+      "trades": 1,
+      "total": -0.7348684099736147
+    },
+    {
+      "scenario": "true",
+      "seed": 6,
+      "window": 60,
+      "sha256": "d6057a7fd5a4e9c2079f6d6bc942ffe12f2903d638cf81613f1752aa9a3f1d5b",
+      "trades": 3,
+      "total": 15.924619384065409
+    },
+    {
+      "scenario": "true",
+      "seed": 6,
+      "window": 100,
+      "sha256": "52a214c80bf180ca0775cfe6dbef0ec2c80713b12ad48ba2477f97b85bb7359e",
+      "trades": 6,
+      "total": 17.188541050070853
+    },
+    {
+      "scenario": "true",
+      "seed": 7,
+      "window": 30,
+      "sha256": "b8d64655b3e0e6517056643465d84f881a181000e704f887a5af3c6af0d385aa",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "true",
+      "seed": 7,
+      "window": 60,
+      "sha256": "c2c3b64bfab8ab9352828eacff4d392e876139367330ea2773542a968cf73087",
+      "trades": 1,
+      "total": 0.9066118571845436
+    },
+    {
+      "scenario": "true",
+      "seed": 7,
+      "window": 100,
+      "sha256": "5c93ec7c681b65ab1c54ed4accad3b587f8e2b1e0f1798af4bf3650a9cf65342",
+      "trades": 3,
+      "total": 7.105062118010892
+    },
+    {
+      "scenario": "true",
+      "seed": 11,
+      "window": 30,
+      "sha256": "fc48e92c0a47ac4b66844db9fbb99f5d91012459eb623184aa9370367ed7056b",
+      "trades": 2,
+      "total": 5.12198911700284
+    },
+    {
+      "scenario": "true",
+      "seed": 11,
+      "window": 60,
+      "sha256": "fb9b4a3488fb6f9d7f390d1041db0fc20ab194ee1868b63cfc9de6596890d737",
+      "trades": 9,
+      "total": 20.405761710940055
+    },
+    {
+      "scenario": "true",
+      "seed": 11,
+      "window": 100,
+      "sha256": "1c9bab7f9abc1ab615cf74c0046e545d5a1a7a84cd1d0b9a76d4c9f61acb1388",
+      "trades": 10,
+      "total": 22.541175413361657
+    },
+    {
+      "scenario": "true",
+      "seed": 13,
+      "window": 30,
+      "sha256": "557d6a71866eb2404641cb7646628c973ad36ddfebcd59806a9dc8de77daed5a",
+      "trades": 1,
+      "total": 7.676607239686973
+    },
+    {
+      "scenario": "true",
+      "seed": 13,
+      "window": 60,
+      "sha256": "0c3988ab8a7dd9f0ce112aceb98064c8ec5b649792420f850a4cc24a6c39de63",
+      "trades": 6,
+      "total": 10.958133616264377
+    },
+    {
+      "scenario": "true",
+      "seed": 13,
+      "window": 100,
+      "sha256": "965a3d9c08270b8e4fd0237797c0bf061ab755b02a44725e5aed30313a76cfe0",
+      "trades": 6,
+      "total": 8.871980208650712
+    },
+    {
+      "scenario": "true",
+      "seed": 21,
+      "window": 30,
+      "sha256": "9f5f8e0b6b7b4d83d53c2bcf1da8d647d875a978a8d5afacfc5dde31fda347e8",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "true",
+      "seed": 21,
+      "window": 60,
+      "sha256": "d6db1c4e0f983688735889779258474c34be1725e25afeaee66a2b9a9bcae1b8",
+      "trades": 5,
+      "total": 6.5624686575816895
+    },
+    {
+      "scenario": "true",
+      "seed": 21,
+      "window": 100,
+      "sha256": "fba9abbe8509c0a6eae77910b62772ef39df07019a5edeedd3dbff2140e003df",
+      "trades": 5,
+      "total": 7.310147668447257
+    },
+    {
+      "scenario": "true",
+      "seed": 42,
+      "window": 30,
+      "sha256": "d4689bf874fce538435332b85021e908279cebbfa4c9f2ba4af5d7ab70a3ba24",
+      "trades": 2,
+      "total": 8.569681253365502
+    },
+    {
+      "scenario": "true",
+      "seed": 42,
+      "window": 60,
+      "sha256": "f106699ce96e44d833e15550c9c4c77b9e918bafcd4b9855880f3c540ab7cf50",
+      "trades": 3,
+      "total": 17.663797407332368
+    },
+    {
+      "scenario": "true",
+      "seed": 42,
+      "window": 100,
+      "sha256": "c866efbed5231b5147ac9eedb8644ad45b10f00124a06544c6f5849dbd26b241",
+      "trades": 9,
+      "total": 31.250038277882027
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 1,
+      "window": 30,
+      "sha256": "8070a34ca153f36b404cf92d8766c3bf0d82e51efc26c9f0f6521c1338a630a3",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 1,
+      "window": 60,
+      "sha256": "76f29cb7a892c7e11846321f1c70363ebee0b7cae67da4504426bbfc4f981b79",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 1,
+      "window": 100,
+      "sha256": "1adf6f20e6f171dbc5f76f0710a50faf186702371867e51ced003a4966e19969",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 2,
+      "window": 30,
+      "sha256": "6a6f068640d885194dffd33faa0bb48c1e4f64b49e26e4de4d0e015007e67822",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 2,
+      "window": 60,
+      "sha256": "5b84f6f2c9a1af2bd7187105e5dd2ccd16b7a87c80b49d93aaa3572b10beadce",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 2,
+      "window": 100,
+      "sha256": "8e0c268b31e8bc4bf3c23bbb022f25dfce78a77d5e706491553aac74c316e02d",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 3,
+      "window": 30,
+      "sha256": "5ac4f40ff0662be366e8953c31433b8ed65a4df2cb94711430ef937551e26256",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 3,
+      "window": 60,
+      "sha256": "b5efa68c831c25ebf889d956e3a2866c5481c980330903d817316e3ae3533430",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 3,
+      "window": 100,
+      "sha256": "73cc4b3d1baaa29c2eeb99335260a009b710557190f6db2920ebddbd06c20389",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 4,
+      "window": 30,
+      "sha256": "40f827cce0ad0124b54051f03c2ab9bc1ecc35d6644879136b2e972e8e7d72c6",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 4,
+      "window": 60,
+      "sha256": "9e633f7831cd1ddd228ae8351f7a3383f3c73cf19084b9dade7b214cdc1f85f4",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 4,
+      "window": 100,
+      "sha256": "7b7e2e4df87ef92ea1fb700d03f8c33b4f8b3dbbd88007ce88f9c7a5c9d10f93",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 5,
+      "window": 30,
+      "sha256": "b2b4ec4d52f02de7696b0ce084c3250676f0d06c98117e1e65eb79c8094a1727",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 5,
+      "window": 60,
+      "sha256": "18ee87ba622e04467e7f16c4424a0163d60490b1c343b1bd88a80b3cabf3e9db",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 5,
+      "window": 100,
+      "sha256": "3239a216016285180a1c5360431fe2da32df2e48692b7acd7b970417a10db645",
+      "trades": 1,
+      "total": -2.762819138026998
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 6,
+      "window": 30,
+      "sha256": "dbe63992bcaa4455435f8a17c0f4ba9dd4113dd0280350e3ca722160ec11d30c",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 6,
+      "window": 60,
+      "sha256": "e89d5ea89a4dca868f8dc010a1e038cd370e23aae49eba9e4ca047cba68baede",
+      "trades": 2,
+      "total": 13.941677056218623
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 6,
+      "window": 100,
+      "sha256": "3af86f3dba074e3342461aa48e1758ac623cef056dacf619707bd548cffe2e3d",
+      "trades": 2,
+      "total": 2.385446584201418
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 7,
+      "window": 30,
+      "sha256": "bfe22d580807ed66b931795536e73b4c49eebe4a308f0b668685bae2ce3f87e7",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 7,
+      "window": 60,
+      "sha256": "8ac2fd5be5b8b5aae9367eb764071254d6d9f7c3e14bdbd596bd807198e64342",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 7,
+      "window": 100,
+      "sha256": "057a6f3f33c946f9d20366defe8c884a2b83a7d315f75e6d109618535ebdc183",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 11,
+      "window": 30,
+      "sha256": "31c1f737cbdd6b319652f5bb50aec5ccb0879478f9518ac7a478d4b0a4e1e545",
+      "trades": 1,
+      "total": 1.2761313535745558
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 11,
+      "window": 60,
+      "sha256": "91f547c5c7fd0284598f11a02927538485750e52e0a39ff2cbbd66dce9643739",
+      "trades": 2,
+      "total": -18.768284397803882
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 11,
+      "window": 100,
+      "sha256": "225a6595f34e43abc121f96932df330176dc0dce0829e411a7a5ec775ad45afb",
+      "trades": 1,
+      "total": -25.49917584566151
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 13,
+      "window": 30,
+      "sha256": "f3382beed8ca84b7caef21f1eb8a6cdbad885b94ac872db92cc5fa7cee03b311",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 13,
+      "window": 60,
+      "sha256": "44a2d886f54211f9aec2233753d573f477b2bc62fc376eae37dd4261ba8a1770",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 13,
+      "window": 100,
+      "sha256": "773cef487227e6620cb2364fb070ac9ee18fc3d668f55f8058cc6b2db228b16c",
+      "trades": 1,
+      "total": -13.693378569337938
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 21,
+      "window": 30,
+      "sha256": "a816b396a78e868a5a9b5c98c63f5ac12b02fa1fe18252418739b037b5a63b77",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 21,
+      "window": 60,
+      "sha256": "a816b396a78e868a5a9b5c98c63f5ac12b02fa1fe18252418739b037b5a63b77",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 21,
+      "window": 100,
+      "sha256": "9d0ac95822317ded00775b985d9b7ee1cfd429b3daba38d3c420d3fc7b2a0c8a",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 42,
+      "window": 30,
+      "sha256": "9d1a7e6fc470196ec53fea5593e5eb85daea3fc94dc2f3e0f86e4d7ee8ac1668",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 42,
+      "window": 60,
+      "sha256": "f972b5f68fe276e800a0c8bc76b25583b174c6d2e3b472baa1e3a3a1e723ec03",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "unleashed",
+      "seed": 42,
+      "window": 100,
+      "sha256": "33b61f52181a1c399ef3e8ebee0a21e353cb6c47cf68cbbe25595f6d7d2b90c3",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "break",
+      "seed": 1,
+      "window": 30,
+      "sha256": "cbc43bd8c54435b4b06095f951ee7fdf429ca5749d89da9f2b724ea21fbbe410",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "break",
+      "seed": 1,
+      "window": 60,
+      "sha256": "c9b18ce08cbe92270844fb376b52b4c3ebc7c990916c9eb7b7cd456bd2363eee",
+      "trades": 1,
+      "total": 7.399532294966889
+    },
+    {
+      "scenario": "break",
+      "seed": 1,
+      "window": 100,
+      "sha256": "b1f1ce80bef5b613626e2b08257e8065b750ab46c1cb73038ae4d424f1b4f777",
+      "trades": 3,
+      "total": 5.532551679830021
+    },
+    {
+      "scenario": "break",
+      "seed": 2,
+      "window": 30,
+      "sha256": "52e30179fa7f6dae1dcc5f6daee00252d06553e2e3d07d77b953325ab5e9f70c",
+      "trades": 1,
+      "total": 4.826845708375004
+    },
+    {
+      "scenario": "break",
+      "seed": 2,
+      "window": 60,
+      "sha256": "2fa20713cccea7b1e05a1b4d766ce8fb000825918751843e4897c972b92c7d71",
+      "trades": 4,
+      "total": 3.3436957629228345
+    },
+    {
+      "scenario": "break",
+      "seed": 2,
+      "window": 100,
+      "sha256": "2109059730671003b237372ef4c370ead6e2167b1a752bbf8ba1ecd55cb15815",
+      "trades": 4,
+      "total": 2.789922662373783
+    },
+    {
+      "scenario": "break",
+      "seed": 3,
+      "window": 30,
+      "sha256": "ff77e7e60c7b29c06b8d7943bdf34c127f13e205738de56381829664e01794ff",
+      "trades": 1,
+      "total": 0.9462853826209994
+    },
+    {
+      "scenario": "break",
+      "seed": 3,
+      "window": 60,
+      "sha256": "66221a76f1a91fee33d2faa218fc68610ec75d29be9d8a803e0a035ad7814504",
+      "trades": 2,
+      "total": 2.528003663614527
+    },
+    {
+      "scenario": "break",
+      "seed": 3,
+      "window": 100,
+      "sha256": "15200ba30a8094295ed4613ad2b2565a8b8cae6f4c82494e0744cd061a230131",
+      "trades": 4,
+      "total": -54.3424969094915
+    },
+    {
+      "scenario": "break",
+      "seed": 4,
+      "window": 30,
+      "sha256": "3bd7d6edbfa89c86a300eaa5eb55aea4719e28047a8bd176644d1277c14b6ebc",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "break",
+      "seed": 4,
+      "window": 60,
+      "sha256": "8ab4091a501f2a394b3b631b5bb924767ebb06e58790e06d51760436d56c6dc0",
+      "trades": 1,
+      "total": -3.5559589559492224
+    },
+    {
+      "scenario": "break",
+      "seed": 4,
+      "window": 100,
+      "sha256": "7214c60babb5ff2b2dccb07385d6ba4b54447f0f4fbc482f538f116486d709f0",
+      "trades": 1,
+      "total": 7.589601032756946
+    },
+    {
+      "scenario": "break",
+      "seed": 5,
+      "window": 30,
+      "sha256": "5d721b01ed84bb8248aebdfe72f655d980406602312fdb498848f9a94fb5ea2d",
+      "trades": 1,
+      "total": 5.985658239260829
+    },
+    {
+      "scenario": "break",
+      "seed": 5,
+      "window": 60,
+      "sha256": "862fc4adf0663d131f04db7c4bf98820aa2e52729e850dec7a93a18e3da248bd",
+      "trades": 1,
+      "total": 0.09084966370915026
+    },
+    {
+      "scenario": "break",
+      "seed": 5,
+      "window": 100,
+      "sha256": "3bdb9733499539f4f6368acb48c171d1a4edb11fc48d880f72363758f1d2a489",
+      "trades": 6,
+      "total": 12.793792073554073
+    },
+    {
+      "scenario": "break",
+      "seed": 6,
+      "window": 30,
+      "sha256": "6d9783043ef582081e150852c2c9b362c859635a598f46e8f2b79eedd03c4f19",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "break",
+      "seed": 6,
+      "window": 60,
+      "sha256": "3444994c8d54d3a030bb9fcfe8c245c4326804370856b4d1c91b1860664c918a",
+      "trades": 3,
+      "total": -6.857474211958106
+    },
+    {
+      "scenario": "break",
+      "seed": 6,
+      "window": 100,
+      "sha256": "dd30702dcd7614d1bcdc3c95432c28b2dab9f72e2f769b9b458be748ba00c965",
+      "trades": 6,
+      "total": 12.471639584983222
+    },
+    {
+      "scenario": "break",
+      "seed": 7,
+      "window": 30,
+      "sha256": "386581efe27e0101e66fc5f901701cf050e5bdaac7afc999b6228f4d7c959f80",
+      "trades": 1,
+      "total": -19.93250478722814
+    },
+    {
+      "scenario": "break",
+      "seed": 7,
+      "window": 60,
+      "sha256": "85a835117f7762bb2c78b4cccc1b12deb9341f93cdcc03f36bf8d1d6459205ac",
+      "trades": 1,
+      "total": 0.9066118571845436
+    },
+    {
+      "scenario": "break",
+      "seed": 7,
+      "window": 100,
+      "sha256": "eb0f03fa70bd9302e16121a261f4b76d88391a43bb2476eb1846f18ad1f6575b",
+      "trades": 3,
+      "total": 8.941979437467353
+    },
+    {
+      "scenario": "break",
+      "seed": 11,
+      "window": 30,
+      "sha256": "2c4a2e6f90bbece8e66dce47790b0d4e5abf03687686ea64b480bc77042dc94d",
+      "trades": 1,
+      "total": -8.73560730697477
+    },
+    {
+      "scenario": "break",
+      "seed": 11,
+      "window": 60,
+      "sha256": "dcaa24244d3bd841fc97830bd77ee86632f14280bbdf4200cf0d0e6bea396d38",
+      "trades": 5,
+      "total": -32.44708267002295
+    },
+    {
+      "scenario": "break",
+      "seed": 11,
+      "window": 100,
+      "sha256": "ffa44127aceb4e3552f74a2aeac09263dcb41562f3db0eb1f4d2b04dd2411a03",
+      "trades": 4,
+      "total": -12.438093537799773
+    },
+    {
+      "scenario": "break",
+      "seed": 13,
+      "window": 30,
+      "sha256": "59586f9801c12f7d839980c2f993234f9d80f16740be97f38e3a7b93664c5e64",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "break",
+      "seed": 13,
+      "window": 60,
+      "sha256": "87d4c4692fcd120122fd4d6f2846e34395cf21d36b00501c249fb1a9fca35a95",
+      "trades": 4,
+      "total": -16.04115596949032
+    },
+    {
+      "scenario": "break",
+      "seed": 13,
+      "window": 100,
+      "sha256": "812a6ffed670acdf78970151e4d65608c208195af1606a14e84672309133f93f",
+      "trades": 4,
+      "total": -18.127309377103984
+    },
+    {
+      "scenario": "break",
+      "seed": 21,
+      "window": 30,
+      "sha256": "c7c8dec83b376518bb191744d9e39aa8968523bfacc00c5a963f89fafe8d8edf",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "break",
+      "seed": 21,
+      "window": 60,
+      "sha256": "c7c8dec83b376518bb191744d9e39aa8968523bfacc00c5a963f89fafe8d8edf",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "break",
+      "seed": 21,
+      "window": 100,
+      "sha256": "e33d902a56adcba553c048068ca760f9c14ca70c38462974bce378b5252d788c",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "break",
+      "seed": 42,
+      "window": 30,
+      "sha256": "d8b15db11ccd77e4ec1a0734dd76da6bccae44fd48d91da941b427508e933385",
+      "trades": 1,
+      "total": 5.043120035300831
+    },
+    {
+      "scenario": "break",
+      "seed": 42,
+      "window": 60,
+      "sha256": "4068b1386e9900c51bcb0eca0f4bb394c6bbfa115dd8dd5fc375f9ef4c5494a0",
+      "trades": 2,
+      "total": 13.37552122410716
+    },
+    {
+      "scenario": "break",
+      "seed": 42,
+      "window": 100,
+      "sha256": "2e4bd4917aa1fd3460f320b44cf4297dde86ea3807fe68a574f06f25eb3637eb",
+      "trades": 5,
+      "total": 24.2323969080918
+    },
+    {
+      "scenario": "slow",
+      "seed": 1,
+      "window": 30,
+      "sha256": "b943d51bfb22ef83100ac6deb42de23cd3ec2e79770704ece3250dc4a0c0cd9c",
+      "trades": 1,
+      "total": 5.1315190795251056
+    },
+    {
+      "scenario": "slow",
+      "seed": 1,
+      "window": 60,
+      "sha256": "905d229f4f9b84ba718d79c4a1b6e67cb19507c70b10242bc88291143e811198",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 1,
+      "window": 100,
+      "sha256": "beadd7d1fbe8850fc3d8130e7db8b991ce3b239712dbbf5cdb21c55457c78d17",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 2,
+      "window": 30,
+      "sha256": "af1d600877b63ad7173681c807be702ead56edfbbd42bdc0fc1ce76177ff82e5",
+      "trades": 1,
+      "total": 0.5729587628927675
+    },
+    {
+      "scenario": "slow",
+      "seed": 2,
+      "window": 60,
+      "sha256": "49e7e2af3a8cc8c1d7c4465dde22b9061f1f2396ab1a45a6313fde62a8bbfc88",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 2,
+      "window": 100,
+      "sha256": "4e3b36fe9e739a0cddf3467c53f7a1ecab3495c3cdc27cce3208b7b0232f64a0",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 3,
+      "window": 30,
+      "sha256": "7acf83de34abe5e6369a7352aa5c6b4a3df24ca52580ef20f5c6d9d59c2f21f7",
+      "trades": 1,
+      "total": -2.999476669921819
+    },
+    {
+      "scenario": "slow",
+      "seed": 3,
+      "window": 60,
+      "sha256": "82d6ce18e64d9dc9bcc6b790f950cda2d0c61753a5aecb9f68742a7b74456ad8",
+      "trades": 1,
+      "total": -17.5060894203217
+    },
+    {
+      "scenario": "slow",
+      "seed": 3,
+      "window": 100,
+      "sha256": "2f03aa566ffede1c7037d58cf3e82bdff28fbba295022428ac38cc47d82f3712",
+      "trades": 1,
+      "total": 0.9930813221110384
+    },
+    {
+      "scenario": "slow",
+      "seed": 4,
+      "window": 30,
+      "sha256": "a0fe2e66354c1dade64eab7b5ffc8a518a11e3ebee3b30bb7d9d02aff62d586b",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 4,
+      "window": 60,
+      "sha256": "e69e6ab286790d069dde5f329706823567ac223e7594e8dbb1d407affbf1ab50",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 4,
+      "window": 100,
+      "sha256": "d081a9c1a1abab39158fda63240376fb83f9be02a5872e27d5fc68e8fe0ff495",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 5,
+      "window": 30,
+      "sha256": "9163030e9e57c77415ce40524443b9cf9518e03c3d8508c01dcc6a903dc3bb35",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 5,
+      "window": 60,
+      "sha256": "8560b5c7562fcb069e21f149352915d547ccd8000eaffc88f4f910190b376267",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 5,
+      "window": 100,
+      "sha256": "56682d58c61088b86b78e8308f86746f458d7259f8de38d308709d449bf72f39",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 6,
+      "window": 30,
+      "sha256": "60b13be5cc19bafcd3b877f29e5844473f10631dbd4fd69635e06f3b681be354",
+      "trades": 1,
+      "total": 2.7898880534678483
+    },
+    {
+      "scenario": "slow",
+      "seed": 6,
+      "window": 60,
+      "sha256": "c0dd0ae50597d9a15a8b021b60a3ecd01e461c806d8681b3386deafa12f6dd56",
+      "trades": 2,
+      "total": -7.515064877270106
+    },
+    {
+      "scenario": "slow",
+      "seed": 6,
+      "window": 100,
+      "sha256": "31c8dc5fafd94cf037f8c6d34e8e4b41a0cabd055252ee80a26606615e3cb32b",
+      "trades": 3,
+      "total": 6.961702768495115
+    },
+    {
+      "scenario": "slow",
+      "seed": 7,
+      "window": 30,
+      "sha256": "7f435ace83295e9cd6e9604a1de95c4f5f68e90dcbf88a970d145c36535b4939",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 7,
+      "window": 60,
+      "sha256": "b24c8119b8e328e29641c2fafaee3cac67a254f8d48226bb9e3f49c45986f49c",
+      "trades": 1,
+      "total": 5.264221093744254
+    },
+    {
+      "scenario": "slow",
+      "seed": 7,
+      "window": 100,
+      "sha256": "c6835b117e23330205b407e66245f129c468d7f218319c078d6e49134c77b3fb",
+      "trades": 1,
+      "total": -2.0612518990872104
+    },
+    {
+      "scenario": "slow",
+      "seed": 11,
+      "window": 30,
+      "sha256": "3665637ba5d8d47adf79020b53a14d3692325caaf0742cf88539dbebf424e628",
+      "trades": 2,
+      "total": -0.538797440826329
+    },
+    {
+      "scenario": "slow",
+      "seed": 11,
+      "window": 60,
+      "sha256": "4fd74f36cc3856d4e720386a6e8bd01d74cdd367416dc4f1f14bfcd5e04c7939",
+      "trades": 2,
+      "total": 1.2797236475350928
+    },
+    {
+      "scenario": "slow",
+      "seed": 11,
+      "window": 100,
+      "sha256": "b5e7cf9e62ea3f22e484682f9660341998d3cee3e98983dd49905c5709976925",
+      "trades": 1,
+      "total": -3.086774338455598
+    },
+    {
+      "scenario": "slow",
+      "seed": 13,
+      "window": 30,
+      "sha256": "9dbe850f5ff6f18ad34742a3012eca0dcfb78653788332b60700a4a39d90af38",
+      "trades": 1,
+      "total": -5.959543360149382
+    },
+    {
+      "scenario": "slow",
+      "seed": 13,
+      "window": 60,
+      "sha256": "6a3fbe337db0219b20b05c9acfc1130b5845410750e215bba54855b0272cb7b5",
+      "trades": 1,
+      "total": -16.36284583301972
+    },
+    {
+      "scenario": "slow",
+      "seed": 13,
+      "window": 100,
+      "sha256": "c6ace4e710224c78466d5c686506fcf37c8abdeb6cd39d5157225efcbd7afcd5",
+      "trades": 1,
+      "total": -0.4991623298496961
+    },
+    {
+      "scenario": "slow",
+      "seed": 21,
+      "window": 30,
+      "sha256": "b74c0858ccf5775d4e3231f8c2e54760c6b0b1fe240fa18a442f18e9f0f36ee1",
+      "trades": 0,
+      "total": 0
+    },
+    {
+      "scenario": "slow",
+      "seed": 21,
+      "window": 60,
+      "sha256": "c7ff20e1ee5786750b90ed7ea8d064e681123a42953b84f737da8854e95d7c21",
+      "trades": 1,
+      "total": 4.372383759547574
+    },
+    {
+      "scenario": "slow",
+      "seed": 21,
+      "window": 100,
+      "sha256": "4e171310c03871774bd98d5709849c602d1d3eec0c7092f88579aefcb38d124d",
+      "trades": 3,
+      "total": 1.508511849629258
+    },
+    {
+      "scenario": "slow",
+      "seed": 42,
+      "window": 30,
+      "sha256": "f06a28c5b8b4d6a7eae2b1bd6bdf7a105344e7e8a612d3ea2597131894c447a1",
+      "trades": 1,
+      "total": 4.020595881693225
+    },
+    {
+      "scenario": "slow",
+      "seed": 42,
+      "window": 60,
+      "sha256": "53da620e7b1f16c5d3bd3b0f1d82b4dec0190f9c016de056feecd5a869d9aec5",
+      "trades": 1,
+      "total": 8.43018341650577
+    },
+    {
+      "scenario": "slow",
+      "seed": 42,
+      "window": 100,
+      "sha256": "f7e8f89fc5a09516d52b568e961e0588d5689d8a54915fc64ca83a67710afbae",
+      "trades": 2,
+      "total": 14.269182916443697
+    }
+  ]
+}
