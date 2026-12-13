@@ -18,14 +18,16 @@ function next() {
       await d.fonts.ready;
       const text = d.querySelector('#screen .text').textContent;
       if (/закры(?:ть|ваем позицию) с (?:прибылью|убытком)/.test(text)) throw Error('результат зависит от причины закрытия: ' + item.route);
-      if (item.route === 'zscore/1') {
-        const thread = d.querySelector('.chapter-thread')?.textContent || '';
-        if (!thread.includes('стоп — выход при достижении порога отклонения') || !thread.includes('результат зависит от цен и издержек') || thread.includes('выход с убытком')) throw Error('сквозная пара обещает знак результата');
-      } else if (item.route === 'zscore/5') {
+      if (item.route === 'zscore/5') {
         if (!text.includes('закрываем позицию по стопу') || !text.includes('не гарантирует плюс')) throw Error('не описаны выходы z-score');
-      } else if (!text.includes('закрыть обе ноги по цели') || !text.includes('закрыть обе ноги по стопу') || !text.includes('выход по цели может закрыть сделку в минус')) throw Error('не описаны выходы ' + item.route);
+      } else if (item.route !== 'zscore/1' && (!text.includes('закрыть обе ноги по цели') || !text.includes('закрыть обе ноги по стопу') || !text.includes('выход по цели может закрыть сделку в минус'))) throw Error('не описаны выходы ' + item.route);
       for (const theme of ['claude', 'classic']) {
         d.querySelector('[data-theme-val="' + theme + '"]').click();
+        await Promise.resolve(); // chapter framing runs in a MutationObserver after rerender
+        if (item.route === 'zscore/1') {
+          const thread = d.querySelector('.chapter-thread')?.textContent || '';
+          if (!thread.includes('стоп — выход при достижении порога отклонения') || !thread.includes('результат зависит от цен и издержек') || thread.includes('выход с убытком')) throw Error('сквозная пара обещает знак результата: ' + theme);
+        }
         if (d.documentElement.dataset.theme !== theme || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth) || d.querySelector('.katex-error,.katex-missing')) throw Error('вёрстка: ' + item.route + '/' + item.width + '/' + theme);
       }
       frame.remove(); next();
