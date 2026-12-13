@@ -36,7 +36,7 @@ ROWS.forEach((r) => (r[1] || []).forEach((k) => { if (REG.has(k)) fail('реес
 /* ---------- проверка одной tex-строки ---------- */
 const CYR = /[\u0400-\u04FF]/;
 const UNI = /[₀-₉ₐ-ₜ⁰-⁹⁺⁻½¼¾÷·×−≈≤≥≠±→←∑∏√∞]|[\u0300-\u036F]/;     // индексы, дроби, знаки и комбинируемые крышки: в tex пишутся командами
-function check(tex) {
+function check(tex, opts = {}) {
   const bad = [];
   if (CYR.test(tex)) bad.push('кириллица в формуле');
   if (UNI.test(tex)) bad.push('Unicode-знак вместо команды tex (индекс, ÷ · × − ≈ ≤ ≥ и т. п.)');
@@ -44,6 +44,8 @@ function check(tex) {
   // Сохраняем запреты #112–#114 после перехода с Unicode на TeX.
   // Убираем пробелы, чтобы запись с необязательными пробелами не обходила проверку.
   const compact = tex.replace(/\s+/g, '');
+  // #110: две ноги как цены P_1/P_2, не A/B; корзины и строки с C — исключения, как в старом smoke.
+  if (opts.priceNotation && !/\bC\b/.test(tex) && /\bA-(?:(?:\\hat\{\\beta\}|\\beta|k)(?:\\cdot|\\times)?)?B\b(?![-+])/.test(compact)) bad.push('разность цен через A и B вместо P_1 и P_2');
   if (/T_(?:\{1\/2\}|1\/2)|\\ln\(1\+\\varphi\)/.test(compact)) bad.push('старое обозначение силы возврата');
   if (/\\tau(?![A-Za-z]|_(?:K|\{K\}))|\\mathrm\{se\}\(b\)/.test(compact)) bad.push('старое обозначение статистики');
   if (/\\alpha_(?:t|\{t\})|K_(?:t|\{t\})/.test(compact)) bad.push('старое обозначение фильтра');
@@ -90,7 +92,7 @@ jsFiles.forEach((f) => {
   literals(src).forEach((l) => {
     total++;
     if (l.err) return fail(f + ':' + l.at + ': ' + l.err);
-    check(l.tex).forEach((p) => fail(f + ':' + l.at + ': ' + p + '  ←  ' + l.tex.slice(0, 70)));
+    check(l.tex, { priceNotation: !/^screens-basket/.test(f) }).forEach((p) => fail(f + ':' + l.at + ': ' + p + '  ←  ' + l.tex.slice(0, 70)));
   });
 });
 {
@@ -147,6 +149,14 @@ ROWS.forEach((r) => (r[1] || []).forEach((k) => {
   Object.entries(mustFail).forEach(([name, tex]) => { if (!check(tex).length) fail('тест на тесте: запись «' + name + '» не поймана'); });
   const mustPass = ['\\htmlClass{term}{\\htmlData{t=alpha}{\\alpha}}=\\frac{2}{W+1}', 'z=\\frac{x-\\mu}{\\sigma}', 'w_k=(1-\\alpha)^k', '\\alpha=\\frac{2}{W+1}', '\\tau_K', '\\tau_{K}', 't_{1/2}'];
   mustPass.forEach((tex) => { const p = check(tex); if (p.length) fail('тест на тесте: хорошая запись «' + tex + '» отвергнута: ' + p.join('; ')); });
+  // #110: негативные варианты, разрешённая запись и оба исключения.
+  ['A-B', 'A-\\beta\\cdot B', 'A-\\hat{\\beta}\\times B', 'A-k B'].forEach((tex) => {
+    if (!check(tex, { priceNotation: true }).some((p) => p.includes('разность цен'))) fail('тест на тесте #110: не поймано ' + tex);
+  });
+  ['P_1-P_2', 'A-B-C'].forEach((tex) => {
+    if (check(tex, { priceNotation: true }).some((p) => p.includes('разность цен'))) fail('тест на тесте #110: ложное срабатывание на ' + tex);
+  });
+  if (check('A-B', { priceNotation: false }).some((p) => p.includes('разность цен'))) fail('тест на тесте #110: исключение корзин');
   const ls = literals("a M('x') b MD(`z=${v}`, 'n') c M(v) d M('a' + b)");
   if (ls.length !== 4 || ls[0].tex !== 'x' || ls[1].tex !== 'z=0' || !ls[2].err || !ls[3].err) fail('тест на тесте: разбор литералов работает неверно: ' + JSON.stringify(ls));
 }
