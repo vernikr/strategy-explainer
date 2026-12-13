@@ -187,7 +187,7 @@
   /* ---------- 8. Пошаговый разбор ---------- */
   function decisionText(t, b, p) {
     const z = b.z[t];
-    if (z === null) return { cls: '', html: 'Окно ещё не набралось (или ' + M('\\sigma=0') + '), решение не принимается.' };
+    if (z === null) return { cls: '', html: 'Окно ещё не набралось (или ' + M('\\sigma\\le 10^{-9}') + '), решение не принимается.' };
     const posNow = b.pos[t];
     const sig = b.signal[t];
     const ex = b.executed[t];

@@ -158,10 +158,17 @@
   }
 
   /* Число для подстановки в tex: десятичная запятая {,}, обычный минус, тонкий пробел в разрядах.
-     MN(v, d) — число; MN(v, d, true) — отрицательное в скобках: a-(-2{,}5); MN(v, d, 'sign') — с «+» у положительного. */
-  function MN(v, d, paren) {
+     MN(v, d) — число; MN(v, d, true) — отрицательное в скобках: a-(-2{,}5); MN(v, d, 'sign') — с «+» у положительного; четвёртый аргумент true сохраняет малые ненулевые числа в научной записи. */
+  function MN(v, d, paren, nonzero) {
     if (typeof v !== 'number' || !Number.isFinite(v)) return '\\mathrm{n/a}';
-    const s = String(window.UI.fmt(v, d)).replace(',', '{,}').replace(/[\s\u00a0\u202f]+/g, '\\,').replace('\u2212', '-');
+    const digits = d === undefined ? 2 : d;
+    let s;
+    if (nonzero && v !== 0 && Math.abs(v) < 0.5 * Math.pow(10, -digits)) {
+      const [mantissa, exponent] = v.toExponential(2).split('e');
+      s = mantissa.replace('.', '{,}') + '\\cdot 10^{' + Number(exponent) + '}';
+    } else {
+      s = String(window.UI.fmt(v, d)).replace(',', '{,}').replace(/[\s\u00a0\u202f]+/g, '\\,').replace('\u2212', '-');
+    }
     if (paren === 'sign') return (v > 0 ? '+' : '') + s;
     return paren && v < 0 ? '(' + s + ')' : s;
   }

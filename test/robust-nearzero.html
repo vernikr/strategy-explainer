@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Малый ненулевой MAD</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const cases = [320,1536].flatMap(width => ['robust/4','robust/7'].map(route => ({width,route})));
+function next() {
+  const item = cases.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: точный ноль и малый MAD'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ' ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      let series = Array.from({length:320},(_,i) => (i % 5) * 1e-10);
+      if (item.route === 'robust/7') {
+        w.App.data = () => ({spread:series}); w.App.state.params.n = 5; w.App.state.bar = 49;
+        const changed = new Promise(resolve => w.addEventListener('hashchange',resolve,{once:true}));
+        w.location.hash = 'robust/7'; await changed; await new Promise(resolve => w.setTimeout(resolve,0));
+      }
+      for (const theme of ['claude','classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click(); await d.fonts.ready;
+        const setValues = values => {
+          if (item.route === 'robust/4') d.querySelectorAll('.calc-grid input[data-i]').forEach((el,i) => { el.value=String(values[i]); el.dispatchEvent(new w.Event('input',{bubbles:true})); });
+          else { series.splice(0,series.length,...Array.from({length:320},(_,i)=>values[i % 5])); d.querySelector('#day').dispatchEvent(new w.Event('input',{bubbles:true})); }
+        };
+        const container = () => d.querySelector(item.route === 'robust/4' ? '#calc' : '#full #steps');
+        for (const vals of [[5,5,5,5,5],[0,1e-10,2e-10,3e-10,4e-10],[0,1e-8,2e-8,3e-8,4e-8]]) {
+          setValues(vals);
+          const ex = w.Engine.explainRobust(vals,5,4), node=container(), text=node.textContent;
+          const tex=[...node.querySelectorAll('annotation')].map(x=>x.textContent);
+          if (ex.mad === 0 && (!tex.includes('\\mathrm{MAD}=0') || !text.includes('делить не на что'))) throw Error('истинный ноль не объяснён');
+          if (ex.mad > 0 && ex.z === null && (!tex.includes('0<\\sigma_{\\text{rob}}\\le 10^{-9}') || tex.includes('\\mathrm{MAD}=0') || !text.includes('слишком мал') || !text.includes('округлением') || !tex.some(x=>x.includes('10^{-10}')))) throw Error('малый ненулевой MAD не объяснён: ' + tex.join(' | '));
+          if (ex.z !== null && (text.includes('слишком мал') || text.includes('не определён'))) throw Error('обычный результат объявлен неопределённым');
+          if (item.route === 'robust/7' && ex.z === null && !text.includes('решение не принимается')) throw Error('нет пояснения решения');
+        }
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch(e) { result.dataset.status='fail'; result.textContent='FAIL: '+item.route+' '+item.width+' '+e.message; }
+  });
+  frame.src = '../index.html#' + (item.route === 'robust/7' ? 'intro/1' : item.route);
+  document.body.appendChild(frame);
+}
+next();
+</script>

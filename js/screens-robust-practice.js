@@ -9,7 +9,7 @@
   const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 13, 21, 42];
   const col = (x, d) => '<span class="' + (x >= 0 ? 'pos' : 'neg') + '">' + U.sgn(x, d === undefined ? 1 : d) + '</span>';
   const pct = (x) => U.fmt(x * 100, 1) + '%';
-  const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
+  const f = (v, d) => A.fmtRobust(v, d);
   const params = (mode) => Object.assign(A.btParams(), { mode });
   const run = (series, mode) => E.backtest(series, params(mode));
   const chip = (v, o) => '<span style="display:inline-block;padding:3px 7px;margin:2px;border-radius:6px;background:var(--panel-2);font-size:13px;font-variant-numeric:tabular-nums;' +
@@ -185,7 +185,7 @@
       });
       const row = (k, title, text, val) => '<div class="row"><div class="n">' + k + '</div><div><b>' + title + '</b><div style="color:var(--muted);font-size:14px">' + text + '</div>' + (val ? '<div class="v">' + val + '</div>' : '') + '</div></div>';
       function draw() {
-        const p = A.state.params, b = bt(), g = (v, k) => U.fmt(v, k === undefined ? 3 : k);
+        const p = A.state.params, b = bt(), g = (v, k) => f(v, k === undefined ? 3 : k);
         if (t < p.n - 1) t = p.n - 1;
         A.state.bar = t;
         day.value = t + 1;
@@ -195,11 +195,11 @@
         const parity = p.n % 2 ? M(`W=${MN(p.n, 0)}`) + ' нечётное: берём серединное число (номер ' + (mid[0] + 1) + ' по порядку).' : M(`W=${MN(p.n, 0)}`) + ' чётное: берём среднее двух серединных (номера ' + (mid[0] + 1) + ' и ' + (mid[1] + 1) + ').';
         el.querySelector('#steps').innerHTML =
           row(1, 'Берём окно', 'Последние ' + M(`W=${MN(p.n, 0)}`) + ' значений спреда: дни с ' + (t - p.n + 2) + ' по ' + (t + 1) + '.') +
-          row(2, 'Сортируем и находим медиану', parity + ' Ряд по возрастанию — справа.', M(`\\mathrm{med}=${MN(ex.median)}`)) +
+          row(2, 'Сортируем и находим медиану', parity + ' Ряд по возрастанию — справа.', M(`\\mathrm{med}=${MN(ex.median, 2, false, true)}`)) +
           row(3, 'Расстояния до медианы', 'Для каждого дня: ' + M('\\lvert x-\\mathrm{med}\\rvert') + ' (последний столбец таблицы справа).') +
-          row(4, M('\\mathrm{MAD}'), 'Сортируем расстояния и берём серединное так же, как в шаге 2.', M(`\\mathrm{MAD}=${MN(ex.mad)}`)) +
-          row(5, 'Робастная ' + M('\\sigma'), 'Умножаем ' + M('\\mathrm{MAD}') + ' на поправочный множитель 1,4826.', M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std)}`)) +
-          row(6, 'Z-score', 'Сегодняшний спред минус медиана, делённый на робастную ' + M('\\sigma') + '.', ex.z === null ? M('\\mathrm{MAD}=0') + ': делить не на что, ' + M('z') + ' не определён' : M(`z=\\frac{${MN(ex.value, 2)}-${MN(ex.median, 3, true)}}{${MN(ex.std)}}=${MN(ex.z)}`)) +
+          row(4, M('\\mathrm{MAD}'), 'Сортируем расстояния и берём серединное так же, как в шаге 2.', M(`\\mathrm{MAD}=${MN(ex.mad, 2, false, true)}`)) +
+          row(5, 'Робастная ' + M('\\sigma'), 'Умножаем ' + M('\\mathrm{MAD}') + ' на поправочный множитель 1,4826.', M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad, 2, false, true)}=${MN(ex.std, 2, false, true)}`)) +
+          row(6, 'Z-score', 'Сегодняшний спред минус медиана, делённый на робастную ' + M('\\sigma') + '.', ex.z === null ? A.robustUndefined(ex) : M(`z=\\frac{${MN(ex.value, 2, false, true)}-${MN(ex.median, 3, true, true)}}{${MN(ex.std, 2, false, true)}}=${MN(ex.z, 2, false, true)}`)) + (ex.mad > 0 && ex.mad < 0.005 ? '<p class="cap">Малые значения показаны в научной записи с округлением до трёх значащих цифр.</p>' : '') +
           '<div class="row"><div class="n">7</div><div><b>Решение</b><div class="decision ' + dec.cls + '">' + dec.html + '</div></div></div>';
         const band = (k) => b.mean.map((m, i) => (m === null ? null : m + k * b.std[i]));
         c1.render({ n, series: [{ data: band(p.entryZ), color: SIM, width: 1, dash: [4, 4] }, { data: band(-p.entryZ), color: SIM, width: 1, dash: [4, 4] }, { data: b.mean, color: C.mean, width: 1.6 }, { data: d, color: C.spread }], spans: [{ i0: t - p.n + 1, i1: t, color: '#c9b6ff1c' }], cursor: t, markers: A.tradeMarkers(b, (i) => d[i]) });
@@ -208,7 +208,7 @@
         el.querySelector('#s1').innerHTML = ex.sorted.map((v, i) => chip(v, { mid: mid.indexOf(i) >= 0 })).join('');
         el.querySelector('#s2').innerHTML = ex.absSorted.map((v, i) => chip(v, { mid: mid.indexOf(i) >= 0 })).join('');
         el.querySelector('#win').innerHTML = '<tr><th>День</th><th>Спред ' + M('x') + '</th><th>' + M('x-\\mathrm{med}') + '</th><th>' + M('\\mathrm{dist}=\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
-          ex.rows.map((r) => '<tr' + (r.idx === t ? ' class="sel"' : '') + '><td>' + (r.idx + 1) + '</td><td>' + g(r.value, 2) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + g(r.abs, 2) + '</td></tr>').join('');
+          ex.rows.map((r) => '<tr' + (r.idx === t ? ' class="sel"' : '') + '><td>' + (r.idx + 1) + '</td><td>' + g(r.value, 2) + '</td><td>' + A.sgnRobust(r.dev, 2) + '</td><td>' + g(r.abs, 2) + '</td></tr>').join('');
       }
       draw();
     }

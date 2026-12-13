@@ -31,6 +31,7 @@ win.UI = { fmt: (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(
 });
 if (win.MN(-1809.04, 2, true) !== '(-1\\,809{,}04)') fail('MN: скобки отрицательного числа');
 if (win.MN(1809.04, 2, 'sign') !== '+1\\,809{,}04') fail('MN: знак положительного числа');
+if (win.MN(1e-10, 2, false, true) !== '1{,}00\\cdot 10^{-10}' || win.MN(-2e-10, 2, true, true) !== '(-2{,}00\\cdot 10^{-10})' || win.MN(0, 2, false, true) !== '0{,}00') fail('MN: малое ненулевое число и скобки (#141)');
 [null, undefined, NaN, Infinity, -Infinity, '3', '\\unknown'].forEach((v) => {
   if (win.MN(v) !== '\\mathrm{n/a}') fail('MN: нечисловое или бесконечное значение должно давать n/a');
 });

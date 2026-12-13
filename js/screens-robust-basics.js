@@ -5,7 +5,17 @@
   const C = U.COLORS;
   const Z = (window.RBSCREENS = window.RBSCREENS || []);
   const SIM = '#f5a65b', RB = '#7ee0b5';
-  const f = (v, d) => U.fmt(v, d === undefined ? 2 : d);
+  // На очень малых ненулевых входах обычное округление превращало данные в ложный ноль (#141).
+  const f = (v, d) => {
+    const digits = d === undefined ? 2 : d;
+    return typeof v === 'number' && Number.isFinite(v) && v !== 0 && Math.abs(v) < 0.5 * Math.pow(10, -digits)
+      ? v.toExponential(2).replace('.', ',').replace('-', '−') : U.fmt(v, digits);
+  };
+  A.fmtRobust = f;
+  A.robustUndefined = (ex) => ex.mad === 0
+    ? M('\\mathrm{MAD}=0') + ': делить не на что, ' + M('z') + ' не определён'
+    : M('0<\\sigma_{\\text{rob}}\\le 10^{-9}') + ': разброс слишком мал для деления, ' + M('z') + ' не определён';
+  A.sgnRobust = (v, d) => typeof v === 'number' && Number.isFinite(v) && v !== 0 && Math.abs(v) < 0.5 * Math.pow(10, -d) ? (v > 0 ? '+' : '') + f(v, d) : U.sgn(v, d);
   const fi = (v) => f(v, Number.isInteger(v) ? 0 : 2);
   const chip = (v, o) => '<span style="display:inline-block;padding:4px 9px;margin:2px;border-radius:6px;background:var(--panel-2);font-variant-numeric:tabular-nums;' +
     (o && o.mid ? 'background:#7ee0b522;outline:1px solid ' + RB + ';' : '') + (o && o.bad ? 'color:#ff6b6b;' : '') + '">' + fi(v) + '</span>';
@@ -221,12 +231,12 @@
         const row = (k, title, text, val) => '<div class="row"><div class="n">' + k + '</div><div><b>' + title + '</b><div style="color:var(--muted);font-size:14px">' + text + '</div>' + (val ? '<div class="v" style="display:block;width:fit-content">' + val + '</div>' : '') + '</div></div>';
         calcEl.innerHTML = '<p style="margin:12px 0 4px;color:var(--muted);font-size:14px">Числа по возрастанию:</p>' + ex.sorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
           '<table class="t" style="margin-top:10px"><tr><th>Число x</th><th>' + M('x-\\mathrm{med}') + '</th><th>Расстояние ' + M('\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
-          ex.rows.map((r) => '<tr><td>' + fi(r.value) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + f(r.abs) + '</td></tr>').join('') + '</table>' +
+          ex.rows.map((r) => '<tr><td>' + fi(r.value) + '</td><td>' + A.sgnRobust(r.dev, 2) + '</td><td>' + f(r.abs) + '</td></tr>').join('') + '</table>' +
           '<p style="margin:10px 0 4px;color:var(--muted);font-size:14px">Расстояния по возрастанию:</p>' + ex.absSorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
           '<div class="calc-steps" style="margin-top:10px">' +
           row(1, 'Медиана чисел', len % 2 ? 'Нечётное количество: берём серединное.' : 'Чётное количество: среднее двух серединных.', f(ex.median)) +
           row(2, 'MAD', 'Медиана расстояний (нижний ряд выше).', f(ex.mad)) +
-          row(3, 'Робастная ' + M('\\sigma'), 'Умножаем MAD на 1,4826.', M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std, 3)}`)) + '</div>' +
+          row(3, 'Робастная ' + M('\\sigma'), 'Умножаем MAD на 1,4826.', M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad, 2, false, true)}=${MN(ex.std, 3, false, true)}`)) + '</div>' +
           '<div class="note">Для сравнения, обычное среднее этих чисел — ' + f(mean) + ', обычная ' + M('\\sigma') + ' — ' + f(sd) + '. ' + (sd > 2 * ex.std ? 'Обычная ' + M('\\sigma') + ' получилась больше робастной более чем вдвое: её раздул выброс.' : 'Здесь выбросов нет, и две оценки близки.') + '</div>';
       }
       calcEl.parentNode.querySelectorAll('input[data-i]').forEach((inp) => inp.addEventListener('input', () => { const v = parseFloat(inp.value); mad.x[+inp.dataset.i] = Number.isFinite(v) ? v : 0; drawCalc(); }));
@@ -292,13 +302,13 @@
         el.querySelector('#calc').innerHTML =
           '<p style="margin:12px 0 4px;color:var(--muted);font-size:14px">Числа по возрастанию:</p>' + ex.sorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
           '<table class="t" style="margin-top:10px"><tr><th>День</th><th>Спред ' + M('x') + '</th><th>' + M('x-\\mathrm{med}') + '</th><th>' + M('\\mathrm{dist}=\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
-          ex.rows.map((r, i) => '<tr' + (i === t ? ' class="sel"' : '') + '><td>' + (i === t ? 'сегодня' : (t - i) + ' дн. назад') + '</td><td>' + fi(r.value) + '</td><td>' + U.sgn(r.dev, 2) + '</td><td>' + f(r.abs) + '</td></tr>').join('') + '</table>' +
+          ex.rows.map((r, i) => '<tr' + (i === t ? ' class="sel"' : '') + '><td>' + (i === t ? 'сегодня' : (t - i) + ' дн. назад') + '</td><td>' + fi(r.value) + '</td><td>' + A.sgnRobust(r.dev, 2) + '</td><td>' + f(r.abs) + '</td></tr>').join('') + '</table>' +
           '<p style="margin:10px 0 4px;color:var(--muted);font-size:14px">Расстояния ' + M('\\mathrm{dist}') + ' по возрастанию:</p>' + ex.absSorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
           '<div class="calc-steps" style="margin-top:10px">' +
-          step(1, 'Медиана', 'Серединное в верхнем ряду.', M(`\\mathrm{med}=${MN(ex.median)}`)) +
-          step(2, 'MAD', 'Серединное в нижнем ряду.', M(`\\mathrm{MAD}=${MN(ex.mad)}`)) +
-          step(3, 'Робастная ' + M('\\sigma'), M('1{,}4826\\cdot\\mathrm{MAD}'), M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad)}=${MN(ex.std, 3)}`)) +
-          step(4, 'Z-score сегодняшнего дня', M('\\frac{x_t-\\mathrm{med}}{\\sigma_{\\text{rob}}}'), ex.z === null ? M('\\mathrm{MAD}=0') + ': делить не на что, z не определён, решения нет' : M(`z=\\frac{${MN(x[t], Number.isInteger(x[t]) ? 0 : 2)}-${MN(ex.median, 2, true)}}{${MN(ex.std, 3)}}=${MN(ex.z)}`)) + '</div>' +
+          step(1, 'Медиана', 'Серединное в верхнем ряду.', M(`\\mathrm{med}=${MN(ex.median, 2, false, true)}`)) +
+          step(2, 'MAD', 'Серединное в нижнем ряду.', M(`\\mathrm{MAD}=${MN(ex.mad, 2, false, true)}`)) +
+          step(3, 'Робастная ' + M('\\sigma'), M('1{,}4826\\cdot\\mathrm{MAD}'), M(`\\sigma_{\\text{rob}}=1{,}4826\\cdot${MN(ex.mad, 2, false, true)}=${MN(ex.std, 3, false, true)}`)) +
+          step(4, 'Z-score сегодняшнего дня', M('\\frac{x_t-\\mathrm{med}}{\\sigma_{\\text{rob}}}'), ex.z === null ? A.robustUndefined(ex) + ', решения нет' : M(`z=\\frac{${MN(x[t], Number.isInteger(x[t]) ? 0 : 2, false, true)}-${MN(ex.median, 2, true, true)}}{${MN(ex.std, 3, false, true)}}=${MN(ex.z, 2, false, true)}`)) + (ex.mad > 0 && ex.mad < 0.005 ? '<p class="cap">Малые значения показаны в научной записи с округлением до трёх значащих цифр.</p>' : '') + '</div>' +
           '<div class="note">Для сравнения, обычный z-score тех же чисел: среднее ' + f(mean) + ', ' + M('\\sigma') + ' ' + f(sd) + ', ' + (sd > 1e-9 ? M(`z=${MN((x[t] - mean) / sd)}`) : 'z не определён') + '. ' + (ex.z !== null && sd > 1e-9 && Math.abs(ex.z) > 3 * Math.abs((x[t] - mean) / sd) ? 'Обычная формула не заметила выброса: он сам раздул ' + M('\\sigma') + ' и спрятался. Робастная заметила сразу.' : 'Здесь два способа дают сопоставимые оценки.') + '</div>';
         const d = A.data().spread, r = E.robust(d, A.state.params.n);
         const band = (k) => r.mean.map((m, i) => (m === null ? null : m + k * r.std[i]));
