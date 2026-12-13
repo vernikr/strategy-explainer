@@ -233,7 +233,7 @@
         const valid = b.z.filter((x) => x !== null);
         const share = (k) => valid.filter((x) => Math.abs(x) > k).length / valid.length;
         el.querySelector('#tab').innerHTML = '<tr><th>Отклонение больше</th><th>ожидание для «нормального» случая</th><th>в учебных данных</th></tr>' +
-          [1, 2, 3].map((k) => '<tr><td>' + k + 'σ (в любую сторону)</td><td>' + U.fmt(E.tailTwoSided(k) * 100, 1) + '% дней</td><td>' + U.fmt(share(k) * 100, 1) + '% дней</td></tr>').join('');
+          [1, 2, 3].map((k) => '<tr><td>' + M(`${MN(k, 0)}\\sigma`) + ' (в любую сторону)</td><td>' + U.fmt(E.tailTwoSided(k) * 100, 1) + '% дней</td><td>' + U.fmt(share(k) * 100, 1) + '% дней</td></tr>').join('');
       }
       draw();
     }

@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия таблицы хвостов z-score</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const widths = [320, 1536];
+function next() {
+  const width = widths.shift();
+  if (!width) {
+    result.dataset.status = 'pass';
+    result.textContent = 'OK: таблица хвостов';
+    return;
+  }
+  const frame = document.createElement('iframe');
+  frame.title = 'Таблица хвостов, ширина ' + width;
+  frame.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      function check() {
+        const cells = [...d.querySelectorAll('#tab tr')].slice(1).map((r) => r.cells[0]);
+        if (cells.length !== 3 || cells.some((c, i) => c.querySelector('annotation')?.textContent !== (i + 1) + '\\sigma' || !c.textContent.includes('в любую сторону'))) throw Error('неверные пороги таблицы');
+        if (d.querySelector('.katex-error,.katex-missing')) throw Error('ошибка KaTeX');
+        if (w.innerWidth !== width || d.documentElement.scrollWidth > w.innerWidth || (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('размеры окна: ' + width + '/' + w.innerWidth + '/' + d.documentElement.clientWidth + '/' + d.documentElement.scrollWidth);
+      }
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        if (d.documentElement.dataset.theme !== theme) throw Error('тема не переключилась');
+        check();
+        const slider = d.querySelector('#ctl input[data-k="n"]');
+        slider.value = theme === 'claude' ? '40' : '50';
+        slider.dispatchEvent(new w.Event('input', { bubbles: true }));
+        check();
+      }
+      frame.remove();
+      next();
+    } catch (e) {
+      result.dataset.status = 'fail';
+      result.textContent = 'FAIL: ' + e.message;
+    }
+  });
+  frame.src = '../index.html#zscore/4';
+  document.body.appendChild(frame);
+}
+next();
+</script>

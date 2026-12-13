@@ -43,6 +43,7 @@ jobs:
           CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$CHROME"
           export CHROME CHROME_FLAGS="--headless=new --no-sandbox --disable-dev-shm-usage"
+          node test/basics-interaction.js
           node test/ewma-interaction.js
           node test/spreads-interaction.js
           node test/trades-interaction.js
