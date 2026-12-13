@@ -100,6 +100,22 @@
     'каждый вызов начинает с seed заново, поэтому «набор 7» — всегда одни и те же 320 чисел'
   ];
 
+  /* Числа и порядок шагов соответствуют GENERATOR_STEPS и docs/experiment-protocol.md.
+     В Node, где нет KaTeX, сохраняется текстовое представление протокола. */
+  function renderedGeneratorSteps() {
+    if (!root.M || !root.MD) return GENERATOR_STEPS;
+    const M = root.M, MD = root.MD;
+    const eq = (html) => '<div class="protocol-eq">' + html.replace('class="katex-display"', 'class="katex-display" role="region" aria-label="Формула протокола: возможна горизонтальная прокрутка" tabindex="0"') + '</div>';
+    return [
+      M('\\mathrm{seed}\\to\\mathrm{mulberry32}(\\mathrm{seed})') + ' → равномерные числа ' + M('u\\in[0,1)') + '; нормальные ' + M('\\varepsilon') + ' — преобразование Бокса — Мюллера (берутся оба значения из пары, второе откладывается)',
+      eq(MD('\\mathrm{walk}_t=\\mathrm{walk}_{t-1}+\\mathrm{walkStep}\\cdot\\varepsilon_1')) + 'Общий «рынок»; старт ' + M('\\mathrm{base}=1000') + ', ' + M('\\mathrm{walkStep}=4') + '.',
+      eq(MD('\\mathrm{dev}_t=\\mathrm{dev}_{t-1}-\\mathrm{reversion}\\cdot\\mathrm{dev}_{t-1}+\\mathrm{noise}\\cdot\\varepsilon_2')) + 'Отклонение; старт 0, ' + M('\\mathrm{reversion}=0{,}12') + ', ' + M('\\mathrm{noise}=2{,}2') + '.',
+      eq(MD('B_t=\\operatorname{round}_2(\\mathrm{walk}_t)')) + eq(MD('A_t=\\operatorname{round}_2(\\mathrm{walk}_t+\\mathrm{level}+\\mathrm{dev}_t+\\mathrm{drift}_t)')) + 'При ' + M('\\beta=1') + ', ' + M('\\mathrm{level}=60') + '.',
+      eq(MD('\\mathrm{spread}_t=\\operatorname{round}_2(A_t-B_t)')) + eq(MD('\\mathrm{drift}_t=\\mathrm{breakDrift}\\cdot(t-\\mathrm{breakAt})')) + 'после дня ' + M('\\mathrm{breakAt}') + ', иначе 0.',
+      'Каждый вызов начинает с ' + M('\\mathrm{seed}') + ' заново, поэтому «набор 7» — всегда одни и те же 320 чисел'
+    ];
+  }
+
   /* Блок «Протокол» для экрана. opts: generator (текст про генератор главы, если он не базовый), scenarios (список строк),
      same (что одинаково у всех подходов), split (как разделены отрезки), seeds (массив), extra (список строк). */
   function protocolBlock(opts) {
@@ -119,7 +135,7 @@
       (o.extra ? li(o.extra) : '') +
       '</ol>' +
       '<p style="margin:12px 0 4px"><b>Как воспроизвести генератор.</b> Шаги для базовой модели (код на Python — в <code>docs/experiment-protocol.md</code>, первые числа набора 1 проверяются тестом):</p>' +
-      '<ol style="margin:0 0 0 18px">' + li(GENERATOR_STEPS) + '</ol></details>';
+      '<ol style="margin:0 0 0 18px">' + li(renderedGeneratorSteps()) + '</ol></details>';
   }
 
   const api = { mean, sd, median, tQuantile, describe, pairedDiff, spreadTable, protocolBlock, fmt, sgn, VERDICT, MISSPEC_OPTS, MISSPEC_NAME, MISSPEC_NOTE, GENERATOR_STEPS };

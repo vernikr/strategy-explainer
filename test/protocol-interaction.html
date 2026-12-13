@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Регрессия формул протокола экспериментов</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320, 1536].flatMap((width) => ['ewma/8', 'robust/8', 'diag/8', 'regime/8'].map((route) => ({ width, route })));
+const equations = [
+  '\\mathrm{walk}_t=\\mathrm{walk}_{t-1}+\\mathrm{walkStep}\\cdot\\varepsilon_1',
+  '\\mathrm{dev}_t=\\mathrm{dev}_{t-1}-\\mathrm{reversion}\\cdot\\mathrm{dev}_{t-1}+\\mathrm{noise}\\cdot\\varepsilon_2',
+  'B_t=\\operatorname{round}_2(\\mathrm{walk}_t)',
+  'A_t=\\operatorname{round}_2(\\mathrm{walk}_t+\\mathrm{level}+\\mathrm{dev}_t+\\mathrm{drift}_t)',
+  '\\mathrm{spread}_t=\\operatorname{round}_2(A_t-B_t)',
+  '\\mathrm{drift}_t=\\mathrm{breakDrift}\\cdot(t-\\mathrm{breakAt})'
+];
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: формулы протокола'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow;
+      await d.fonts.ready;
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        const details = [...d.querySelectorAll('details')].find((el) => el.querySelector('summary')?.textContent.includes('Протокол проверки'));
+        if (!details || details.open) throw Error('протокол должен быть свёрнут');
+        details.querySelector('summary').click();
+        if (!details.open) throw Error('протокол не открылся');
+        const blocks = [...details.querySelectorAll('.protocol-eq')];
+        if (blocks.length !== equations.length) throw Error('неверное число формул');
+        blocks.forEach((block, i) => {
+          const scroll = block.querySelector('.katex-display');
+          if (!block.querySelector('.formula') || scroll?.querySelector('annotation')?.textContent !== equations[i]) throw Error('искажена формула ' + (i + 1));
+          if (scroll.tabIndex !== 0 || scroll.getAttribute('role') !== 'region' || !scroll.getAttribute('aria-label')) throw Error('формула недоступна с клавиатуры');
+          if (scroll.scrollWidth > scroll.clientWidth) {
+            scroll.scrollLeft = scroll.scrollWidth;
+            if (scroll.scrollLeft <= 0) throw Error('формула не прокручивается');
+          }
+          if (block.getBoundingClientRect().right > d.documentElement.clientWidth + 1) throw Error('блок формулы вылез за экран');
+        });
+        const tex = [...details.querySelectorAll('annotation')].map((e) => e.textContent);
+        for (const expected of ['\\mathrm{seed}\\to\\mathrm{mulberry32}(\\mathrm{seed})', 'u\\in[0,1)', '\\varepsilon', '\\mathrm{base}=1000', '\\mathrm{walkStep}=4', '\\mathrm{reversion}=0{,}12', '\\mathrm{noise}=2{,}2', '\\beta=1', '\\mathrm{level}=60']) {
+          if (!tex.includes(expected)) throw Error('нет исходного параметра ' + expected);
+        }
+        if (!details.textContent.includes('иначе 0') || !details.textContent.includes('320 чисел')) throw Error('потеряно условие или число');
+        if (d.documentElement.dataset.theme !== theme || details.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + item.route + ' ' + item.width + ': ' + e.message; }
+  });
+  frame.src = '../index.html#' + item.route;
+  document.body.appendChild(frame);
+}
+next();
+</script>

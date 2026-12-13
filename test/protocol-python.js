@@ -16,10 +16,12 @@ const cases = [
 ];
 const script = code + '\nimport json\nprint(json.dumps({' + cases.map((c) => "'" + c.name + "': " + c.py).join(', ') + '}))\n';
 const r = spawnSync('python3', ['-c', script], { encoding: 'utf8' });
-if (r.error || r.status !== 0) {
-  console.log('python3 недоступен или завершился с ошибкой, проверка пропущена' + (r.stderr ? ': ' + r.stderr.split('\n')[0] : ''));
+if (r.error && r.error.code === 'ENOENT') {
+  console.log('python3 недоступен, проверка пропущена');
   process.exit(0);
 }
+if (r.error) throw r.error;
+assert.strictEqual(r.status, 0, 'Python-протокол завершился с ошибкой: ' + r.stderr);
 const py = JSON.parse(r.stdout);
 cases.forEach((c) => {
   const a = c.js(), b = py[c.name];

@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: '20'
       - run: node test/engine.test.js
+      - run: node test/protocol-python.js
+      - run: node test/protocol-node.js
       - run: node test/math.test.js
       - run: node test/math-markers.test.js
       - run: node test/smoke-helpers.test.js
@@ -56,5 +58,6 @@ jobs:
           node test/robust-compare.js
           node test/robust-mad.js
           node test/weighted-robust-examples.js
+          node test/protocol-interaction.js
           node test/notation-interaction.js
           node test/chapter-symbols.js
