@@ -72,8 +72,29 @@ frame.addEventListener('load', () => {
               if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка формулы сравнения');
               if (d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('сравнение шире окна');
             }
-            result.dataset.status = 'pass';
-            result.textContent = 'OK: ввод, сравнение EWMA и мобильная раскладка в двух темах';
+            compare.remove();
+            const rules = document.createElement('iframe');
+            rules.title = 'Правила EWMA';
+            rules.style.cssText = 'width:320px;height:900px;border:0';
+            rules.addEventListener('load', async () => {
+              try {
+                const d = rules.contentDocument;
+                await d.fonts.ready;
+                const text = d.querySelector('#screen .text').textContent;
+                if (!text.includes('закрыть обе ноги по цели') || !text.includes('закрыть обе ноги по стопу') || !text.includes('даже выход по цели может закрыть сделку в минус') || /закрыть с (прибылью|убытком)/.test(text)) throw Error('результат по цели или стопу описан как гарантированный');
+                for (const theme of ['claude', 'classic']) {
+                  d.querySelector('[data-theme-val="' + theme + '"]').click();
+                  if (d.documentElement.dataset.theme !== theme || d.documentElement.scrollWidth > d.documentElement.clientWidth || d.querySelector('.katex-error,.katex-missing')) throw Error('ошибка экрана правил EWMA');
+                }
+                result.dataset.status = 'pass';
+                result.textContent = 'OK: ввод, сравнение и правила EWMA в двух темах';
+              } catch (e) {
+                result.dataset.status = 'fail';
+                result.textContent = 'FAIL: ' + e.message;
+              }
+            });
+            rules.src = '../index.html#ewma/6';
+            document.body.appendChild(rules);
           } catch (e) {
             result.dataset.status = 'fail';
             result.textContent = 'FAIL: ' + e.message;
