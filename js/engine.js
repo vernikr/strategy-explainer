@@ -127,7 +127,7 @@
   /* Экспоненциальное взвешивание. Скорость забывания задаётся «эквивалентной длиной» N:
      alpha = 2 / (N + 1). Вес дня, прошедшего k дней назад, равен (1 − alpha)^k (сегодня k = 0, вес 1).
      Среднее и разброс считаются как взвешенные по ВСЕЙ прошлой истории и делятся на сумму весов.
-     Рекуррентная запись S_t = x_t + (1 − alpha) * S_(t−1) даёт те же числа без перебора истории. */
+     Рекурсия обновляет центрированный второй момент, не вычитая близкие большие числа (#143). */
   const alphaOf = (n) => 2 / (n + 1);
   const halfLife = (n) => Math.log(0.5) / Math.log(1 - alphaOf(n));
   // Доля всего веса, которая приходится на k последних дней (для длинной истории).
@@ -139,13 +139,15 @@
     const mean = new Array(len).fill(null);
     const std = new Array(len).fill(null);
     const z = new Array(len).fill(null);
-    let W = 0, S1 = 0, S2 = 0;
+    let W = 0, m = 0, M2 = 0;
     for (let t = 0; t < len; t++) {
       const x = series[t];
-      W = 1 + q * W; S1 = x + q * S1; S2 = x * x + q * S2;
+      W = 1 + q * W;
+      const delta = x - m, nextMean = m + delta / W;
+      M2 = q * M2 + delta * (x - nextMean);
+      m = nextMean;
       if (t < n - 1) continue;
-      const m = S1 / W;
-      const sd = Math.sqrt(Math.max(0, S2 / W - m * m));
+      const sd = Math.sqrt(Math.max(0, M2 / W));
       mean[t] = m; std[t] = sd;
       z[t] = sd > 1e-9 ? (x - m) / sd : null;
     }

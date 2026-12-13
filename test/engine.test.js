@@ -78,6 +78,29 @@ for (const n of [5, 20, 60]) {
   }
 }
 
+// #143: центрированная EWMA устойчива к большим уровням и малым колебаниям.
+for (const n of [3, 30, 120]) {
+  for (const level of [0, 1, 5, 100, -1000000]) {
+    const series = Array(320).fill(level), r = E.ewma(series, n);
+    for (let t = n - 1; t < series.length; t++) {
+      assert.strictEqual(r.mean[t], level);
+      assert.strictEqual(r.std[t], 0, `константа ${level}, N=${n}, t=${t}`);
+      assert.strictEqual(r.z[t], null);
+    }
+    assert.strictEqual(E.backtest(series, {mode:'ewma', n}).trades.length, 0);
+  }
+  for (const amp of [1e-6, 1e-7, 1e-8, 1e-10]) {
+    const series = Array.from({length:320}, (_, i) => 100 + (i % 2 ? amp : -amp));
+    const r = E.ewma(series, n);
+    for (const t of [n - 1, 150, 319]) {
+      const ex = E.explainEwma(series, n, t, 12);
+      assert.ok(Math.abs(r.std[t] - ex.std) <= Math.max(2e-14, ex.std * 3e-6), `std ${r.std[t]} != ${ex.std}, N=${n}, t=${t}`);
+      assert.strictEqual(r.z[t] === null, ex.z === null, `z/null, N=${n}, t=${t}, amp=${amp}`);
+      if (ex.z !== null) assert.ok(Math.abs(r.z[t] - ex.z) < 4e-5, `z ${r.z[t]} != ${ex.z}`);
+    }
+  }
+}
+
 // 11. EWMA не заглядывает в будущее и даёт согласованный бэктест.
 {
   const a = E.ewma(g.spread, 20), b = E.ewma(changed, 20);
