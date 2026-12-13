@@ -5,7 +5,7 @@
 <script>
 'use strict';
 const result=document.getElementById('result');
-const pending=[320,1536].flatMap(width=>['ewma/8','robust/8','spreads/4','zscore/12','smoothing/6','data/11'].map(route=>({width,route})));
+const pending=[320,1536].flatMap(width=>['ewma/8','robust/8','spreads/4','zscore/12','smoothing/6','data/11','intro/6','moex/12','costs/8'].map(route=>({width,route})));
 const tex=el=>[...el.querySelectorAll('annotation')].map(x=>x.textContent);
 function next(){
  const item=pending.shift();if(!item){result.dataset.status='pass';result.textContent='OK: итоги и ответы глав';return;}
@@ -23,7 +23,10 @@ function next(){
     'spreads/4':['P_1','P_2','P_1-P_2','P_1/P_2','P_1=330','P_2=300'],
     'zscore/12':['\\sigma\\approx 2{,}37','z=\\frac{15-11}{2{,}37}\\approx 1{,}69','\\lvert z\\rvert','\\sigma=4','-2'],
     'smoothing/6':['t'],
-    'data/11':['A','B']
+    'data/11':['A','B'],
+    'intro/6':['(70-62)\\cdot 10-20=+60'],
+    'moex/12':['(1006-1000)\\cdot 10','-60'],
+    'costs/8':['200-280=-80']
    }[item.route]||[];
    for(const x of expect)if(!all.includes(x))throw Error('нет формулы '+x);
    const labels=['Пример вручную','Что известно на баре','Допущения','Простая альтернатива','Чего это не доказывает','Проверьте себя'];
@@ -39,6 +42,9 @@ function next(){
    if(item.route==='zscore/12'&&!tex(answer).includes('-2'))throw Error('неверный ответ z');
    if(item.route==='smoothing/6'&&!answerText.includes('На 2'))throw Error('неверная задержка');
    if(item.route==='data/11'&&!answerText.includes('неизвестна'))throw Error('неверный ответ про пропуск');
+   if(item.route==='intro/6'&&!tex(answer).includes('(70-62)\\cdot 10-20=+60'))throw Error('неверный ответ сделки');
+   if(item.route==='moex/12'&&!tex(answer).includes('-60'))throw Error('неверный ответ короткой позиции');
+   if(item.route==='costs/8'&&!tex(answer).includes('200-280=-80'))throw Error('неверный ответ с расходами');
    details.querySelector('summary').click();
    if(details.open||d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==item.width||d.documentElement.scrollWidth>w.innerWidth||(item.width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth))throw Error('ошибка темы, формулы или переполнение');
   }
