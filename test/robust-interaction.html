@@ -27,11 +27,12 @@ frame.addEventListener('load', async () => {
       if (!read.textContent.includes('больше нуля')) throw Error('не обработан нулевой выброс');
       const first = setSize(40), second = setSize(80);
       if (first.filter((s) => s.startsWith('z=')).length !== 2 || second.filter((s) => s.startsWith('z=')).length !== 2 || first.join() === second.join()) throw Error('z не пересчитан при изменении выброса');
+      if (!read.textContent.includes('стратегия на таком') || !read.textContent.includes('откроет сделку')) throw Error('потеряно пояснение для конечного z');
     }
     // У постоянного ряда с одним выбросом MAD равен нулю и робастный z не определён.
     w.App.data().spread.fill(50);
     setSize(80);
-    if (!read.textContent.includes('не определён') || read.textContent.includes('n/a')) throw Error('нулевой MAD не обработан');
+    if (!read.textContent.includes('не определён') || !read.textContent.includes('решение не принимается') || read.textContent.includes('откроет сделку') || read.textContent.includes('n/a')) throw Error('нулевой MAD не обработан');
     result.dataset.status = 'pass';
     result.textContent = 'OK: выброс, пересчёт формул и нулевой MAD';
   } catch (e) {
