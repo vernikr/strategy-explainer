@@ -817,6 +817,7 @@ for (const sc of E.MOEX_SCENARIOS) {
   assert.ok(Math.abs(late.total - net.total - net.count * 0.5) < 1e-9);
   assert.ok(link.passed && cut === 192 && train.count + test.count > 0);
   assert.ok(t.zscore.includes('+31,8 п.') && t.zscore.includes('+26,0 п.'));
+  assert.ok(t.zscore.includes('результат зависит от цен и издержек') && !t.zscore.includes('выход с убытком'));
   assert.ok(t.coint.includes('−4,32') && t.valid.includes('+21,9 п.') && t.valid.includes('+4,2 п.'));
   assert.ok(typeof t.data === 'string' && t.data.includes('учебные цены'));
   Object.keys(t).filter((k) => k !== 'metrics').forEach((k) => {
