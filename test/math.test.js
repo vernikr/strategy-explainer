@@ -41,6 +41,12 @@ function check(tex) {
   if (CYR.test(tex)) bad.push('кириллица в формуле');
   if (UNI.test(tex)) bad.push('Unicode-знак вместо команды tex (индекс, ÷ · × − ≈ ≤ ≥ и т. п.)');
   if (/<\/?[a-z][^>]*>/i.test(tex)) bad.push('HTML-тег в формуле');
+  // Сохраняем запреты #112–#114 после перехода с Unicode на TeX.
+  // Убираем пробелы, чтобы запись с необязательными пробелами не обходила проверку.
+  const compact = tex.replace(/\s+/g, '');
+  if (/T_(?:\{1\/2\}|1\/2)|\\ln\(1\+\\varphi\)/.test(compact)) bad.push('старое обозначение силы возврата');
+  if (/\\tau(?![A-Za-z]|_(?:K|\{K\}))|\\mathrm\{se\}\(b\)/.test(compact)) bad.push('старое обозначение статистики');
+  if (/\\alpha_(?:t|\{t\})|K_(?:t|\{t\})/.test(compact)) bad.push('старое обозначение фильтра');
   let keys = [];
   try { keys = win.symbolKeys(tex); } catch (e) { bad.push('KaTeX не разобрал: ' + String(e.message).split('\n')[0].slice(0, 120)); return bad; }
   keys.forEach((k) => { if (!REG.has(k)) bad.push('символ «' + k + '» не описан в таблице обозначений'); });
@@ -130,10 +136,16 @@ ROWS.forEach((r) => (r[1] || []).forEach((k) => {
     'неизвестная команда': '\\undefinedmacro{x}',
     'подсказка в никуда': '\\htmlData{t=no_such_term}{\\alpha}',
     'подсказка без класса': '\\htmlData{t=alpha}{\\alpha}',
-    'слово вне словаря': '\\text{mean}'
+    'слово вне словаря': '\\text{mean}',
+    'старый полураспад': 'T_{1/2}',
+    'старый логарифм возврата': '\\ln(1+\\varphi)',
+    'тау без индекса Кендалла': '\\tau',
+    'строчная стандартная ошибка': '\\mathrm{se}(b)',
+    'старая α с индексом': '\\alpha_{t}',
+    'старый коэффициент Калмана': 'K_t'
   };
   Object.entries(mustFail).forEach(([name, tex]) => { if (!check(tex).length) fail('тест на тесте: запись «' + name + '» не поймана'); });
-  const mustPass = ['\\htmlClass{term}{\\htmlData{t=alpha}{\\alpha}}=\\frac{2}{W+1}', 'z=\\frac{x-\\mu}{\\sigma}', 'w_k=(1-\\alpha)^k', '\\alpha=\\frac{2}{W+1}'];
+  const mustPass = ['\\htmlClass{term}{\\htmlData{t=alpha}{\\alpha}}=\\frac{2}{W+1}', 'z=\\frac{x-\\mu}{\\sigma}', 'w_k=(1-\\alpha)^k', '\\alpha=\\frac{2}{W+1}', '\\tau_K', '\\tau_{K}', 't_{1/2}'];
   mustPass.forEach((tex) => { const p = check(tex); if (p.length) fail('тест на тесте: хорошая запись «' + tex + '» отвергнута: ' + p.join('; ')); });
   const ls = literals("a M('x') b MD(`z=${v}`, 'n') c M(v) d M('a' + b)");
   if (ls.length !== 4 || ls[0].tex !== 'x' || ls[1].tex !== 'z=0' || !ls[2].err || !ls[3].err) fail('тест на тесте: разбор литералов работает неверно: ' + JSON.stringify(ls));
