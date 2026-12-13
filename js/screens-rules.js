@@ -161,7 +161,11 @@
         el.querySelector('#kp').innerHTML = A.kpis(b, { explain: true });
         eq.render({ n: d.spread.length, series: [{ data: b.equity, color: '#5aa9ff', width: 2 }], hlines: [{ y: 0, color: '#ffffff44', dash: [] }], spans: A.positionSpans(b) });
         const lots = Math.max(1, parseFloat(el.querySelector('#lots').value) || 1), pv = parseFloat(el.querySelector('#pv').value) || 0;
-        el.querySelector('#money').innerHTML = 'Итог: ' + col(m.total, 1) + ' пунктов × ' + lots + ' контр. × ' + U.fmt(pv, 2) + ' ₽ = <span class="big">' + col(m.total * lots * pv, 0) + ' ₽</span>';
+        // Сохраняем введённую точность числа контрактов (в т. ч. дробного),
+        // остальные округления такие же, как у прежнего текстового расчёта.
+        const lotsDigits = Math.min(20, (String(lots).split('.')[1] || '').length);
+        const rub = m.total * lots * pv;
+        el.querySelector('#money').innerHTML = 'Итог: <span class="' + (m.total >= 0 ? 'pos' : 'neg') + '">' + M(`${MN(m.total, 1, 'sign')}`) + '</span> пунктов ' + M(`\\cdot ${MN(lots, lotsDigits)}`) + ' контр. ' + M(`\\cdot ${MN(pv, 2)}`) + ' ₽ ' + M('=') + ' <span class="big ' + (rub >= 0 ? 'pos' : 'neg') + '">' + M(`${MN(rub, 0, 'sign')}`) + ' ₽</span>';
         el.querySelector('#tbl').innerHTML = '<tr><th>№</th><th>Позиция</th><th>Вход, день</th><th>Выход, день</th><th>Спред</th><th>Валовый</th><th>Издер.</th><th>Чистый</th><th>Выход по</th></tr>' +
           b.trades.map((t, k) => '<tr class="click ' + (k === A.state.trade ? 'sel' : '') + '" data-k="' + k + '"><td>' + (k + 1) + '</td><td>' + dirName(t.dir) + '</td><td>' + (t.entryIdx + 1) + '</td><td>' + (t.exitIdx + 1) + '</td><td>' + U.fmt(t.entryS, 1) + ' → ' + U.fmt(t.exitS, 1) + '</td><td>' + col(t.gross) + '</td><td>' + U.fmt(-t.cost) + '</td><td>' + col(t.net) + '</td><td>' + ({ target: 'цели', stop: 'стопу', time: 'времени', end: 'концу данных' })[t.reason] + '</td></tr>').join('');
         const t = b.trades[A.state.trade];

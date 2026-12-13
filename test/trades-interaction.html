@@ -42,6 +42,31 @@ function next() {
         const trades = app.backtest().trades;
         for (const i of [trades.findIndex((t) => t.net > 0), trades.findIndex((t) => t.net < 0), trades.findIndex((t) => t.dir === 1), trades.findIndex((t) => t.dir === -1)]) checkTrade(i);
       }
+      // Проверяем преобразование пунктов в рубли при вводе разных чисел.
+      function checkMoney(lots, pv) {
+        const l = d.querySelector('#lots'), p = d.querySelector('#pv');
+        l.value = lots; p.value = pv;
+        p.dispatchEvent(new w.Event('input', { bubbles: true }));
+        const n = Math.max(1, parseFloat(l.value) || 1), v = parseFloat(p.value) || 0;
+        const total = app.backtest().metrics.total, digits = Math.min(20, (String(n).split('.')[1] || '').length);
+        const rub = total * n * v, MN = w.MN;
+        const expected = [MN(total, 1, 'sign'), `\\cdot ${MN(n, digits)}`, `\\cdot ${MN(v, 2)}`, '=', MN(rub, 0, 'sign')];
+        const money = d.querySelector('#money');
+        const got = [...money.querySelectorAll('annotation')].map((e) => e.textContent);
+        if (JSON.stringify(got) !== JSON.stringify(expected)) throw Error('неверный расчёт рублей: ' + got);
+        if (!money.querySelector(rub >= 0 ? '.big.pos' : '.big.neg')) throw Error('потерян цвет итога');
+        if (width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('расчёт рублей расширил страницу');
+      }
+      checkMoney('3', '1.25');
+      checkMoney('1.75', '2.5');
+      checkMoney('1', '0');
+      checkMoney('2', '-2.5'); // поле допускает ввод отрицательного числа до валидации формы
+      const originalCost = app.state.params.cost;
+      app.state.params.cost = 100; // стресс-условие только в тестовом iframe
+      if (app.backtest().metrics.total >= 0) throw Error('не создан убыточный набор');
+      checkMoney('2', '2.5');
+      app.state.params.cost = originalCost;
+      d.querySelector('#lots').dispatchEvent(new w.Event('input', { bubbles: true }));
       // Спреды могут быть отрицательными. Меняем только учебные данные в тестовом iframe.
       app.data().spread.forEach((v, i, a) => { a[i] = v - 1000; });
       d.querySelector('#lots').dispatchEvent(new w.Event('input', { bubbles: true }));
