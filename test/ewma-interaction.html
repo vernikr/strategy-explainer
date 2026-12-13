@@ -48,8 +48,39 @@ frame.addEventListener('load', () => {
           if (root.scrollWidth > root.clientWidth) throw Error('страница шире экрана в теме ' + theme + ': ' + root.scrollWidth);
           if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка формулы после перерисовки');
         }
-        result.dataset.status = 'pass';
-        result.textContent = 'OK: ввод EWMA и мобильная раскладка в двух темах';
+        // Проверяем, что динамические формулы на экране сравнения обновляются
+        // вместе с ползунками, в обеих темах и на узком экране.
+        layoutFrame.remove();
+        const compare = document.createElement('iframe');
+        compare.title = 'Сравнение EWMA на узком экране';
+        compare.style.cssText = 'width:320px;height:900px;border:0';
+        compare.addEventListener('load', async () => {
+          try {
+            const d = compare.contentDocument, w = compare.contentWindow;
+            await d.fonts.ready;
+            for (const theme of ['claude', 'classic']) {
+              d.querySelector('[data-theme-val="' + theme + '"]').click();
+              if (d.documentElement.dataset.theme !== theme) throw Error('тема сравнения не переключилась');
+              const sliders = [...d.querySelectorAll('#ctl input[type="range"]')];
+              if (sliders.length !== 2) throw Error('нет ползунков сравнения');
+              [[sliders[0], '40'], [sliders[1], '1.5']].forEach(([slider, value]) => {
+                slider.value = value;
+                slider.dispatchEvent(new w.Event('input', { bubbles: true }));
+              });
+              const tex = [...d.querySelectorAll('#read annotation')].map((e) => e.textContent);
+              if (!tex.includes('W=40') || !tex.some((x) => x.includes('1{,}50') && x.includes('sigma'))) throw Error('формулы сравнения не обновились');
+              if (d.querySelector('.katex-error, .katex-missing')) throw Error('ошибка формулы сравнения');
+              if (d.documentElement.scrollWidth > d.documentElement.clientWidth) throw Error('сравнение шире окна');
+            }
+            result.dataset.status = 'pass';
+            result.textContent = 'OK: ввод, сравнение EWMA и мобильная раскладка в двух темах';
+          } catch (e) {
+            result.dataset.status = 'fail';
+            result.textContent = 'FAIL: ' + e.message;
+          }
+        });
+        compare.src = '../index.html#ewma/5';
+        document.body.appendChild(compare);
       } catch (e) {
         result.dataset.status = 'fail';
         result.textContent = 'FAIL: ' + e.message;

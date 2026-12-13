@@ -113,7 +113,7 @@
           [U.fmt(E.weightShare(n, n) * 100, 0) + '%', 'веса в последних W днях', 'остальное приходится на более старые дни'], [U.fmt(a * 100, 1) + '%', 'доля сегодняшнего дня', 'у простого окна: ' + U.fmt(100 / n, 1) + '%'], [U.fmt(Math.pow(q, n), 3), 'вес дня W дней назад', 'у простого окна: 0 (уже вылетел)']];
         el.querySelector('#kp').innerHTML = kp.map((x) => '<div class="kpi"><div class="v">' + x[0] + '</div><div class="l">' + x[1] + '</div><div class="e">' + x[2] + '</div></div>').join('');
         const rows = [0, 1, 2, 5, 10, Math.round(n / 2), n, 2 * n].filter((v, i, arr) => arr.indexOf(v) === i).sort((x, y) => x - y);
-        el.querySelector('#tab').innerHTML = '<tr><th>Дней назад</th><th>Вес в простом окне</th><th>Вес в EWMA</th></tr>' + rows.map((k) => '<tr><td>' + k + (k === n ? ' (= W)' : '') + '</td><td>' + (k < n ? '1' : '0') + '</td><td>' + U.fmt(Math.pow(q, k), 4) + '</td></tr>').join('');
+        el.querySelector('#tab').innerHTML = '<tr><th>Дней назад</th><th>Вес в простом окне</th><th>Вес в EWMA</th></tr>' + rows.map((k) => '<tr><td>' + k + (k === n ? ' (' + M('=W') + ')' : '') + '</td><td>' + (k < n ? '1' : '0') + '</td><td>' + U.fmt(Math.pow(q, k), 4) + '</td></tr>').join('');
       }
       A.controls(el.querySelector('#ctl'), [window.SPECS.nE], draw);
       draw();
@@ -148,7 +148,7 @@
         <div class="viz"><h4>Ручной пример: четыре дня</h4><p class="cap">Слева направо от самого старого дня к сегодняшнему. Здесь известна только эта «история».</p>
           <div class="calc-grid" style="grid-template-columns:repeat(4,1fr)">${calc.x.map((v, i) => '<div><label>' + (i === 3 ? 'Сегодня' : (3 - i) + ' дн. назад') + '</label><input type="number" data-i="' + i + '" value="' + v + '" step="1"></div>').join('')}</div>
           <div id="ctl"></div><div id="calc"></div></div>
-        <div class="viz"><h4>То же на реальных учебных данных</h4><p class="cap">Среднее EWMA и коридор ±1σ, ±2σ.</p>
+        <div class="viz"><h4>То же на реальных учебных данных</h4><p class="cap">Среднее EWMA и коридор ${M('\\pm 1\\sigma')}, ${M('\\pm 2\\sigma')}.</p>
           <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:${C.mean}"></i>среднее EWMA</span><span><i style="background:#5aa9ff"></i>± σ</span><span><i style="background:#f5a65b"></i>± 2σ</span></div><div id="ch"></div></div>`;
       const chart = A.mkChart(el.querySelector('#ch'), 250, { tip: (i) => { const e = E.ewma(A.data().spread, A.state.params.n); return e.mean[i] === null ? null : '<b>День ' + (i + 1) + '</b><br>Спред: ' + U.fmt(A.data().spread[i]) + '<br>Среднее: ' + U.fmt(e.mean[i]) + ' · σ: ' + U.fmt(e.std[i]) + '<br>z: ' + U.fmt(e.z[i]); } });
       function draw() {
@@ -202,7 +202,7 @@
       <div class="note"><b>Универсального «правильного» W нет.</b> В этом учебнике по умолчанию ${M('W=30')}, как у простого окна, — чтобы сравнивать честно. На экране «Когда помогает и когда вредит» видно, что лучшее W зависит от данных.</div>`,
     mount(el) {
       el.innerHTML = `
-        <div class="viz"><h4>Среднее при разной скорости забывания</h4><p class="cap">Три линии EWMA: быстрая (W = 8), выбранная вами и медленная (W = 80).</p>
+        <div class="viz"><h4>Среднее при разной скорости забывания</h4><p class="cap">Три линии EWMA: быстрая (${M('W=8')}), выбранная вами и медленная (${M('W=80')}).</p>
           <div class="legend"><span><i style="background:${C.spread}"></i>спред</span><span><i style="background:#ffd166"></i>W = 8</span><span><i style="background:${EW}"></i>выбранное W</span><span><i style="background:${C.mean}"></i>W = 80</span></div><div id="c"></div><div id="ctl"></div></div>
         <div class="viz"><h4>Одно и то же разными словами</h4><table class="t" id="tab"></table></div>`;
       const chart = A.mkChart(el.querySelector('#c'), 260, {});
