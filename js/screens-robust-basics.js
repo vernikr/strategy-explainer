@@ -43,7 +43,7 @@
       <h3>Парадокс: выброс «глушит» сам себя</h3>
       <p>В день выброса простой z-score не показывает ничего выдающегося: выброс раздул ${M('\\sigma')}, и деление на неё гасит результат. У простого окна из ${M('W')} дней ${M('z')} одного дня вообще не может превысить ${M('\\sqrt{W-1}')} (при ${M('W=30')} это 5,4), как бы далеко ни улетел спред. Пока выброс остаётся в окне длиной ${M('W')} дней, стратегия «оглохшая»: завышенная ${M('\\sigma')} скрывает настоящие сигналы.</p>
       <h3>Идея робастного варианта</h3>
-      <p>${T('robust', 'Робастность')} — устойчивость к выбросам. Вместо среднего берут ${T('median', 'медиану')}, вместо ${M('\\sigma')} — ${T('mad', 'MAD')}, умноженную на поправочный множитель. Эти две величины почти не замечают единичного выброса. Подробности — на следующих экранах.</p>
+      <p>${T('robust', 'Робастность')} — устойчивость к выбросам. Вместо среднего берут ${T('median', 'медиану')}, вместо ${M('\\sigma')} — ${T('mad', M('\\mathrm{MAD}'))}, умноженную на поправочный множитель. Эти две величины почти не замечают единичного выброса. Подробности — на следующих экранах.</p>
       <div class="note warn"><b>Честная оговорка.</b> «Не замечает выбросов» — это не «всегда лучше». Робастная линейка стабильна, но у неё есть цена: она «дёрганее» на обычных данных, а в день выброса ${M('z')} получается огромным и стратегия на него реагирует. Хорошо это или плохо, зависит от природы выброса. Сравнение — на экранах 5 и 8.</div>
       ${prereq}`,
     mount(el) {
@@ -207,7 +207,7 @@
       <ol>
         <li>Найти ${T('median', 'медиану')} чисел.</li>
         <li>Для каждого числа найти расстояние до медианы без знака, то есть ${T('abs_value', 'модуль')} разности: ${M('\\lvert x-\\mathrm{med}\\rvert')}.</li>
-        <li>Взять <b>медиану этих расстояний</b>. Это и есть ${T('mad', 'MAD')} («медианное абсолютное отклонение»).</li>
+        <li>Взять <b>медиану этих расстояний</b>. Это и есть ${T('mad', M('\\mathrm{MAD}'))} («медианное абсолютное отклонение»).</li>
       </ol>
       <p>Название читается справа налево по шагам: медиана (3) абсолютных (2) отклонений (1) от медианы.</p>
       <h3>Почему выброс не мешает</h3>
@@ -233,7 +233,7 @@
         const mean = x.reduce((s, v) => s + v, 0) / len, sd = Math.sqrt(x.reduce((s, v) => s + (v - mean) * (v - mean), 0) / len);
         const row = (k, title, text, val) => '<div class="row"><div class="n">' + k + '</div><div><b>' + title + '</b><div style="color:var(--muted);font-size:14px">' + text + '</div>' + (val ? '<div class="v" style="display:block;width:fit-content">' + val + '</div>' : '') + '</div></div>';
         calcEl.innerHTML = '<p style="margin:12px 0 4px;color:var(--muted);font-size:14px">Числа по возрастанию:</p>' + ex.sorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
-          '<table class="t" style="margin-top:10px"><tr><th>Число x</th><th>' + M('x-\\mathrm{med}') + '</th><th>Расстояние ' + M('\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
+          '<table class="t" style="margin-top:10px"><tr><th>Число ' + M('x') + '</th><th>' + M('x-\\mathrm{med}') + '</th><th>Расстояние ' + M('\\lvert x-\\mathrm{med}\\rvert') + '</th></tr>' +
           ex.rows.map((r) => '<tr><td>' + fi(r.value) + '</td><td>' + A.sgnRobust(r.dev, 2) + '</td><td>' + f(r.abs) + '</td></tr>').join('') + '</table>' +
           '<p style="margin:10px 0 4px;color:var(--muted);font-size:14px">Расстояния по возрастанию:</p>' + ex.absSorted.map((v, p) => chip(v, { mid: mid.indexOf(p) >= 0 })).join('') +
           '<div class="calc-steps" style="margin-top:10px">' +
@@ -253,7 +253,7 @@
         const mean = xs.reduce((s, v) => s + v, 0) / size, sd = Math.sqrt(xs.reduce((s, v) => s + (v - mean) * (v - mean), 0) / size);
         const m = E.median(xs), md = E.median(xs.map((v) => Math.abs(v - m)));
         el.querySelector('#tab').innerHTML = '<tr><th>Что измерили</th><th>Значение</th></tr>' +
-          '<tr><td>' + M('\\sigma') + ' (обычная)</td><td>' + f(sd, 3) + '</td></tr><tr><td>MAD</td><td>' + f(md, 3) + '</td></tr>' +
+          '<tr><td>' + M('\\sigma') + ' (обычная)</td><td>' + f(sd, 3) + '</td></tr><tr><td>' + M('\\mathrm{MAD}') + '</td><td>' + f(md, 3) + '</td></tr>' +
           '<tr><td>' + M('\\mathrm{MAD}/\\sigma') + '</td><td>' + f(md / sd, 3) + '</td></tr><tr><td>' + M('1{,}4826\\cdot\\mathrm{MAD}') + ' (робастная ' + M('\\sigma') + ')</td><td>' + f(E.MAD_SCALE * md, 3) + '</td></tr>';
         el.querySelector('#read').innerHTML = exper.bad === 0 ?
           'Истинная ' + M('\\sigma') + ' этих чисел равна 1. Обычная ' + M('\\sigma') + ' получилась ' + f(sd, 3) + ', а ' + M('1{,}4826\\cdot\\mathrm{MAD}') + ' — ' + f(E.MAD_SCALE * md, 3) + '. Отношение ' + M('\\mathrm{MAD}/\\sigma') + ' — ' + f(md / sd, 3) + ' при теоретическом 0,6745. ' + (size <= 500 ? 'Выборка небольшая, поэтому числа заметно «гуляют»: сгенерируйте заново или увеличьте размер.' : 'На большой выборке числа почти совпадают с теорией.') :
@@ -281,7 +281,7 @@
       ${MD('\\mathrm{med}=\\operatorname{median}(x_{t-W+1},\\ldots,x_t)', `нечётное ${M('W')} — серединное число; чётное ${M('W')} — среднее двух серединных`)}
       <h3>Шаг 3. Расстояния до медианы</h3>
       ${MD('\\mathrm{dist}_i=\\lvert x_i-\\mathrm{med}\\rvert', `${M('x_i')} — спред в ${M('i')}-й день окна`)}
-      <h3>Шаг 4. ${T('mad', 'MAD')}</h3>
+      <h3>Шаг 4. ${T('mad', M('\\mathrm{MAD}'))}</h3>
       ${MD('\\mathrm{MAD}=\\operatorname{median}_i\\,\\mathrm{dist}_i')}
       <h3>Шаг 5. Робастная σ</h3>
       ${MD('\\sigma_{\\text{rob}}=1{,}4826\\cdot\\mathrm{MAD}')}

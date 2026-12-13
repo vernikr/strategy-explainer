@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Оставшиеся встроенные обозначения</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result=document.getElementById('result');
+const pending=[320,1536].flatMap(width=>['zscore/4','zscore/11','robust/1','robust/3','robust/4'].map(route=>({width,route})));
+const tex=el=>[...el.querySelectorAll('annotation')].map(x=>x.textContent);
+function next(){
+ const item=pending.shift();if(!item){result.dataset.status='pass';result.textContent='OK: оставшиеся обозначения';return;}
+ const frame=document.createElement('iframe');frame.title=item.route+' '+item.width;frame.style.cssText='width:'+item.width+'px;height:900px;border:0';
+ frame.addEventListener('load',async()=>{try{
+  const d=frame.contentDocument,w=frame.contentWindow;await d.fonts.ready;
+  for(const theme of ['claude','classic']){
+   d.querySelector('[data-theme-val="'+theme+'"]').click();await d.fonts.ready;
+   if(item.route==='zscore/4'){
+    const quiz=d.querySelector('.quiz');quiz.open=true;const a=tex(quiz);
+    if(a.filter(x=>x==='A').length!==2||a.filter(x=>x==='B').length!==2||!quiz.textContent.includes('редкое отклонение'))throw Error('сравнение двух спредов');
+    const caps=tex(d.querySelector('#screen'));for(const x of ['\\pm 1','\\pm 2','\\pm 3'])if(!caps.includes(x))throw Error('нет отметки '+x);
+   }
+   if(item.route==='zscore/11'){
+    const rows=[...d.querySelectorAll('#screen .card')],row=rows.find(el=>el.textContent.includes('Динамический коэффициент хеджирования'));
+    if(!row||!tex(row).includes('A')||!tex(row).includes('B'))throw Error('ноги в сравнительной таблице');
+   }
+   if(item.route.startsWith('robust/')){
+    const term=d.querySelector('.term[data-t="mad"]');
+    if(!term||!tex(term).includes('\\mathrm{MAD}'))throw Error('обозначение внутри термина MAD');
+    term.querySelector('.katex').dispatchEvent(new w.MouseEvent('mouseover',{bubbles:true}));
+    const tip=d.querySelector('#glossary-tip');if(tip.hidden||!tip.textContent.includes('медиан'))throw Error('подсказка термина MAD');
+   }
+   if(item.route==='robust/3'){
+    const check=()=>{if(!tex(d.querySelector('#calc th')).includes('x')||!tex(d.querySelector('#tab tr:nth-child(3) td')).includes('\\mathrm{MAD}'))throw Error('таблица MAD');};
+    check();const inp=d.querySelector('input[data-i="0"]');inp.value='81';inp.dispatchEvent(new w.Event('input',{bubbles:true}));check();
+   }
+   if(d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==item.width||d.documentElement.scrollWidth>w.innerWidth||(item.width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth))throw Error('тема, формула или переполнение');
+  }
+  frame.remove();next();
+ }catch(e){result.dataset.status='fail';result.textContent='FAIL: '+item.route+'/'+item.width+' '+e.message;}});
+ frame.src='../index.html#'+item.route;document.body.appendChild(frame);
+}
+next();
+</script>

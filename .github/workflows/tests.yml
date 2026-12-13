@@ -47,6 +47,7 @@ jobs:
           export CHROME CHROME_FLAGS="--headless=new --no-sandbox --disable-dev-shm-usage"
           node test/basics-interaction.js
           node test/legs-notation.js
+          node test/notation-remainder.js
           node test/stats-interaction.js
           node test/ewma-interaction.js
           node test/ewma-problem.js
