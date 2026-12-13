@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { visibleHtml, hasKatexError, hasInvalidNumber } = require('./smoke-helpers');
+const { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles } = require('./smoke-helpers');
 assert(hasKatexError('<span class="other katex-error" title="bad">x</span>'));
 assert(hasKatexError("<code class='katex-missing'>x</code>"));
 assert(!hasKatexError('<span class="katex-error-detail">x</span>'));
@@ -10,4 +10,10 @@ assert(hasInvalidNumber('<p>undefined Infinity</p>'));
 assert(!hasInvalidNumber('<math><annotation>undefined NaN Infinity</annotation></math><span>42</span>'));
 assert(!hasInvalidNumber('<script>const x = undefined;</script><span>42</span>'));
 assert.strictEqual(visibleHtml('<math><mi>x</mi></math><b>visible</b>').replace(/<[^>]*>/g, ''), 'visible');
+const goodStep = '<button class="step active" data-i="0"><span class="num">1</span><span>Название</span></button>';
+const badStep = '<button class="step " data-i="1"><span class="num">2</span><span>Формула <span class="katex">x</span></span></button>';
+assert.deepStrictEqual(stepTitles(goodStep), { buttons: 1, titles: ['Название'] });
+assert.deepStrictEqual(stepTitles(goodStep + badStep), { buttons: 2, titles: ['Название'] });
+assert.deepStrictEqual(stepTitles('<button class="stepper" data-i="2">'), { buttons: 0, titles: [] });
+assert.deepStrictEqual(stepTitles('<button data-i="2" class="aux step on">'), { buttons: 1, titles: [] });
 console.log('OK: проверки DOM smoke защищены от ложного срабатывания и пропуска ошибок KaTeX');

@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
-const { visibleHtml, hasKatexError, hasInvalidNumber } = require('./smoke-helpers');
+const { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles } = require('./smoke-helpers');
 
 const root = path.resolve(__dirname, '..');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -119,7 +119,8 @@ if (!fs.existsSync(CHROME)) {
   const stratIds = onlyList || ['intro', 'costs', 'data', 'zscore', 'ewma', 'smoothing', 'robust', 'hedge', 'estimate', 'coint', 'calendar', 'tactics', 'fx', 'baskets', 'moex', 'moexday', 'diag', 'bands', 'move', 'flow', 'timeframe', 'horizons', 'regime', 'valid', 'eval', 'cases', 'book', 'ml', 'spreads'];
   stratIds.forEach((id) => {
     const first = dump(id + '/1');
-    const titles = [...first.dom.matchAll(/<button class="step[^"]*" data-i="\d+"><span class="num">\d+<\/span><span>([^<]*)<\/span>/g)].map((x) => x[1]);
+    const { buttons, titles } = stepTitles(first.dom);
+    if (buttons !== titles.length) fail(id + ': распознаны заголовки ' + titles.length + ' из ' + buttons + ' экранов: заголовок должен быть текстом без KaTeX и HTML');
     console.log(id + ': экранов ' + titles.length);
     if (!titles.length) { fail(id + ': в меню нет экранов' + (first.errs.length ? ' — ' + first.errs[0] : '')); return; }
     titles.forEach((title, i) => {

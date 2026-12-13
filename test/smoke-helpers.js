@@ -14,4 +14,11 @@ function hasKatexError(html) {
 function hasInvalidNumber(html) {
   return /NaN|undefined|Infinity/.test(visibleHtml(html));
 }
-module.exports = { visibleHtml, hasKatexError, hasInvalidNumber };
+// Число всех кнопок шагов сверяется с числом распознанных простых заголовков:
+// вложенная формула не должна молча исключить экран из браузерного smoke.
+function stepTitles(html) {
+  const buttons = [...html.matchAll(/<button\b(?=[^>]*\bclass="(?:[^"]*\s)?step(?:\s[^"]*)?")(?=[^>]*\bdata-i="\d+")[^>]*>/g)].length;
+  const titles = [...html.matchAll(/<button class="step(?:\s[^"]*)?" data-i="\d+"><span class="num">\d+<\/span><span>([^<]*)<\/span>/g)].map((m) => m[1]);
+  return { buttons, titles };
+}
+module.exports = { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles };
