@@ -801,6 +801,15 @@ for (const sc of E.MOEX_SCENARIOS) {
   const fit = E.ols([1, 2, 3, 4, 5], [3, 5, 6, 9, 10]);
   near(fit.k, 1.8); near(fit.alpha, 1.2);
   near((12 + 11 + 15) / 3, 12.67);
+  const smoothing3 = E.smoothingSnapshot([10, 12, 11, 15, 13], 2, 1);
+  const smoothing4 = E.smoothingSnapshot([10, 12, 11, 15, 13], 3, 1);
+  near(smoothing3.trailing[2], 11);
+  assert.strictEqual(smoothing3.centered[2], null);
+  near(smoothing4.centered[2], 12.67);
+  assert.notStrictEqual(E.smoothingSnapshot([10, 12, 100, 15, 13], 2, 1).trailing[2], smoothing3.trailing[2]);
+  assert.ok(win.CHAPTER_NOTES.smoothing.ex.includes('включая день 3') && win.CHAPTER_NOTES.smoothing.ex.includes('после закрытия дня 3'));
+  assert.ok(win.CHAPTER_NOTES.smoothing.av.includes('по бар t включительно') && win.CHAPTER_NOTES.smoothing.av.includes('если данные не исправляют'));
+
 }
 
 // 104а. Сквозная нить: числа остановок считает ядро (#104).

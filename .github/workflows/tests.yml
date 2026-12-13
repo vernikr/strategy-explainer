@@ -55,6 +55,7 @@ jobs:
           node test/spreads-interaction.js
           node test/spreads-overview.js
           node test/smoothing-interaction.js
+          node test/smoothing-note.js
           node test/trades-interaction.js
           node test/exit-wording.js
           node test/robust-interaction.js

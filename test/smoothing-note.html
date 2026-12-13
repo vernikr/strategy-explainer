@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Состав окна в итоговом примере сглаживания</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result=document.getElementById('result'), widths=[320,1536];
+function next(){
+ const width=widths.shift();if(!width){result.dataset.status='pass';result.textContent='OK: известность односторонней средней';return;}
+ const frame=document.createElement('iframe');frame.title='Итог сглаживания '+width;frame.style.cssText='width:'+width+'px;height:900px;border:0';
+ frame.addEventListener('load',async()=>{try{
+  const d=frame.contentDocument,w=frame.contentWindow;await d.fonts.ready;
+  for(const theme of ['claude','classic']){
+   d.querySelector('[data-theme-val="'+theme+'"]').click();await Promise.resolve();await d.fonts.ready;
+   const text=d.querySelector('.chapter-notes').textContent;
+   if(!text.includes('включая день 3')||!text.includes('после закрытия дня 3')||!text.includes('по бар t включительно')||!text.includes('если данные не исправляют')||!text.includes('узнать его можно лишь на день 4')||text.includes('трёх прошлых на день 3'))throw Error('не описаны состав окна и время известности');
+   const E=w.Engine,x=[10,12,11,15,13],a=E.smoothingSnapshot(x,2,1),b=E.smoothingSnapshot(x,3,1);
+   if(a.trailing[2]!==11||a.centered[2]!==null||Math.abs(b.centered[2]-12.67)>0.006)throw Error('расчёт расходится с ядром');
+   const details=d.querySelector('.chapter-notes details');if(details.open)throw Error('ответ должен быть свёрнут');details.querySelector('summary').click();if(!details.open||!details.querySelector('p').textContent.includes('На 2'))throw Error('ответ исчез');
+   if(d.documentElement.dataset.theme!==theme||d.querySelector('.katex-error,.katex-missing')||w.innerWidth!==width||d.documentElement.scrollWidth>w.innerWidth||(width===320&&d.documentElement.scrollWidth>d.documentElement.clientWidth))throw Error('ошибка темы, формулы или переполнение');
+  }
+  frame.remove();next();
+ }catch(e){result.dataset.status='fail';result.textContent='FAIL: '+width+' '+e.message;}});
+ frame.src='../index.html#smoothing/6';document.body.appendChild(frame);
+}
+next();
+</script>
