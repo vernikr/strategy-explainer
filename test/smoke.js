@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
 const { maskMath } = require('./formula-source');
-const { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles, hasRawLatex, hasExclamation, hasOldReversion, hasOldStats, hasOldNotation, chapterNotationErrors } = require('./smoke-helpers');
+const { visibleHtml, hasKatexError, hasInvalidNumber, stepIdErrors, stepTitles, hasRawLatex, hasExclamation, hasOldReversion, hasOldStats, hasOldNotation, chapterNotationErrors } = require('./smoke-helpers');
 
 const root = path.resolve(__dirname, '..');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -138,6 +138,7 @@ if (!fs.existsSync(CHROME)) {
       if (h1 !== title) bad.push('заголовок «' + h1 + '»');
       if (!/<canvas|<table|<svg/.test(viz) && vizText.length < 80) bad.push('правая часть пуста (mount не отработал)');
       if (hasInvalidNumber(r.dom)) bad.push('в тексте NaN/undefined/Infinity');
+      bad.push(...stepIdErrors(r.dom));
       if (hasKatexError(r.dom)) bad.push('ошибка KaTeX или отсутствует KaTeX');
       if (bad.length) fail(label + ' — ' + bad.join('; '));
       else console.log('  ✓ ' + label);

@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Уникальный id панели и навигация по экранам</title>
+<output id="result">Ожидание экрана</output>
+<script>
+'use strict';
+const result = document.getElementById('result');
+const pending = [320, 1536].flatMap((width) => ['zscore/8', 'ewma/7', 'robust/7'].map((route) => ({ width, route })));
+function next() {
+  const item = pending.shift();
+  if (!item) { result.dataset.status = 'pass'; result.textContent = 'OK: панель и расчёт разделены'; return; }
+  const frame = document.createElement('iframe');
+  frame.title = item.route + ', ширина ' + item.width;
+  frame.style.cssText = 'width:' + item.width + 'px;height:900px;border:0';
+  frame.addEventListener('load', async () => {
+    try {
+      const d = frame.contentDocument, w = frame.contentWindow, [chapter, original] = item.route.split('/');
+      await d.fonts.ready;
+      const go = async (button) => {
+        const change = new Promise((resolve) => w.addEventListener('hashchange', resolve, { once: true }));
+        button.click(); await change;
+        await new Promise((resolve) => w.setTimeout(resolve, 0));
+      };
+      for (const theme of ['claude', 'classic']) {
+        d.querySelector('[data-theme-val="' + theme + '"]').click();
+        const nav = d.querySelector('#chapter-steps');
+        if (!nav || nav.tagName !== 'ASIDE' || nav.getAttribute('aria-label') !== 'Экраны' || d.querySelectorAll('#chapter-steps').length !== 1) throw Error('панель экранов не найдена');
+        if (d.querySelectorAll('#steps').length !== 1 || !d.querySelector('#full #steps') || nav.querySelector('.step.on')?.dataset.i !== String(Number(original) - 1)) throw Error('id расчёта повторяется или выбран неверный экран');
+        const labels = [...d.querySelectorAll('[id]')].map((el) => el.id);
+        if (new Set(labels).size !== labels.length) throw Error('остались повторяющиеся id');
+        if (item.width === 320) {
+          const before = nav.classList.contains('open'); nav.querySelector('h4').click();
+          if (nav.classList.contains('open') === before) throw Error('шторка экранов не открылась');
+          nav.querySelector('h4').click();
+        }
+        const count = nav.querySelectorAll('button.step').length;
+        await go(nav.querySelector('button.step[data-i="0"]'));
+        if (w.location.hash !== '#' + chapter || !d.querySelector('.chapter-open') || d.querySelector('#chapter-steps .step.on')?.dataset.i !== '0') throw Error('не открывается первый экран главы');
+        await go(d.querySelector('#chapter-steps button.step[data-i="' + (count - 1) + '"]'));
+        if (w.location.hash !== '#' + chapter + '/' + count || d.querySelector('#chapter-steps .step.on')?.dataset.i !== String(count - 1)) throw Error('не открывается последний экран главы');
+        if (w.CHAPTER_NOTES[chapter] && !d.querySelector('.chapter-notes')) throw Error('потеряны итоги главы');
+        await go(d.querySelector('#chapter-steps button.step[data-i="' + (Number(original) - 1) + '"]'));
+        await d.fonts.ready;
+        if (d.documentElement.dataset.theme !== theme || d.querySelector('.katex-error,.katex-missing') || w.innerWidth !== item.width || d.documentElement.scrollWidth > w.innerWidth || (item.width === 320 && d.documentElement.scrollWidth > d.documentElement.clientWidth)) throw Error('ошибка темы, формулы или переполнение');
+      }
+      frame.remove(); next();
+    } catch (e) { result.dataset.status = 'fail'; result.textContent = 'FAIL: ' + item.route + ' ' + item.width + ': ' + e.message; }
+  });
+  frame.src = '../index.html#' + item.route;
+  document.body.appendChild(frame);
+}
+next();
+</script>

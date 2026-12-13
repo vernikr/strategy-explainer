@@ -143,7 +143,7 @@
     const [id, n] = (location.hash.slice(1) || 'intro/1').split('/');
     const c = C[id], h = root.querySelector('h1');
     if (!c || !h) return;
-    const i = (+n || 1) - 1, total = document.querySelectorAll('#steps .step').length;
+    const i = (+n || 1) - 1, total = document.querySelectorAll('#chapter-steps .step').length;
     thread = thread || window.THREAD(window.Engine);
     if (i === 0 && !root.querySelector('.chapter-open')) {
       const after = h.nextElementSibling && h.nextElementSibling.matches('.lead') ? h.nextElementSibling : h;

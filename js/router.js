@@ -79,7 +79,7 @@
 
   /* ---------- мобильная навигация: шторка разделов и аккордеон экранов ---------- */
   const menuBtn = document.getElementById('menu-btn');
-  const stepsBox = document.getElementById('steps');
+  const stepsBox = document.getElementById('chapter-steps');
 
   function setNavOpen(open) {
     document.body.classList.toggle('menu-open', open);
@@ -156,7 +156,7 @@
     }).join('');
     nav.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { setNavOpen(false); go(b.dataset.s, 0); }));
 
-    const steps = document.getElementById('steps');
+    const steps = document.getElementById('chapter-steps');
     const root = document.getElementById('screen');
     if (!s.ready) { renderStub(s, steps, root); window.scrollTo(0, prevScrollY); return; }
 

@@ -14,6 +14,14 @@ function hasKatexError(html) {
 function hasInvalidNumber(html) {
   return /NaN|undefined|Infinity/.test(visibleHtml(html));
 }
+// Панель и область пошагового расчёта не должны делить id (#140).
+function stepIdErrors(html) {
+  const ids = [...visibleHtml(html).matchAll(/<[^>]*?\sid\s*=\s*(["'])(chapter-steps|steps)\1[^>]*>/gi)].map((m) => m[2]);
+  const errors = [];
+  if (ids.filter((id) => id === 'chapter-steps').length !== 1) errors.push('панель экранов должна иметь уникальный id chapter-steps');
+  if (ids.filter((id) => id === 'steps').length > 1) errors.push('повторяется id steps');
+  return errors;
+}
 // Число всех кнопок шагов сверяется с числом распознанных простых заголовков:
 // вложенная формула не должна молча исключить экран из браузерного smoke.
 function stepTitles(html) {
@@ -59,4 +67,4 @@ function chapterNotationErrors(rows, chapters) {
   if (!references) errors.push('chapters.js: не найдены ссылки sym на обозначения');
   return errors;
 }
-module.exports = { visibleHtml, hasKatexError, hasInvalidNumber, stepTitles, hasRawLatex, hasExclamation, hasOldReversion, hasOldStats, hasOldNotation, chapterNotationErrors };
+module.exports = { visibleHtml, hasKatexError, hasInvalidNumber, stepIdErrors, stepTitles, hasRawLatex, hasExclamation, hasOldReversion, hasOldStats, hasOldNotation, chapterNotationErrors };
